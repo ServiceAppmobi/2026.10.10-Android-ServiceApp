@@ -15,6 +15,12 @@ jobs:
           java-version: '17'
       - name: Make gradlew executable
         run: chmod +x android-app/gradlew
-      - name: Compile & Run Unit Tests (Production Debug)
+      - name: Compile, Test & Build APK (Production Debug)
         working-directory: android-app
-        run: ./gradlew compileProductionDebugKotlin compileProductionDebugJavaWithJavac testProductionDebugUnitTest --no-daemon
+        run: ./gradlew assembleProductionDebug testProductionDebugUnitTest --no-daemon
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ServiceApp-Android-debug-apk
+          path: android-app/app/build/outputs/apk/production/debug/*.apk
+          if-no-files-found: error
