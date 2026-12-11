@@ -1,0 +1,83 @@
+package pl.mobilemanagement.izarzadca.receptionist
+
+import com.google.gson.Gson
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Locale
+
+class ReceptionistApiTest {
+
+    private val gson = Gson()
+
+    @Test
+    fun configSerializesWithBackendSnakeCaseKeys() {
+        val cfg = ReceptionistApi.ReceptionistConfig(
+            businessName = "Acme Plumbing",
+            receptionistName = "Sofia",
+            voiceName = "Aoede",
+            voiceLanguage = "pt-BR",
+            mode = "calendar",
+            ringDelaySeconds = 15,
+            visitDurationMinutes = 60,
+            bookingEnabled = true
+        )
+        val json = gson.toJson(cfg)
+        assertTrue(json.contains("\"business_name\":\"Acme Plumbing\""))
+        assertTrue(json.contains("\"voice_name\":\"Aoede\""))
+        assertTrue(json.contains("\"voice_language\":\"pt-BR\""))
+        assertTrue(json.contains("\"ring_delay_seconds\":15"))
+        assertTrue(json.contains("\"booking_enabled\":true"))
+    }
+
+    @Test
+    fun liveTokenDeserializesBackendPayload() {
+        val payload = """
+            {
+              "token": "auth_tokens/abc123",
+              "model": "models/gemini-4-live",
+              "voice_name": "Kore",
+              "voice_language": "es-ES",
+              "websocket_url": "wss://generativelanguage.googleapis.com/ws/test",
+              "system_instruction": "Be warm and concise.",
+              "expires_at": "2026-12-11T12:00:00Z"
+            }
+        """.trimIndent()
+        val parsed = gson.fromJson(payload, ReceptionistApi.LiveTokenResponse::class.java)
+        assertEquals("auth_tokens/abc123", parsed.token)
+        assertEquals("models/gemini-4-live", parsed.model)
+        assertEquals("Kore", parsed.voiceName)
+        assertEquals("es-ES", parsed.voiceLanguage)
+        assertTrue(parsed.webSocketUrl.startsWith("wss://"))
+    }
+
+    @Test
+    fun curatedVoicesContainsDefaultAoede() {
+        assertTrue(ReceptionistApi.curatedVoices.any { it.id == "Aoede" })
+        assertTrue(ReceptionistApi.curatedVoices.size >= 6)
+    }
+
+    @Test
+    fun stringsLocalizeByLocale() {
+        val prev = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale("en", "US"))
+            assertEquals("I answer", ReceptionistStrings.modeManual)
+            Locale.setDefault(Locale("pt", "BR"))
+            assertEquals("Eu atendo", ReceptionistStrings.modeManual)
+            Locale.setDefault(Locale("es", "ES"))
+            assertEquals("Atiendo yo", ReceptionistStrings.modeManual)
+            Locale.setDefault(Locale("pl", "PL"))
+            assertEquals("Odbieram sam", ReceptionistStrings.modeManual)
+        } finally {
+            Locale.setDefault(prev)
+        }
+    }
+
+    @Test
+    fun productionBaseUrlIsHttps() {
+        assertTrue(ReceptionistApi.PRODUCTION_BASE_URL.startsWith("https://"))
+        assertFalse(ReceptionistApi.PRODUCTION_BASE_URL.endsWith("/"))
+    }
+}

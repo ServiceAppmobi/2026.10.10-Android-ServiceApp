@@ -93,7 +93,9 @@ class ReceptionistTabFragment : TabFragment() {
             try {
                 val cfg = ReceptionistApi.buildConfigFromPrefs(ctx)
                 ReceptionistApi.saveConfig(ctx, cfg)
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+                Toast.makeText(ctx, ReceptionistStrings.syncFailed, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -110,24 +112,28 @@ class ReceptionistTabFragment : TabFragment() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        titleRow.addView(makeLabel("AI Recepcjonistka (Gemini 4 Live)", 18f, true, "#111827"),
+        titleRow.addView(makeLabel(ReceptionistStrings.title, 18f, true, "#111827"),
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         val statusText = when (mode) {
-            "manual" -> "Ręczny"
-            "calendar" -> "Auto-Kalendarz"
-            else -> "Automat"
+            "manual" -> ReceptionistStrings.modeManual
+            "calendar" -> ReceptionistStrings.modeCalendar
+            else -> ReceptionistStrings.modeAuto
         }
         titleRow.addView(makeBadge(statusText, if (mode == "manual") "#B45309" else "#047857", if (mode == "manual") "#FEF3C7" else "#D1FAE5"))
         headerCard.addView(titleRow)
 
         val fwdNum = ReceptionistApi.getForwardingNumber(ctx) ?: "+19546338254"
-        headerCard.addView(makeLabel("Głos: $voice • Numer Twilio: $fwdNum", 12f, false, "#6B7280").apply {
+        headerCard.addView(makeLabel("Voice: $voice • Twilio: $fwdNum", 12f, false, "#6B7280").apply {
             setPadding(0, dp(6), 0, dp(10))
         })
 
         // Mode selector row
         val modeRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("manual" to "Odbieram sam", "auto" to "Automat", "calendar" to "Auto-Kalendarz").forEach { (key, label) ->
+        listOf(
+            "manual" to ReceptionistStrings.modeManual,
+            "auto" to ReceptionistStrings.modeAuto,
+            "calendar" to ReceptionistStrings.modeCalendar
+        ).forEach { (key, label) ->
             val selected = mode == key
             val btn = makeChipButton(label, selected) { syncMode(key) }
             modeRow.addView(btn, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
@@ -139,34 +145,34 @@ class ReceptionistTabFragment : TabFragment() {
         val statsCard = makeCard()
         val statsRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         val usageText = activeUsage?.let { "${it.minutesLeft} min" } ?: "15 min"
-        statsRow.addView(makeStatTile("Połączenia", "${realCalls.size}"), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        statsRow.addView(makeStatTile("Rezerwacje", "${realBookings.size}"), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        statsRow.addView(makeStatTile("Pozostało", usageText), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        statsRow.addView(makeStatTile(ReceptionistStrings.callsLabel, "${realCalls.size}"), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        statsRow.addView(makeStatTile(ReceptionistStrings.bookingsLabel, "${realBookings.size}"), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        statsRow.addView(makeStatTile(ReceptionistStrings.remainingLabel, usageText), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         statsCard.addView(statsRow)
         rootContainer.addView(statsCard)
 
         // 3. Action Buttons Card
         val actionsCard = makeCard()
-        actionsCard.addView(makeActionButton("🎙 Połączenie na żywo (Gemini 4 Live)", "#2563EB", "#FFFFFF") {
+        actionsCard.addView(makeActionButton(ReceptionistStrings.btnLiveCall, "#2563EB", "#FFFFFF") {
             startActivity(Intent(ctx, ReceptionistLiveCallActivity::class.java))
         })
         actionsCard.addView(spacer(8))
-        actionsCard.addView(makeActionButton("⚙ Ustawienia głosu, powitania i Twilio", "#EFF6FF", "#1D4ED8") {
+        actionsCard.addView(makeActionButton(ReceptionistStrings.btnSettings, "#EFF6FF", "#1D4ED8") {
             startActivity(Intent(ctx, ReceptionistSettingsActivity::class.java))
         })
         actionsCard.addView(spacer(8))
-        actionsCard.addView(makeActionButton("📞 Kody przekierowania połączeń", "#F3F4F6", "#111827") {
+        actionsCard.addView(makeActionButton(ReceptionistStrings.btnForwarding, "#F3F4F6", "#111827") {
             showForwardingDialog()
         })
         actionsCard.addView(spacer(8))
-        actionsCard.addView(makeActionButton("💳 Pakiet minut i subskrypcja", "#F3F4F6", "#111827") {
+        actionsCard.addView(makeActionButton(ReceptionistStrings.btnPlans, "#F3F4F6", "#111827") {
             showPlansDialog()
         })
         rootContainer.addView(actionsCard)
 
         // 4. Recent Calls Card
         val callsCard = makeCard()
-        callsCard.addView(makeLabel("Ostatnie połączenia", 16f, true, "#111827"))
+        callsCard.addView(makeLabel(ReceptionistStrings.recentCalls, 16f, true, "#111827"))
         callsCard.addView(spacer(8))
         if (isLoading && realCalls.isEmpty()) {
             callsCard.addView(makeLabel("Ładowanie połączeń z Elastic Beanstalk...", 13f, false, "#6B7280"))

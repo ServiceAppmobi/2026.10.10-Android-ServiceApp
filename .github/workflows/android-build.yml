@@ -15,6 +15,6 @@ jobs:
           java-version: '17'
       - name: Make gradlew executable
         run: chmod +x android-app/gradlew
-      - name: Compile Production Debug (Kotlin + Java)
+      - name: Compile & Run Unit Tests (Production Debug)
         working-directory: android-app
-        run: ./gradlew compileProductionDebugKotlin compileProductionDebugJavaWithJavac --no-daemon
+        run: ./gradlew compileProductionDebugKotlin compileProductionDebugJavaWithJavac testProductionDebugUnitTest --no-daemon

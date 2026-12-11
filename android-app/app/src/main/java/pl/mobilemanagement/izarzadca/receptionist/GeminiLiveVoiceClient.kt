@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
@@ -21,8 +22,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Native Android bidirectional voice client for Gemini 4 Live (v1beta).
- * Captures 16kHz PCM16 mic audio -> streams via OkHttp WebSocket -> plays 24kHz PCM16 voice output
- * with instant barge-in interruption handling.
+ * Captures 16kHz PCM16 mic audio with hardware AEC -> streams via OkHttp WebSocket
+ * -> plays 24kHz PCM16 voice output with instant barge-in interruption handling.
  */
 class GeminiLiveVoiceClient {
 
@@ -43,6 +44,7 @@ class GeminiLiveVoiceClient {
 
     private var webSocket: WebSocket? = null
     private var audioRecord: AudioRecord? = null
+    private var echoCanceler: AcousticEchoCanceler? = null
     private var audioTrack: AudioTrack? = null
     private var recordThread: Thread? = null
 
@@ -98,6 +100,11 @@ class GeminiLiveVoiceClient {
         recordThread = null
 
         try {
+            echoCanceler?.release()
+        } catch (_: Exception) {}
+        echoCanceler = null
+
+        try {
             audioRecord?.stop()
             audioRecord?.release()
         } catch (_: Exception) {}
@@ -120,13 +127,17 @@ class GeminiLiveVoiceClient {
             AudioRecord.getMinBufferSize(inRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT),
             3200
         )
-        audioRecord = AudioRecord(
+        val rec = AudioRecord(
             MediaRecorder.AudioSource.VOICE_COMMUNICATION,
             inRate,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
             inBuf
         )
+        audioRecord = rec
+        if (AcousticEchoCanceler.isAvailable()) {
+            echoCanceler = AcousticEchoCanceler.create(rec.audioSessionId)?.apply { enabled = true }
+        }
 
         val outRate = 24000
         val outBuf = maxOf(
