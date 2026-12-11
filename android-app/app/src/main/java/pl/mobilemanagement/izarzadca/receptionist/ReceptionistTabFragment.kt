@@ -42,20 +42,11 @@ class ReceptionistTabFragment : TabFragment() {
 
     override fun getIconResource(): Int = R.drawable.ic_receptionist
     override fun getTitleResource(): Int = R.string.receptionist_tab_title
+    override fun getLayout(): Int = R.layout.fragment_receptionist
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        val ctx = requireContext()
-        val scroll = ScrollView(ctx).apply {
-            setBackgroundColor(Color.parseColor("#F5F7FA"))
-            isFillViewport = true
-        }
-        rootContainer = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = dp(16)
-            setPadding(pad, pad, pad, dp(28))
-        }
-        scroll.addView(rootContainer)
-        return scroll
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        rootContainer = view.findViewById(R.id.receptionist_root)
     }
 
     override fun onResume() {

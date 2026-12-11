@@ -8,9 +8,11 @@ import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -41,8 +43,8 @@ object ReceptionistApi {
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
 
     private val gson = Gson()
-    private val jsonMediaType: MediaType? = MediaType.parse("application/json; charset=utf-8")
-    private fun jsonBody(json: String): RequestBody = RequestBody.create(jsonMediaType, json)
+    private val jsonMediaType: MediaType = "application/json; charset=utf-8".toMediaType()
+    private fun jsonBody(json: String): RequestBody = json.toRequestBody(jsonMediaType)
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
