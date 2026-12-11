@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <group>
+
+        <item
+            android:id="@+id/documents_profile"
+            android:alphabeticShortcut="p"
+            android:title="@string/tabs_my_profile" />
+
+        <item
+            android:id="@+id/order_service"
+            android:alphabeticShortcut="o"
+            android:title="@string/order_servicex" />
+
+        <item
+            android:id="@+id/receptionist_drawer"
+            android:alphabeticShortcut="r"
+            android:title="@string/receptionist_tab_title" />
+
+        <item
+            android:id="@+id/documents_community"
+            android:alphabeticShortcut="c"
+            android:title="@string/menu_documents_community"
+            android:visible="false" />
+        <item
+            android:id="@+id/faults"
+            android:alphabeticShortcut="f"
+            android:title="@string/faults"
+            android:visible="false" />
+        <item
+            android:id="@+id/announcments"
+            android:alphabeticShortcut="a"
+            android:title="@string/tab_DocumentsAnnouncements"
+            android:visible="false" />
+        <item
+            android:id="@+id/messages_emails"
+            android:alphabeticShortcut="k"
+            android:title="@string/menu_messages_emails"
+            android:visible="false" />
+
+        <item
+            android:id="@+id/files"
+            android:alphabeticShortcut="m"
+            android:title="@string/files"
+            android:visible="false" />
+
+        <item
+            android:id="@+id/privacy_policy"
+            android:alphabeticShortcut="x"
+            android:title="@string/privacy_policy" />
+
+    </group>
+</menu>

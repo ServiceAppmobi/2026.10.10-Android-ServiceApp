@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+
+    android:paddingLeft="@dimen/edge_margin"
+    android:paddingRight="@dimen/edge_margin">
+
+<!--
+    <com.weiwangcn.betterspinner.library.BetterSpinner
+        android:id="@+id/order_service_type_groupx"
+    style="@style/EditFrameStyle"
+        android:hint="@string/order_service_type_group" />
+-->
+
+    <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+        style="@style/TextInputLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/small_space">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/fail_report_title"
+            style="@style/TextInputText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/form_name" />
+    </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+
+    <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/small_space">
+
+        <pl.mobilemanagement.izarzadca.common.SpinnerTextView
+            android:id="@+id/fail_report_names"
+            style="@style/TextInputText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/category" />
+
+    </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+
+
+
+    <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+        style="@style/TextInputLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/small_space">
+
+      <com.google.android.material.textfield.TextInputEditText
+          android:id="@+id/fail_report_description"
+          style="@style/TextInputText"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:hint="@string/form_desc" />
+    </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal">
+
+        <Button
+            android:id="@+id/fail_send"
+            style="@style/standardButtonStyle.blue"
+            android:layout_width="75dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/small_space"
+            android:text="@string/send"
+            android:textSize="@dimen/small_text" />
+
+        <Button
+            android:id="@+id/fail_cancel"
+            style="@style/standardButtonStyle.blue"
+            android:layout_width="75dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/big_space"
+            android:layout_marginTop="@dimen/small_space"
+            android:text="@string/send_cancel"
+            android:textSize="@dimen/small_text" />
+
+    </LinearLayout>
+
+
+
+</LinearLayout>

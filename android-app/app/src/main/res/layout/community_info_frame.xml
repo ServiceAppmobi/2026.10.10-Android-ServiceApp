@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/grey_bg"
+    android:theme="@style/HomeScreenTheme">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="16dp">
+
+            <TextView
+                android:id="@+id/name"
+                style="@style/StandardTextFieldStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_text"
+                android:drawablePadding="20dp"
+                android:padding="16dp"
+                android:textColor="@color/grey1"
+                app:drawableStartCompat="@drawable/ic_user_pen"
+                app:layout_constraintTop_toTopOf="parent"
+                tools:text="Name"/>
+
+            <TextView
+                android:id="@+id/addressTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:fontFamily="@font/poppins_medium"
+                android:text="@string/community_address"
+                app:layout_constraintTop_toBottomOf="@id/name" />
+
+            <TextView
+                android:id="@+id/country"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_text"
+                android:drawablePadding="20dp"
+                android:padding="16dp"
+                android:textColor="@color/grey1"
+                app:drawableStartCompat="@drawable/ic_company"
+                app:layout_constraintTop_toBottomOf="@id/addressTitle"
+                tools:text="Country" />
+
+            <TextView
+                android:id="@+id/province"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_text"
+                android:drawablePadding="20dp"
+                android:padding="16dp"
+                android:textColor="@color/grey1"
+                app:drawableStartCompat="@drawable/ic_geo"
+                app:layout_constraintTop_toBottomOf="@id/country"
+                tools:text="Province" />
+
+            <TextView
+                android:id="@+id/town"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_text"
+                android:drawablePadding="20dp"
+                android:padding="16dp"
+                android:textColor="@color/grey1"
+                app:drawableStartCompat="@drawable/ic_city"
+                app:layout_constraintTop_toBottomOf="@id/province"
+                tools:text="Town" />
+
+            <androidx.constraintlayout.widget.Guideline
+                android:id="@+id/guidLine"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                app:layout_constraintGuide_percent=".5" />
+
+            <TextView
+                android:id="@+id/postCode"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_text"
+                android:drawablePadding="20dp"
+                android:padding="16dp"
+                android:textColor="@color/grey1"
+                app:drawableStartCompat="@drawable/ic_city"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="@id/guidLine"
+                app:layout_constraintTop_toBottomOf="@id/town"
+                tools:text="Post Code" />
+
+            <TextView
+                android:id="@+id/street"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_text"
+                android:drawablePadding="20dp"
+                android:padding="16dp"
+                android:textColor="@color/grey1"
+                app:drawableStartCompat="@drawable/ic_company"
+                app:layout_constraintStart_toStartOf="@id/guidLine"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/town"
+                tools:text="Street" />
+
+            <TextView
+                android:id="@+id/contactsDetails"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:fontFamily="@font/poppins_medium"
+                android:text="@string/registration_phone_number_information"
+                app:layout_constraintTop_toBottomOf="@id/street" />
+
+            <TextView
+                android:id="@+id/phone"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_text"
+                android:drawablePadding="20dp"
+                android:padding="16dp"
+                android:textColor="@color/grey1"
+                app:drawableStartCompat="@drawable/ic_phone"
+                app:layout_constraintTop_toBottomOf="@id/contactsDetails"
+                tools:text="Phone" />
+
+            <TextView
+                android:id="@+id/email"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_text"
+                android:drawablePadding="20dp"
+                android:padding="16dp"
+                android:textColor="@color/grey1"
+                app:drawableStartCompat="@drawable/ic_email"
+                app:layout_constraintTop_toBottomOf="@id/phone"
+                tools:text="Email" />
+
+            <TextView
+                android:id="@+id/skype"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_text"
+                android:drawablePadding="20dp"
+                android:padding="16dp"
+                android:textColor="@color/grey1"
+                app:drawableStartCompat="@drawable/ic_email"
+                app:layout_constraintTop_toBottomOf="@id/email"
+                tools:text="Skype"
+                app:drawableTint="@color/white" />
+
+            <TextView
+                android:id="@+id/contact"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_text"
+                android:drawablePadding="20dp"
+                android:padding="16dp"
+                android:textColor="@color/grey1"
+                app:drawableStartCompat="@drawable/ic_pen"
+                app:layout_constraintTop_toBottomOf="@id/skype"
+                tools:text="Contact" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+    </ScrollView>
+
+    <include
+        android:id="@+id/noItems"
+        layout="@layout/layout_no_items"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:visibility="gone" />
+
+</FrameLayout>

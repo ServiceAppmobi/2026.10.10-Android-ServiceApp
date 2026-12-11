@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:orientation="vertical">
+
+    <include
+        android:id="@+id/toolbar"
+        layout="@layout/toolbar_back_arrow" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginLeft="@dimen/edge_margin"
+        android:layout_marginRight="@dimen/edge_margin"
+        android:layout_marginTop="@dimen/medium_space"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <pl.mobilemanagement.izarzadca.tools.customview.DateTimeView
+            android:id="@+id/date_from"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:time_hint="@string/date_time_frame_from"/>
+
+        <pl.mobilemanagement.izarzadca.tools.customview.DateTimeView
+            android:id="@+id/date_to"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/small_space"
+            app:time_hint="@string/date_time_frame_to"
+            />
+
+        <EditText
+            android:id="@+id/descriptionOrder"
+            style="@style/EditFrameStyle.EditTextMultiple"
+            android:layout_width="match_parent"
+            android:layout_marginTop="@dimen/medium_space"
+            android:layout_height="match_parent"
+            android:layout_marginBottom="@dimen/edge_margin"
+            android:hint="@string/order_service_select_date_description" />
+
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/askAgainButton"
+        style="@style/standardButtonStyle.blue"
+        android:text="@string/ask_providers_again" />
+</LinearLayout>

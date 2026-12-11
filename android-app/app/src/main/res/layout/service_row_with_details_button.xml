@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:orientation="horizontal"
+    tools:layout_height="wrap_content"
+    tools:layout_width="match_parent"
+    tools:parentTag="LinearLayout">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <include layout="@layout/service_row" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/bills_balance"
+            android:textSize="@dimen/small_text"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/serviceAddress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="@dimen/small_text"
+            tools:text="ul. Mikołowska 5, 40-300 Milanów" />
+        <TextView
+            android:id="@+id/serviceDetailsPay"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="@dimen/small_text"
+            android:text="@string/payment_started"
+            />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/serviceDetails"
+        style="@style/standardButtonStyle.white_blue"
+        android:layout_width="wrap_content"
+        android:layout_gravity="center"
+        android:padding="@dimen/small_space"
+        android:text="@string/service_details"
+        android:textSize="@dimen/small_text" />
+
+</merge>

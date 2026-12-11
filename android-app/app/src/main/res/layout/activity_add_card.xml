@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <include
+        android:id="@+id/toolbar"
+        layout="@layout/toolbar_back_arrow" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/small_space"
+            android:orientation="vertical"
+            android:paddingLeft="@dimen/edge_margin"
+            android:paddingRight="@dimen/edge_margin">
+
+            <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+                style="@style/TextInputLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/cardNumber"
+                    style="@style/TextInputText"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:digits="01234 56789"
+                    android:hint="@string/credit_card_number"
+                    android:inputType="number"
+                    android:maxLength="19"
+                    tools:text="3211 1231 3213 3213" />
+            </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/micro_space"
+                android:layout_marginTop="@dimen/small_space"
+                android:text="@string/credit_card_expired_date" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+                    style="@style/TextInputLayout"
+                    android:layout_width="50dp"
+                    android:layout_height="wrap_content">
+
+                  <com.google.android.material.textfield.TextInputEditText
+                      android:id="@+id/creditCardMM"
+                      style="@style/TextInputText"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:gravity="center"
+                      android:hint="@string/credit_card_mm"
+                      android:inputType="number"
+                      android:maxLength="2" />
+                </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+
+                <TextView
+                    android:layout_width="10dp"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:layout_marginLeft="@dimen/micro_space"
+                    android:layout_marginRight="@dimen/micro_space"
+                    android:text="/"
+                    android:textSize="22sp" />
+
+                <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+                    style="@style/TextInputLayout"
+                    android:layout_width="50dp"
+                    android:layout_height="wrap_content">
+
+                  <com.google.android.material.textfield.TextInputEditText
+                      android:id="@+id/creditCardRR"
+                      style="@style/TextInputText"
+                      android:layout_width="match_parent"
+                      android:layout_height="match_parent"
+                      android:gravity="center"
+                      android:hint="@string/credit_card_yy"
+                      android:inputType="number"
+                      android:maxLength="2" />
+                </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+
+                <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+                    style="@style/TextInputLayout"
+                    android:layout_width="50dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="40dp">
+
+                  <com.google.android.material.textfield.TextInputEditText
+                      android:id="@+id/creditCardCVV"
+                      style="@style/TextInputText"
+                      android:layout_width="match_parent"
+                      android:layout_height="match_parent"
+                      android:layout_gravity="center"
+                      android:gravity="center"
+                      android:hint="@string/credit_card_cvv"
+                      android:inputType="number"
+                      android:maxLength="3" />
+                </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/small_space"
+                android:orientation="horizontal">
+
+                <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+                    style="@style/TextInputLayout"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1">
+
+                  <com.google.android.material.textfield.TextInputEditText
+                      android:id="@+id/name"
+                      style="@style/TextInputText"
+                      android:layout_width="match_parent"
+                      android:layout_height="match_parent"
+                      android:hint="@string/credit_card_user_name"
+                      android:inputType="textPersonName"
+                      android:maxLines="1"
+                      tools:text="sample" />
+                </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+
+                <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+                    style="@style/TextInputLayout"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/small_space"
+                    android:layout_weight="1">
+
+                  <com.google.android.material.textfield.TextInputEditText
+                      android:id="@+id/surname"
+                      style="@style/TextInputText"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:hint="@string/credit_card_user_surname"
+                      android:inputType="textPersonName"
+                      android:maxLines="1" />
+                </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <TextView
+        android:id="@+id/addCreditCardButton"
+        style="@style/standardButtonStyle.blue"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/credit_card_confirm_card" />
+</LinearLayout>

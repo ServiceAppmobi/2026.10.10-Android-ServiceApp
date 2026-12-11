@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="light_blue">#59c9f7</color>
+    <color name="dark_blue">#01b3eb</color>
+    <color name="light_silver">#babfc5</color>
+    <color name="gray">#e2e2e2</color>
+    <color name="line_color">#e2e2e2</color>
+
+
+    <color name="dark_silver">#8a8d9c</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="white_tr20">#33FFFFFF</color>
+    <color name="black">#FF000000</color>
+    <color name="dark_text">#33323A</color>
+
+
+    <color name="transparent">#00000000</color>
+<!--table_main-->
+
+    <color name="active_dot_color">@color/light_blue</color>
+    <color name="inactive_dot_color">@color/gray</color>
+    <color name="actionBarBackground">#555</color>
+    <color name="actionBarTextColor">#fff</color>
+
+    <color name="bt_error_red">#dd5555</color>
+    <color name="bt_text_blue">#199ddc</color>
+
+    <color name="grey1">#939CB0</color>
+    <color name="text1">#3C3C60</color>
+    <color name="main">#3F9CFF</color>
+    <color name="main_tr50">#803F9CFF</color>
+
+    <color name="bg_dropdown">#639CF2</color>
+
+    <color name="stroke">#BCBCBC</color>
+
+    <color name="blue_bg">#E6F0FE</color>
+
+    <color name="red">#EB4335</color>
+    <color name="red_bg">#F3D1CF</color>
+
+    <color name="grey_bg">#F8F8FC</color>
+
+    <color name="announcement_active">#2B0066FF</color>
+    <color name="announcement_resolved">#2B969696</color>
+
+    <color name="in_progress">#E4B200</color>
+    <color name="open">#6abd6d</color>
+    <color name="waiting_for_details">#674dfa</color>
+    <color name="researching">#e77738</color>
+
+    <color name="bg_file_icon">#F5F6FA</color>
+</resources>

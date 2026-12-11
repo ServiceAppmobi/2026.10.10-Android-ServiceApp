@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/medium_space"
+        android:textColor="@color/text1"
+        android:text="@string/order_service_select_date_sub_title" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/text1"
+        android:fontFamily="@font/poppins_medium"
+        android:text="@string/from" />
+
+    <pl.mobilemanagement.izarzadca.tools.customview.DateTimeView
+        android:id="@+id/date_from"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:time_hint="@string/date_time_frame_from" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/text1"
+        android:layout_marginTop="@dimen/small_space"
+        android:fontFamily="@font/poppins_medium"
+        android:text="@string/to" />
+
+    <pl.mobilemanagement.izarzadca.tools.customview.DateTimeView
+        android:id="@+id/date_to"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:time_hint="@string/date_time_frame_to" />
+
+    <com.google.android.material.textfield.TextInputLayout
+        style="@style/StandardTextFieldStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/small_space"
+        app:boxBackgroundColor="@color/white"
+        app:startIconDrawable="@drawable/ic_pen">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/orderDescription"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="text"
+            android:imeOptions="actionDone"
+            android:lines="1"
+            android:maxLines="1"
+            android:hint="@string/description" />
+
+    </com.google.android.material.textfield.TextInputLayout>
+
+</LinearLayout>

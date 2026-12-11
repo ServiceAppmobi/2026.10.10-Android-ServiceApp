@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/orderRowStyle"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="4dp"
+    android:background="?android:attr/selectableItemBackground"
+    android:theme="@style/HomeScreenTheme">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="8dp">
+
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/poppins_medium"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            tools:text="1. Electrican" />
+
+        <TextView
+            android:id="@+id/serviceDetails"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/poppins_medium"
+            android:text="@string/service_details"
+            android:textColor="@color/main"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/distance"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:drawablePadding="14dp"
+            android:textSize="12sp"
+            android:fontFamily="@font/poppins_medium"
+            android:gravity="center_vertical"
+            app:drawableStartCompat="@drawable/ic_geo"
+            app:layout_constraintTop_toBottomOf="@id/serviceDetails"
+            tools:text="94.4 km" />
+
+        <TextView
+            android:id="@+id/dateTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:fontFamily="@font/poppins_medium"
+            android:text="@string/date"
+            android:textSize="12sp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/distance"
+            app:layout_constraintWidth_percent=".4" />
+
+        <TextView
+            android:id="@+id/dateValue"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/dateTitle"
+            app:layout_constraintTop_toTopOf="@id/dateTitle"
+            tools:text="12/12/2022" />
+
+        <TextView
+            android:id="@+id/addressTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/poppins_medium"
+            android:text="@string/profile_address"
+            android:textSize="12sp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/dateValue"
+            app:layout_constraintWidth_percent=".4" />
+
+        <TextView
+            android:id="@+id/addressValue"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/addressTitle"
+            app:layout_constraintTop_toTopOf="@id/addressTitle"
+            tools:text="C/Conde de Xiquena 7, 3º, 1A Izda, 280280, Madrid, Spain" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAccept"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp"
+            android:layout_gravity="end"
+            android:backgroundTint="@color/main"
+            android:fontFamily="@font/poppins_medium"
+            android:text="@string/service_accept"
+            android:textAllCaps="false"
+            app:layout_constraintTop_toTopOf="@id/btnDecline"
+            app:layout_constraintEnd_toStartOf="@id/btnDecline"
+            app:cornerRadius="10dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDecline"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:textColor="@color/main"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/poppins_medium"
+            android:text="@string/service_reject"
+            android:textAllCaps="false"
+            app:strokeColor="@color/main"
+            app:layout_constraintTop_toBottomOf="@id/addressValue"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:cornerRadius="10dp" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</androidx.cardview.widget.CardView>
+<!--<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"-->
+<!--    style="@style/orderRowStyle"-->
+<!--    android:layout_width="match_parent"-->
+<!--    android:layout_height="wrap_content"-->
+<!--    android:background="?android:attr/selectableItemBackground"-->
+<!--    android:orientation="vertical">-->
+
+<!--    <include-->
+<!--        android:id="@+id/letterView"-->
+<!--        layout="@layout/service_letter_item" />-->
+
+<!--    <LinearLayout-->
+<!--        android:id="@+id/pendingDataFrame"-->
+<!--        android:layout_width="match_parent"-->
+<!--        android:layout_height="wrap_content"-->
+<!--        android:layout_toRightOf="@+id/letterView"-->
+<!--        android:layout_toEndOf="@+id/letterView">-->
+
+<!--        <include layout="@layout/service_row_with_details_button" />-->
+<!--    </LinearLayout>-->
+
+<!--    <LinearLayout-->
+<!--        android:layout_width="match_parent"-->
+<!--        android:layout_height="wrap_content"-->
+<!--        android:layout_below="@id/pendingDataFrame"-->
+<!--        android:layout_toRightOf="@+id/letterView"-->
+<!--        android:layout_toEndOf="@+id/letterView"-->
+<!--        android:gravity="left"-->
+<!--        android:paddingTop="@dimen/small_space">-->
+
+<!--        <TextView-->
+<!--            android:id="@+id/serviceAccept"-->
+<!--            style="@style/standardButtonStyle.blue"-->
+<!--            android:layout_width="wrap_content"-->
+<!--            android:layout_marginRight="@dimen/medium_space"-->
+<!--            android:layout_marginEnd="@dimen/medium_space"-->
+<!--            android:width="80dp"-->
+<!--            android:padding="@dimen/small_space"-->
+<!--            android:text="@string/service_accept"-->
+<!--            android:textSize="@dimen/small_text" />-->
+
+<!--        <TextView-->
+<!--            android:id="@+id/serviceReject"-->
+<!--            style="@style/standardButtonStyle.white_blue"-->
+<!--            android:layout_width="wrap_content"-->
+<!--            android:width="80dp"-->
+<!--            android:padding="@dimen/small_space"-->
+<!--            android:text="@string/service_reject"-->
+<!--            android:textSize="@dimen/small_text" />-->
+<!--    </LinearLayout>-->
+<!--</RelativeLayout>-->

@@ -1,0 +1,4 @@
+/build
+/signconfig.properties
+!/develop.jks
+!/signconfig.properties

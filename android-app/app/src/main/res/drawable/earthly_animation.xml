@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android"
+    android:oneshot="false">
+
+    <item android:duration="50" android:drawable="@drawable/image_loading_00"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_01"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_02"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_03"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_04"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_05"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_06"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_07"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_08"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_09"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_10"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_11"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_12"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_13"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_14"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_15"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_16"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_17"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_18"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_19"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_20"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_21"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_22"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_23"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_24"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_25"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_26"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_27"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_28"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_29"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_30"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_31"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_32"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_33"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_34"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_35"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_36"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_37"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_38"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_39"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_40"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_41"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_42"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_43"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_44"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_45"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_46"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_47"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_48"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_49"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_50"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_51"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_52"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_53"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_54"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_55"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_56"/>
+    <item android:duration="50" android:drawable="@drawable/image_loading_57"/>
+
+</animation-list>

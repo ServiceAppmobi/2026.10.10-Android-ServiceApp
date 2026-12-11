@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:layout_marginHorizontal="14dp"
+    android:theme="@style/HomeScreenTheme"
+    app:cardCornerRadius="10dp">
+
+    <androidx.appcompat.widget.LinearLayoutCompat
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="15dp"
+        android:paddingVertical="8dp">
+
+        <TextView
+            android:id="@+id/serviceTypeSubtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/poppins_medium"
+            tools:text="Business intelligence" />
+
+        <TextView
+            android:id="@+id/customerDetails"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:drawablePadding="10dp"
+            android:gravity="center_vertical"
+            android:singleLine="true"
+            android:textSize="12sp"
+            app:drawableStartCompat="@drawable/ic_address"
+            tools:text="C/Conde de Xiquena 7, 3º, 1A Izda, 280280, Mafghjfhgkdfjhgkfjhg" />
+
+        <androidx.appcompat.widget.LinearLayoutCompat
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/ask_again_button"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:textColor="@color/main"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:backgroundTint="@color/blue_bg"
+                android:fontFamily="@font/poppins_medium"
+                android:text="@string/order_ask_again"
+                android:textAllCaps="false"
+                app:strokeColor="@color/main"
+                app:cornerRadius="10dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/remove_order"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:textColor="@color/red"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:backgroundTint="@color/red_bg"
+                android:fontFamily="@font/poppins_medium"
+                android:text="@string/order_remove"
+                android:textAllCaps="false"
+                app:strokeColor="@color/red"
+                app:cornerRadius="10dp" />
+
+        </androidx.appcompat.widget.LinearLayoutCompat>
+
+    </androidx.appcompat.widget.LinearLayoutCompat>
+
+</androidx.cardview.widget.CardView>
