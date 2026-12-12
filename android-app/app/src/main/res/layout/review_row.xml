@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/providers_selector"
+    android:gravity="center"
+    android:orientation="vertical"
+    style="@style/orderRowStyle">
+
+  <TextView
+      android:id="@+id/opinionName"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textSize="@dimen/small_text" />
+
+  <androidx.appcompat.widget.AppCompatRatingBar
+      android:id="@+id/serviceRating"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:numStars="@integer/max_stars"
+      style="?android:attr/ratingBarStyleSmall" />
+
+  <TextView
+      android:id="@+id/serviceRateOpinion"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textSize="@dimen/small_text"
+      android:textStyle="italic"
+      tools:text="Naprawda była bardzo szybka ale pan troche nabrodził" />
+
+</LinearLayout>

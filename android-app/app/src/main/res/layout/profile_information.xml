@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/user_data_info"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    tools:showIn="@layout/tab_profile">
+
+    <TextView
+        android:id="@+id/nameSurname"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="36dp"
+        android:gravity="center"
+        android:layout_marginBottom="14dp"
+        android:textColor="@color/dark_text"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        tools:text="Marcin Rzetecki" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/profileTextStyle"
+            android:layout_marginEnd="@dimen/text_margin"
+            android:text="@string/profile_address" />
+
+        <TextView
+            android:id="@+id/adress"
+            style="@style/profileTextStyle"
+            tools:text="40-234 Zabrze, ul: Mikołowska 45/5" />
+
+    </LinearLayout>
+
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/profileTextStyle"
+            android:layout_marginEnd="@dimen/text_margin"
+            android:text="@string/profile_country" />
+
+        <TextView
+            android:id="@+id/profileCountryName"
+            style="@style/profileTextStyle"
+            tools:text="Polska" />
+    </LinearLayout>
+
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/profileTextStyle"
+            android:layout_marginEnd="@dimen/text_margin"
+            android:text="@string/profile_phone" />
+
+        <TextView
+            android:id="@+id/profilePhone"
+            style="@style/profileTextStyle"
+            tools:text="555 555 555" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/profileTextStyle"
+            android:layout_marginEnd="@dimen/text_margin"
+            android:text="@string/profile_email" />
+
+        <TextView
+            android:id="@+id/profileEmail"
+            style="@style/profileTextStyle"
+            tools:text="marcin@marcin.pl" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/companyInfo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="visible">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                style="@style/profileTextStyle"
+                android:layout_marginEnd="@dimen/text_margin"
+                android:text="@string/profile_company" />
+
+            <TextView
+                android:id="@+id/profileCompanyName"
+                style="@style/profileTextStyle"
+                tools:text="Stefan Sp.Z O.O." />
+        </LinearLayout>
+
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                style="@style/profileTextStyle"
+                android:layout_marginEnd="@dimen/text_margin"
+                android:text="@string/profile_nip" />
+
+            <TextView
+                android:id="@+id/profileNip"
+                style="@style/profileTextStyle"
+                tools:text="12312312312" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/profileAccountServices"
+            style="@style/profileTextStyle"
+            android:textStyle="bold"
+            tools:text="Typ świadczonych usług: Sprzątanie, Gotowanie, Mycie okien, Pranie" />
+
+        <TextView
+            android:id="@+id/priceForAcceptService"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="36dp"
+            android:gravity="center"
+            android:paddingTop="@dimen/small_space"
+            android:paddingBottom="@dimen/small_space"
+            android:textColor="@color/dark_blue"
+            android:textSize="12sp"
+            android:visibility="gone"/>
+    </LinearLayout>
+</LinearLayout>

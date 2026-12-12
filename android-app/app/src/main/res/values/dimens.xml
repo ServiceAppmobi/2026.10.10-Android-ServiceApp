@@ -1,0 +1,21 @@
+<resources>
+    <dimen name="shape_default_corner">2dp</dimen>
+    <dimen name="shape_medium_corner">6dp</dimen>
+    <dimen name="margin_bottom">48dp</dimen>
+    <dimen name="edge_margin">@dimen/big_space</dimen>
+    <dimen name="subtitle_top_margin">8dp</dimen>
+    <dimen name="micro_space">4dp</dimen>
+    <dimen name="small_space">8dp</dimen>
+    <dimen name="medium_space">12dp</dimen>
+    <dimen name="big_space">16dp</dimen>
+    <dimen name="extra_space">32dp</dimen>
+
+    <dimen name="text_margin">2dp</dimen>
+
+    <dimen name="button_edge_padding">8dp</dimen>
+    <dimen name="map_height">180dp</dimen>
+
+    <dimen name="small_text">10sp</dimen>
+    <dimen name="small_bigger_text">12sp</dimen>
+
+</resources>

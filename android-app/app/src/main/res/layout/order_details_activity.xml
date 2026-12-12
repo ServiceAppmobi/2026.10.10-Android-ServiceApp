@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/grey_bg"
+    android:orientation="vertical"
+    android:paddingBottom="16dp"
+    android:theme="@style/HomeScreenTheme">
+
+    <androidx.appcompat.widget.AppCompatImageView
+        android:id="@+id/backArrow"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_margin="10dp"
+        android:padding="8dp"
+        android:src="@drawable/ic_back_arrow"
+        android:tint="@color/black"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/details_of_the_order"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        app:layout_constraintBottom_toBottomOf="@id/backArrow"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@id/backArrow" />
+
+    <TextView
+        android:id="@+id/category"
+        style="@style/StandardTextViewStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="16dp"
+        app:drawableStartCompat="@drawable/ic_choose_service_type"
+        app:layout_constraintTop_toBottomOf="@id/backArrow"
+        tools:text="Animal training" />
+
+    <TextView
+        android:id="@+id/from"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="16dp"
+        android:fontFamily="@font/poppins_medium"
+        android:text="@string/from"
+        app:layout_constraintTop_toBottomOf="@id/category" />
+
+    <TextView
+        android:id="@+id/etFromDate"
+        style="@style/StandardTextViewStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        app:drawableStartCompat="@drawable/ic_calendar"
+        app:layout_constraintTop_toBottomOf="@id/from"
+        tools:text="22/Dec/22 12:39 PM" />
+
+    <TextView
+        android:id="@+id/to"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="16dp"
+        android:fontFamily="@font/poppins_medium"
+        android:text="@string/to"
+        app:layout_constraintTop_toBottomOf="@id/etFromDate" />
+
+    <TextView
+        android:id="@+id/etToDate"
+        style="@style/StandardTextViewStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        app:drawableStartCompat="@drawable/ic_calendar"
+        app:layout_constraintTop_toBottomOf="@id/to"
+        tools:text="22/Dec/22 12:39 PM" />
+
+    <TextView
+        android:id="@+id/customer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="20dp"
+        android:fontFamily="@font/poppins_medium"
+        android:text="@string/customer"
+        app:layout_constraintTop_toBottomOf="@id/etToDate" />
+
+    <TextView
+        android:id="@+id/tvCustomerName"
+        style="@style/StandardTextViewStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="20dp"
+        app:drawableStartCompat="@drawable/ic_user_login"
+        app:layout_constraintTop_toBottomOf="@id/customer"
+        tools:text="Sam Smith" />
+
+    <TextView
+        android:id="@+id/tvCustomerPhone"
+        style="@style/StandardTextViewStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="16dp"
+        app:drawableStartCompat="@drawable/ic_phone"
+        app:layout_constraintTop_toBottomOf="@id/tvCustomerName"
+        tools:text="+XXXXXXXXXXXXXXXX" />
+
+    <ProgressBar
+        android:id="@+id/progressBar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <androidx.constraintlayout.widget.Group
+        android:id="@+id/group"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        tools:visibility="visible"
+        app:constraint_referenced_ids="category,from,etFromDate,to,etToDate" />
+
+    <androidx.constraintlayout.widget.Group
+        android:id="@+id/customerGroup"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        tools:visibility="visible"
+        app:constraint_referenced_ids="customer,tvCustomerName,tvCustomerPhone" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnSaveInCalendar"
+        style="@style/GradientButtonStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_login_btn"
+        android:paddingVertical="10dp"
+        android:visibility="gone"
+        android:text="@string/my_services_save_in_calendar"
+        app:layout_constraintBottom_toTopOf="@id/btnCallToCustomer" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnCallToCustomer"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:paddingVertical="16dp"
+        android:text="@string/my_services_call_to_customer"
+        android:textAllCaps="false"
+        android:textColor="@color/main"
+        app:cornerRadius="10dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:strokeColor="@color/main" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

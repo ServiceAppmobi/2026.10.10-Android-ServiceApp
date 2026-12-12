@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/small_space"
+    android:layout_marginEnd="@dimen/small_space"
+    android:background="@drawable/bg_service_item"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="10dp"
+    android:paddingVertical="4dp">
+
+    <TextView
+        android:id="@+id/selectedService"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:fontFamily="@font/poppins_regular"
+        android:paddingEnd="14dp"
+        android:textColor="@color/main"
+        tools:text="General Clean" />
+
+    <androidx.appcompat.widget.AppCompatImageView
+        android:id="@+id/removeService"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:padding="@dimen/small_space"
+        android:src="@drawable/ic_remove" />
+
+</LinearLayout>

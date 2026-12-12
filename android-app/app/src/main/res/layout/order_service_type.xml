@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:theme="@style/HomeScreenTheme">
+
+    <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+        style="@style/ExposedDropDownStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/small_space"
+        app:boxBackgroundColor="@color/white">
+
+        <pl.mobilemanagement.izarzadca.common.SpinnerTextView
+            android:id="@+id/order_service_type_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/order_service_type_group" />
+
+    </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+
+    <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+        style="@style/ExposedDropDownStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/small_space"
+        app:boxBackgroundColor="@color/white">
+
+        <pl.mobilemanagement.izarzadca.common.SpinnerTextView
+            android:id="@+id/order_service_type_what"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/small_space"
+            android:hint="@string/order_service_type_what" />
+
+    </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+
+</LinearLayout>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/grey_bg"
+    android:orientation="vertical"
+    android:paddingLeft="@dimen/edge_margin"
+    android:paddingTop="@dimen/subtitle_top_margin"
+    android:paddingRight="@dimen/edge_margin"
+    android:paddingBottom="4dp"
+    android:theme="@style/HomeScreenTheme">
+
+    <TextView
+        android:id="@+id/title_order"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        tools:text="Step 1 of 5" />
+
+    <TextView
+        android:id="@+id/subtitle_order"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/big_space"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        tools:text="Select service group and type" />
+
+    <pl.mobilemanagement.izarzadca.tools.customview.NonSwipeableViewPager
+        android:id="@+id/order_view_pager"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/next"
+        style="@style/GradientButtonStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginBottom="18dp"
+        android:background="@drawable/bg_login_btn"
+        android:paddingVertical="10dp"
+        android:text="@string/order_service_btn_next" />
+
+</LinearLayout>

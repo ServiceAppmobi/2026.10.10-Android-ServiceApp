@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <include
+        android:id="@+id/toolbar"
+        layout="@layout/toolbar_back_arrow" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/small_space"
+            android:orientation="vertical"
+            android:paddingLeft="@dimen/edge_margin"
+            android:paddingRight="@dimen/edge_margin">
+
+            <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+                style="@style/TextInputLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/cardNumber"
+                    style="@style/TextInputText.disabled"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:hint="@string/credit_card_number" />
+            </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+
+
+            <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+                style="@style/TextInputLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/small_space">
+
+              <com.google.android.material.textfield.TextInputEditText
+                  android:id="@+id/creditCardDate"
+                  style="@style/TextInputText.disabled"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:hint="@string/credit_card_expired_date" />
+            </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+
+        </LinearLayout>
+    </ScrollView>
+
+    <TextView
+        android:id="@+id/removeCreditCardButton"
+        style="@style/standardButtonStyle.red"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/details_card_remove" />
+</LinearLayout>

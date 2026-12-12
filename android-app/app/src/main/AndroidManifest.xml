@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
+
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="true" />
+
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".App"
+        android:allowBackup="true"
+        android:requestLegacyExternalStorage="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <meta-data
+            android:name="com.facebook.sdk.ApplicationId"
+            android:value="@string/facebook_app_id" />
+        <meta-data
+            android:name="com.facebook.sdk.ClientToken"
+            android:value="@string/facebook_client_token" />
+
+        <activity
+            android:name="com.facebook.FacebookActivity"
+            android:configChanges="keyboard|keyboardHidden|screenLayout|screenSize|orientation"
+            android:exported="true" />
+        <activity
+            android:name="com.facebook.CustomTabActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="@string/fb_login_protocol_scheme" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".start_screen.SplashScreenActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".tabs.MainActivity"
+            android:exported="false"
+            android:label="@string/gielda_uslug"
+            android:screenOrientation="portrait"
+            android:theme="@style/WhiteStatusBarTheme"
+            android:windowSoftInputMode="adjustPan">
+
+        </activity>
+
+        <activity
+            android:name=".tabs.myorders.tabs.rate_order.OrderRateActivity"
+            android:exported="false"
+            android:label="@string/my_order_rate"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppThemeBar"
+            android:windowSoftInputMode="adjustPan" />
+        <activity
+            android:name=".start_screen.login.LoginActivity"
+            android:exported="false"
+            android:label="@string/login_activity_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/WhiteStatusBarTheme"
+            android:windowSoftInputMode="adjustPan" />
+        <activity
+            android:name=".start_screen.forgot.ForgotActivity"
+            android:exported="false"
+            android:label="@string/login_activity_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/WhiteStatusBarTheme"
+            android:windowSoftInputMode="adjustPan" />
+        <activity
+            android:name=".start_screen.register.RecommendToFriendActivity"
+            android:exported="false"
+            android:label="@string/login_activity_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/DefaultAppTheme" />
+        <activity
+            android:name=".start_screen.LoginOrRegisterActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".tabs.myservices.detail.OrderDetailsActivity"
+            android:exported="false"
+            android:label="@string/my_services_order_details"
+            android:screenOrientation="portrait"
+            android:theme="@style/DefaultAppTheme" />
+        <activity
+            android:name=".tabs.orderservice.pages.OrderSummaryActivity"
+            android:exported="false"
+            android:label="@string/create_order_summary_activty_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/WhiteStatusBarTheme" />
+
+        <activity
+            android:name=".tabs.orderservice.ProviderDetailActivity"
+            android:exported="false"
+            android:label="@string/provider_detail_activity_title"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".common.invite.InviteFriendActivity"
+            android:exported="false"
+            android:label="@string/invite_friend_activity_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/BlueStatusBarTheme" />
+
+        <activity
+            android:name=".tabs.myorders.tabs.pending.ask_again.AskProvidersAgainActivity"
+            android:exported="false"
+            android:label="@string/ask_again_activity_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppThemeBar"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".start_screen.register.RegisterActivity"
+            android:exported="false"
+            android:label="@string/registration_activity_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/WhiteStatusBarTheme" />
+
+        <activity
+            android:name=".tabs.profile.edit.EditProfileActivity"
+            android:exported="false"
+            android:label="@string/profile_edit_activity_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/BlueStatusBarTheme" />
+
+        <activity
+            android:name=".tabs.profile.password.ChangePasswordActivity"
+            android:exported="false"
+            android:label="@string/change_password_activity_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/DefaultAppTheme" />
+
+        <!--    <activity-->
+        <!--        android:name=".tabs.profile.promote.PromoteServiceActivity"-->
+        <!--        android:label="Promote my service"-->
+        <!--        android:screenOrientation="portrait"-->
+        <!--        android:theme="@style/AppThemeBar" />-->
+
+        <activity
+            android:name=".tabs.profile.creditcard.detail.DetailsCreditCardActivity"
+            android:exported="false"
+            android:label="@string/details_card_activity_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppThemeBar" />
+
+        <activity
+            android:name=".tabs.profile.creditcard.create.view.AddCreditCardActivity"
+            android:exported="false"
+            android:label="@string/add_card_activity_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppThemeBar"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".start_screen.register.pages.company.ServiceSelectActivity"
+            android:exported="false"
+            android:label="@string/choose_service_type"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppThemeBar"
+            android:windowSoftInputMode="stateAlwaysHidden" />
+
+        <activity
+            android:name=".tabs.orderservice.pages.place.DifferentAddressActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:launchMode="singleTop"
+            android:theme="@style/WhiteStatusBarTheme"
+            android:windowSoftInputMode="stateAlwaysHidden" />
+
+        <meta-data
+            android:name="com.google.android.gms.wallet.api.enabled"
+            android:value="true" />
+
+        <meta-data
+            android:name="io.fabric.ApiKey"
+            android:value="887d07f3abe383f915c1831a7cb46a2611765baf" />
+
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="AIzaSyAr0ylGq2xdbyGgb_3X6tKlARm-eFZEmo0" />
+
+        <!-- make sure to provide unique authorities if apply to multiple apps on the same device -->
+        <provider
+            android:name="com.newrelic.agent.android.rum.contentprovider.NewRelicAppContentProvider"
+            android:authorities="com.newrelic.android.agent.nrprovider.${applicationId}"
+            android:exported="false"
+            android:initOrder="200" />
+
+        <service
+            android:name=".MyFirebaseMessagingService"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/provider_paths" />
+        </provider>
+
+        <!--    <activity-->
+        <!--        android:name="com.stripe.android.payments.StripeBrowserLauncherActivity"-->
+        <!--        android:launchMode="singleTop"-->
+        <!--        android:theme="@style/StripeTransparentTheme"-->
+        <!--        android:exported="true">-->
+        <!--      <intent-filter>-->
+        <!--        <action android:name="android.intent.action.VIEW" />-->
+
+        <!--        <category android:name="android.intent.category.DEFAULT" />-->
+        <!--        <category android:name="android.intent.category.BROWSABLE" />-->
+
+        <!--        &lt;!&ndash; Must match `DefaultReturnUrl#value`. &ndash;&gt;-->
+        <!--        <data-->
+        <!--            android:host="payment_return_url"-->
+        <!--            android:path="/pl.serviceapp"-->
+        <!--            android:scheme="stripesdk" />-->
+        <!--      </intent-filter>-->
+        <!--    </activity>-->
+
+        <activity
+            android:name=".receptionist.ReceptionistSettingsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.Light.DarkActionBar" />
+
+        <activity
+            android:name=".receptionist.ReceptionistLiveCallActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.NoActionBar" />
+
+    </application>
+
+</manifest>

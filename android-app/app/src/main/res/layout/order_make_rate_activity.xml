@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:theme="@style/HomeScreenTheme"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginLeft="@dimen/edge_margin"
+        android:layout_marginRight="@dimen/edge_margin"
+        android:layout_marginTop="@dimen/subtitle_top_margin"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/rate_service"
+            android:textColor="@color/dark_text"
+            android:fontFamily="@font/poppins_medium"
+            android:textSize="20sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/my_order_rate_set_rate"
+            android:textColor="@color/dark_text"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/small_space"
+            android:layout_marginTop="@dimen/small_space"
+            android:text="@string/my_order_rate_the_following_scale" />
+
+        <RatingBar
+            android:id="@+id/rate_rating_bar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:numStars="@integer/max_stars"
+            android:stepSize="1.0" />
+
+       <androidx.cardview.widget.CardView
+           android:layout_width="match_parent"
+           android:layout_height="wrap_content"
+           android:layout_marginHorizontal="2dp">
+
+           <androidx.appcompat.widget.AppCompatEditText
+               android:id="@+id/rate_description"
+               android:background="@null"
+               android:textSize="14sp"
+               android:padding="16dp"
+               android:layout_width="match_parent"
+               android:gravity="top"
+               android:layout_height="100dp"
+               android:layout_marginBottom="@dimen/medium_space"
+               android:layout_marginTop="@dimen/small_space"
+               android:hint="@string/description"
+               android:inputType="textMultiLine" />
+
+       </androidx.cardview.widget.CardView>
+
+    </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/rate_btn"
+        style="@style/GradientButtonStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_login_btn"
+        android:paddingVertical="10dp"
+        android:text="@string/rate_service_provider" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnSkip"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginBottom="18dp"
+        android:fontFamily="@font/poppins_medium"
+        android:paddingVertical="16dp"
+        android:text="@string/skip"
+        android:textAllCaps="false"
+        android:textColor="@color/main"
+        android:textSize="16sp"
+        app:cornerRadius="10dp"
+        app:strokeColor="@color/main" />
+
+</LinearLayout>

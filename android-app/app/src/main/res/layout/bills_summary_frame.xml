@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/orderRowStyle"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?android:attr/selectableItemBackground"
+    android:orientation="vertical">
+
+
+    <LinearLayout
+        android:orientation="vertical"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:divider="@color/action_bar"
+        android:layout_alignParentTop="true"
+        android:layout_alignParentLeft="true"
+        android:layout_alignParentStart="true"
+        android:layout_marginTop="50dp"
+
+        >
+
+        <LinearLayout
+            android:id="@+id/pendingDataFrame"
+            android:layout_height="match_parent"
+            style="@style/standardButtonStyle.white_blue"
+            android:layout_alignParentTop="true"
+            android:layout_alignParentLeft="true"
+            android:layout_alignParentStart="true"
+            android:layout_width="300dp"
+            android:layout_gravity="center"
+            >
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+
+                <TextView
+                    android:id="@+id/serviceDetailsPayA"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/md_content_textsize"
+                    android:text="Saldo"
+
+                    android:textStyle="bold"
+                    />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/serviceDetailsA"
+                android:layout_width="wrap_content"
+                android:layout_gravity="center"
+                android:padding="@dimen/small_space"
+                android:textColor="@color/light_blue"
+                android:text="Trwa ładowanie"
+                android:textSize="@dimen/md_listitem_textsize"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_marginTop="@dimen/big_space"
+
+            android:id="@+id/pendingDataFrame2"
+            android:layout_width="300dp"
+            android:layout_height="match_parent"
+            style="@style/standardButtonStyle.white_blue"
+            android:layout_alignParentTop="true"
+            android:layout_alignParentLeft="true"
+            android:textSize="@dimen/md_content_textsize"
+            android:layout_alignParentStart="true"
+            android:layout_gravity="center">
+
+            <LinearLayout
+
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/bills_last_payment"
+                    android:textSize="@dimen/small_text"
+                    android:textStyle="bold"
+                    />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/small_text"
+                    android:text="@string/BillsSummary_createDate"
+                    />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/small_text"
+                    android:text="@string/BillsSummary_paymentDate"
+                    />
+            </LinearLayout>
+            <LinearLayout
+
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/small_text"
+                    android:layout_gravity="left" />
+
+                <TextView
+                    android:id="@+id/biills_summary1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/small_text"
+                    android:layout_gravity="left"
+                    />
+                <TextView
+                    android:id="@+id/biills_summary2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/small_text"
+                    android:layout_gravity="left"
+                    />
+            </LinearLayout>
+            <TextView
+                android:id="@+id/serviceDetailsB"
+                android:layout_width="wrap_content"
+                android:layout_gravity="center"
+                android:padding="@dimen/small_space"
+                android:textColor="@color/light_blue"
+                android:text="Trwa ładowanie"
+                android:textSize="@dimen/md_listitem_textsize"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+</RelativeLayout>

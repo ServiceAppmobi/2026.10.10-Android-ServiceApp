@@ -1,0 +1,260 @@
+package pl.mobilemanagement.izarzadca.receptionist
+
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.media.MediaPlayer
+import android.os.Bundle
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.io.File
+
+/**
+ * Android Settings screen for AI Receptionist: natural Gemini 4 Live voice picker + real WAV preview,
+ * greeting text, working hours, transfer phone, SMS/WhatsApp/Push toggles, synced to Elastic Beanstalk.
+ */
+class ReceptionistSettingsActivity : AppCompatActivity() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private lateinit var greetingInput: EditText
+    private lateinit var hoursInput: EditText
+    private lateinit var transferInput: EditText
+    private lateinit var smsSwitch: Switch
+    private lateinit var waSwitch: Switch
+    private lateinit var pushSwitch: Switch
+    private lateinit var voiceButtonsContainer: LinearLayout
+    private lateinit var previewBtn: Button
+
+    private var mediaPlayer: MediaPlayer? = null
+    private var selectedVoice: String = "Aoede"
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        title = "Ustawienia AI Recepcjonistki"
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+
+        selectedVoice = ReceptionistApi.getVoiceName(this)
+
+        val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#F5F7FA")) }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = dp(16)
+            setPadding(p, p, p, dp(32))
+        }
+        scroll.addView(root)
+        setContentView(scroll)
+
+        // 1. Natural Gemini 4 Live Voice Card
+        val voiceCard = makeCard()
+        voiceCard.addView(makeLabel("Naturalny głos (Gemini 4 Live)", 16f, true))
+        voiceCard.addView(makeLabel("Wybierz ludzki głos używany w połączeniach Twilio i testach na żywo.", 12f, false, "#6B7280"))
+        voiceButtonsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, dp(10))
+        }
+        rebuildVoiceButtons()
+        voiceCard.addView(voiceButtonsContainer)
+
+        previewBtn = makeButton("🔊 Odsłuchaj naturalny głos Gemini", "#EFF6FF", "#1D4ED8") {
+            playGeminiVoicePreview()
+        }
+        voiceCard.addView(previewBtn)
+        root.addView(voiceCard)
+
+        // 2. Greeting & Hours & Transfer Phone
+        val cfgCard = makeCard()
+        cfgCard.addView(makeLabel("Powitanie Recepcjonistki", 15f, true))
+        greetingInput = makeInput(ReceptionistApi.getGreeting(this), 3)
+        cfgCard.addView(greetingInput)
+
+        cfgCard.addView(makeLabel("Godziny pracy", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
+        hoursInput = makeInput(ReceptionistApi.getWorkHours(this), 1)
+        cfgCard.addView(hoursInput)
+
+        cfgCard.addView(makeLabel("Numer przekierowania (Twój telefon)", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
+        transferInput = makeInput(ReceptionistApi.getTransferPhone(this), 1)
+        cfgCard.addView(transferInput)
+        root.addView(cfgCard)
+
+        // 3. Notifications Card
+        val notifCard = makeCard()
+        notifCard.addView(makeLabel("Powiadomienia", 15f, true))
+        smsSwitch = Switch(this).apply {
+            text = "Potwierdzenie SMS dla klienta"
+            isChecked = ReceptionistApi.isSmsEnabled(this@ReceptionistSettingsActivity)
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        waSwitch = Switch(this).apply {
+            text = "Podsumowania WhatsApp"
+            isChecked = ReceptionistApi.isWhatsappEnabled(this@ReceptionistSettingsActivity)
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        pushSwitch = Switch(this).apply {
+            text = "Powiadomienia push"
+            isChecked = ReceptionistApi.isPushEnabled(this@ReceptionistSettingsActivity)
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        notifCard.addView(smsSwitch)
+        notifCard.addView(waSwitch)
+        notifCard.addView(pushSwitch)
+        root.addView(notifCard)
+
+        // 4. Save Button
+        root.addView(makeButton("Zapisz ustawienia", "#2563EB", "#FFFFFF") { saveSettings() })
+    }
+
+    override fun onSupportNavigateUp(): Boolean {
+        finish()
+        return true
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        scope.cancel()
+        try { mediaPlayer?.release() } catch (_: Exception) {}
+        mediaPlayer = null
+    }
+
+    private fun rebuildVoiceButtons() {
+        voiceButtonsContainer.removeAllViews()
+        ReceptionistApi.curatedVoices.chunked(2).forEach { pair ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEach { voice ->
+                val isSel = voice.id == selectedVoice
+                val btn = Button(this).apply {
+                    text = voice.label
+                    isAllCaps = false
+                    textSize = 12f
+                    setTextColor(if (isSel) Color.WHITE else Color.parseColor("#374151"))
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor(if (isSel) "#2563EB" else "#F3F4F6"))
+                        cornerRadius = dp(10).toFloat()
+                    }
+                    setOnClickListener {
+                        selectedVoice = voice.id
+                        ReceptionistApi.setVoiceName(this@ReceptionistSettingsActivity, voice.id)
+                        rebuildVoiceButtons()
+                    }
+                }
+                row.addView(btn, LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+            }
+            voiceButtonsContainer.addView(row)
+        }
+    }
+
+    private fun playGeminiVoicePreview() {
+        previewBtn.isEnabled = false
+        previewBtn.text = "Generowanie głosu Gemini..."
+        val text = greetingInput.text.toString().trim().ifBlank { ReceptionistApi.getGreeting(this) }
+        val lang = ReceptionistApi.buildConfigFromPrefs(this).voiceLanguage ?: "pt-BR"
+
+        scope.launch {
+            try {
+                ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
+                val wavBytes = ReceptionistApi.fetchVoicePreviewWav(this@ReceptionistSettingsActivity, selectedVoice, lang, text)
+                val tmp = File(cacheDir, "gemini_preview.wav")
+                tmp.writeBytes(wavBytes)
+                mediaPlayer?.release()
+                mediaPlayer = MediaPlayer().apply {
+                    setDataSource(tmp.absolutePath)
+                    prepare()
+                    start()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(this@ReceptionistSettingsActivity, "Podgląd głosu: ${e.message}", Toast.LENGTH_LONG).show()
+            } finally {
+                previewBtn.isEnabled = true
+                previewBtn.text = "🔊 Odsłuchaj naturalny głos Gemini"
+            }
+        }
+    }
+
+    private fun saveSettings() {
+        ReceptionistApi.setVoiceName(this, selectedVoice)
+        ReceptionistApi.setGreeting(this, greetingInput.text.toString().trim())
+        ReceptionistApi.setWorkHours(this, hoursInput.text.toString().trim())
+        ReceptionistApi.setTransferPhone(this, transferInput.text.toString().trim())
+        ReceptionistApi.setSmsEnabled(this, smsSwitch.isChecked)
+        ReceptionistApi.setWhatsappEnabled(this, waSwitch.isChecked)
+        ReceptionistApi.setPushEnabled(this, pushSwitch.isChecked)
+
+        scope.launch {
+            try {
+                ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
+                val cfg = ReceptionistApi.buildConfigFromPrefs(this@ReceptionistSettingsActivity)
+                ReceptionistApi.saveConfig(this@ReceptionistSettingsActivity, cfg)
+                Toast.makeText(this@ReceptionistSettingsActivity, "Ustawienia zapisane na serwerze!", Toast.LENGTH_SHORT).show()
+                finish()
+            } catch (e: Exception) {
+                Toast.makeText(this@ReceptionistSettingsActivity, "Zapisano lokalnie (serwer: ${e.message})", Toast.LENGTH_LONG).show()
+                finish()
+            }
+        }
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun makeCard(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val p = dp(16)
+        setPadding(p, p, p, p)
+        background = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), Color.parseColor("#E5E7EB"))
+        }
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(12) }
+    }
+
+    private fun makeLabel(text: String, sizeSp: Float, bold: Boolean, colorHex: String = "#111827"): TextView =
+        TextView(this).apply {
+            this.text = text
+            textSize = sizeSp
+            setTextColor(Color.parseColor(colorHex))
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+        }
+
+    private fun makeInput(initial: String, lines: Int): EditText = EditText(this).apply {
+        setText(initial)
+        minLines = lines
+        textSize = 14f
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        background = GradientDrawable().apply {
+            setColor(Color.parseColor("#F9FAFB"))
+            cornerRadius = dp(10).toFloat()
+            setStroke(dp(1), Color.parseColor("#D1D5DB"))
+        }
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(6) }
+    }
+
+    private fun makeButton(label: String, bgHex: String, fgHex: String, onClick: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(Color.parseColor(fgHex))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(bgHex))
+                cornerRadius = dp(12).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48))
+            setOnClickListener { onClick() }
+        }
+}

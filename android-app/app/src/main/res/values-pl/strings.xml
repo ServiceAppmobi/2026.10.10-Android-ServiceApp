@@ -1,0 +1,418 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Service App</string>
+    <string name="splash_login_in">Zaloguj</string>
+    <string name="splash_register">Zarejestruj</string>
+    <string name="login_screen_hint_login">Logowanie</string>
+    <string name="login_screen_hint_password">Hasło</string>
+    <string name="login_activity_header_login">Logowanie</string>
+    <string name="registration_activity_title">Rejestracja użytkownika</string>
+    <string name="login_activity_title">Panel użytkownika</string>
+    <string name="recommend_to_friend_activity_title">Poleć znajomym</string>
+    <string name="ok">@android:string/ok</string>
+    <string name="validation_error">Niepoprawne dane</string>
+    <string name="error_title">Komunikat</string>
+    <string name="connection_error">Błąd połączenia sieciowego</string>
+    <string name="unknown_error">Nieznany błąd</string>
+
+    <string name="connection_error_content">Sprawdź swoje połączenie sieciowe i spróbuj ponownie.</string>
+
+    <string name="please_wait">Proszę czekać…</string>
+    <string name="progress_dialog">Ładowanie</string>
+    <string name="registration_phone_number_your_number">Twój numer</string>
+
+
+    <string name="tabs_my_profile">Profil</string>
+    <string name="tabs_order_service">Zamów</string>
+    <string name="tabs_my_orders">Zamówienia</string>
+    <string name="tabs_my_services">Zapytania</string>
+    <string name="provider_detail_activity_title">Profil firmy</string>
+    <string name="profile_i_want_inform_friend_about_system">Chcę poinformować znajomych o systemie</string>
+    <string name="order_remove">anuluj</string>
+    <string name="invalid_photo_please_choose_other_photo">Nie można przetworzyc podanego zdjecia</string>
+    <string name="select_photo_source">Wybierz źródło zdjęcia</string>
+    <string name="photo_source_camera">Aparat</string>
+    <string name="photo_source_gallery">Galeria</string>
+    <string name="profile_log_out">Wyloguj</string>
+    <string name="order_ask_again">Zapytaj ponownie</string>
+    <string name="order_rate">Oceń</string>
+    <string name="service_details">Szczegóły</string>
+    <string name="service_adress">Adres usługi:</string>
+    <string name="service_accept">Zaakceptuj</string>
+    <string name="service_reject">Odrzuć</string>
+    <string name="profile_change_password">Zmień hasło</string>
+    <string name="close_order">Zamknij</string>
+    <string name="profile_country">Państwo: </string>
+    <string name="profile_phone">Tel: </string>
+    <string name="profile_email">E-mail: </string>
+    <string name="profile_company">Firma: </string>
+    <string name="profile_nip">NIP: </string>
+    <string name="profile_adress_format">%1$s %2$s, ul: %3$s %4$s</string>
+    <string name="service_order_place">%1$d Opinia</string>
+    <string name="account_data_wrong_lenght">Login powinien mieć od 5 do 20 znaków</string>
+    <string name="register_phone_prefix_empty">-</string>
+    <string name="register_phone_you_have_to_choose_country">Musisz wybrać kraj</string>
+    <string name="register_phone_wrong_phone_number">Nieprawidłowy numer telefonu</string>
+    <string name="phone_activate_wrong_code">Nieprawdiłowy kod</string>
+    <string name="password_confirm_password_not_equals">Hasła nie są jednakowe</string>
+    <string name="password_confirm_wrong_size">Hasło powinno miec od 6 do 30 znakow</string>
+    <string name="user_data_select_account_type">Wybierz typ konta</string>
+    <string name="user_data_no_name">Nie wpisałeś imienia</string>
+    <string name="user_data_no_surname">Nie wpisaleś nazwiska</string>
+    <string name="user_data_no_town">Musisz wpisać miejscowość</string>
+    <string name="user_data_wrong_postal_code">Nieprawidłowy kod pocztowy</string>
+    <string name="user_data_no_street">Musisz wpisać ulice</string>
+    <string name="user_data_no_flat">Musisz wpisać numer domu</string>
+    <string name="user_data_wrong_email">Nieprawidłowy email</string>
+    <string name="user_data_wrong_flat_format">Nieprawidłowy format mieszkania</string>
+    <string name="comapy_data_no_distance">Musisz wybrać obszar w którym działasz</string>
+    <string name="company_data_no_service_type">Musisz wybrać typ usług</string>
+    <string name="company_data_no_nip">Nieprawidłowy NIP</string>
+    <string name="company_data_no_company_name">Musisz wpisać nazwe firmy</string>
+    <string name="choice_service_no_type">Musisz wybrać rodzaj usługi</string>
+    <string name="ask_providers_again">Zapytaj ponownie</string>
+    <string name="ask_again_activity_title">Zapytaj ponownie</string>
+    <string name="order_service_place_loading">Ładowanie…</string>
+    <string name="pending_orders_empty">Nie posiadasz w tej chwili żadnych oczekujących zleceń, prosze promować swoją usługe lub zwiększyć swój obszar działalności aby powiększyć grono potencjalnych klientów</string>
+    <string name="complete_orders_empty">Nie posiadasz w tej chwili żadnych zakończonych zleceń</string>
+    <string name="during_orders_empty">Nie posiadasz w tej chwili żadnych wykonywanych zleceń</string>
+    <string name="list_view_connection_error">Nastąpił błąd połączenia</string>
+    <string name="accepted_order_empty">Brak zaakceptowanych zleceń</string>
+    <string name="pending_order_empty">Nie posiadasz w tej chwili żadnych oczekujących zleceń</string>
+    <string name="complete_order_empty">Brak zrealizowanych zleceń</string>
+    <string name="not_selected_service_provider">Nie wybrano żadnego dostawcy</string>
+    <string name="order_service_choose_company">Wybierz firmę</string>
+    <string name="order_service_choose_companies">Zapytaj wszystkich</string>
+    <string name="create_order_summary_activty_title">Podsumowanie zamówienia</string>
+    <string name="profile_credit_card_information">Obsługiwane typy kart: </string>
+    <string name="add_card_activity_title">Dodaj kartę</string>
+    <string name="details_card_activity_title">Szczegóły karty</string>
+    <string name="profile_edit_activity_title">Edycja profilu</string>
+    <string name="profile_action_save">Zapisz</string>
+    <string name="credit_card_number">Numer karty</string>
+    <string name="credit_card_user_name">Imię</string>
+    <string name="credit_card_user_surname">Nazwisko</string>
+    <string name="place_not_selected">Nie wybrano miejsca usługi</string>
+    <string name="credit_card_expired_date">Data wygasniecia</string>
+    <string name="details_card_remove">usuń kartę</string>
+    <string name="credit_card_mm">MM</string>
+    <string name="credit_card_yy">RR</string>
+    <string name="credit_card_cvv">CVV</string>
+    <string name="credit_card_confirm_card">zatwierdź</string>
+    <string name="contact_send_to_friends">Wyslij do znajomych</string>
+    <string name="invite_friend_activity_title">Zaproś znajomych</string>
+    <string name="invite_friend_sms">przez sms</string>
+    <string name="invite_friend_email">przez email</string>
+    <string name="user_data_no_country">Nie wybrałeś kraju</string>
+    <string name="your_provided_services">Twoje wybrane usługi</string>
+    <string name="add_next_provided_data">Dodaj kolejną usługę</string>
+    <string name="credit_card_add_new_card">Dodaj karte płatniczą</string>
+    <string name="credit_card_details">Szczegóły karty</string>
+    <string name="change_password">Zmień hasło</string>
+    <string name="type_provided_services">"Typ świadczonych usług"</string>
+    <string name="change_password_activity_title">Zmie hasło</string>
+    <string name="date_view_hour">Godzina</string>
+    <string name="date_view_data">Data</string>
+    <string name="push_client_accepted_order">Zgłoszenie zostało przyjęte</string>
+    <string name="push_service_new_pending_order">Nowe zlecenie</string>
+    <string name="push_service_new_pending_order_description">Pojawiło się dla Ciebie nowe zlecenie</string>
+    <string name="push_service_order_rated">Wystawiono opinie o usłudze</string>
+    <string name="push_service_order_closed">Potwierdzono zakonczenie usługi</string>
+    <string name="service_opinion_empty">Brak opini o dostawcy</string>
+    <string name="order_row_adress">Adres usługi:</string>
+    <string name="order_service_provider">Wykonawca:</string>
+    <string name="summary_next_order">złóż kolejne zamówienie</string>
+    <string name="summary_attachments">Załączniki</string>
+    <string name="summary_ordered_in">Usługa zamówiona u:</string>
+    <string name="summary_order">Usługa</string>
+    <string name="summary_group">Grupa usług:</string>
+    <string name="summary_go_to_orders">przejdź do moich zamówień</string>
+    <string name="change_password_new_hint">Nowe hasło</string>
+    <string name="change_password_old_hint">Stare hasło</string>
+    <string name="drawer">drawer</string>
+    <string name="payment_for_accepted_order">Opłata za akceptacje zlecania</string>
+    <string name="date_view_hour_now">teraz</string>
+    <string name="date_time_frame_from">Data rozpoczęcia</string>
+    <string name="date_time_frame_to">Data zakończenia</string>
+    <string name="unsupported_user">Użytkownik nie ma praw dostępu do systemu</string>
+
+
+    <!--My orders-->
+    <string name="my_order_tab_accepted_by_contractor">Przyjęte</string>
+    <string name="my_order_tab_wait_for_contractor">Oczekujące</string>
+    <string name="my_order_tab_completed">Zrealizowane</string>
+    <string name="my_order_rate">Oceń usługę</string>
+    <string name="my_order_rate_set_rate">Wystawienie oceny</string>
+    <string name="my_order_rate_the_following_scale">Oceń w poniższej skali zadowlone z usługi</string>
+    <string name="my_order_rate_company">Oceń usługodawcę</string>
+    <string name="my_order_rate_description">Opisz szczegóły usługi</string>
+
+
+    <!--My services-->
+    <string name="my_services_tab_wait">Oczekujące</string>
+    <string name="my_services_tab_during">Wykonywane</string>
+    <string name="my_services_tab_ended">Zakończone</string>
+    <string name="my_services_order_details">Szczegóły zlecenia</string>
+    <string name="my_services_back">Cofnij</string>
+    <string name="my_services_save_in_calendar">Zapisz w kalendarzu</string>
+    <string name="my_services_call_to_customer">Zadzwoń do zamawiącego</string>
+
+
+    <!--Registration-->
+    <string name="registration_title">Krok %1$d: %2$s</string>
+    <string name="registration_username_title">Wybór loginu</string>
+    <string name="registration_phone_number">Numer telefonu</string>
+    <string name="registration_phone_number_select_country">Wybierz państwo</string>
+    <string name="registration_phone_number_hint">Numer telefonu</string>
+    <string name="registration_phone_number_information">Na ten numer zostanie wysłany SMS, który będzie aktywował twoje konto.</string>
+    <string name="registration_phone_number_btn">Wyślij kod</string>
+
+    <string name="registration_account_activation_title">Aktywacja konta</string>
+    <string name="registration_account_activation_information">Na numer %1$s został wysłany kod. Proszę kod w poniższym polu.</string>
+    <string name="registration_account_activation_hint">Kod aktywujący</string>
+    <string name="registration_account_activation_btn">Aktywuj konto</string>
+
+    <string name="registration_confirm_password_title">Potwierdzania hasła</string>
+    <string name="registration_please_write_password">Proszę wpisać hasło dostępu do aplikacji</string>
+    <string name="registration_password_hint">Hasło</string>
+    <string name="registration_repeat_password_hint">Powtórz hasło</string>
+    <string name="registration_confirm_password_btn">Zatwierdź hasło</string>
+
+    <string name="registration_user_data">Dane użytkownika</string>
+    <string name="registration_user_data_hint_name">Imię</string>
+    <string name="registration_user_data_hint_sur_name">Nazwisko</string>
+    <string name="registration_user_data_hint_email">Email</string>
+    <string name="registration_user_data_hint_street">Ulica</string>
+    <string name="registration_user_data_hint_flat">Nr mieszkania</string>
+    <string name="registration_user_data_hint_postal">Kod pocztowy</string>
+    <string name="registration_user_data_hint_city">Miejscowość</string>
+    <string name="registration_user_data_hint_account_type">Wybierz typ konta</string>
+    <string name="registration_company_data">Dane firmy</string>
+    <string name="registration_company_data_name">Nazwa firmy</string>
+    <string name="registration_company_data_adres">Adres firmy</string>
+    <string name="registration_company_data_nip">Numer NIP</string>
+    <string name="registration_company_data_surname">Nazwisko osoby kontaktowej</string>
+    <string name="registration_company_data_phone">Numer telefonu do kontaktu</string>
+    <string name="registration_company_data_mail">Adres e-mail</string>
+    <string name="registration_company_data_services">Typ świadczonych usług</string>
+    <string name="registration_company_data_description">Krótki opis firmy</string>
+    <string name="registration_company_data_range">Obszar działalności</string>
+    <string name="registration_company_data_btn">Przejdź dalej</string>
+    <string name="registration_friend">Poinformuj znajomych</string>
+    <string name="registration_friend_title">Chcesz poinformować bezpłatnie swoich znajomych o aplikacji przy pomocy systemu?</string>
+    <string name="registration_friend_by_sms">Przez SMS</string>
+    <string name="registration_friend_by_email">Przez email</string>
+    <string name="registration_friend_skip">Pomiń</string>
+
+    <string name="registration_account_data">Dane konta</string>
+    <string name="registration_account_data_btn">Przejdź dalej</string>
+    <string name="registration_account_data_hint_login">Twój login</string>
+    <string name="registration_account_data_checkbox">Akceptuje</string>
+
+
+    <!--Take services-->
+    <string name="order_service_type">Rodzaj usługi</string>
+    <string name="order_service_type_group">Grupa usług</string>
+    <string name="order_service_type_what">Rodzaj usługi</string>
+    <string name="order_service_btn_next">Przejdź dalej</string>
+    <string name="order_service_select_date">Wybór daty i opis zlecenia</string>
+    <string name="order_service_select_date_sub_title">Jeśli interesuje Cię konretny termin, ustal go naciskając na kalendarz.</string>
+    <string name="order_service_select_date_as_soon_is_possible">Dzisiaj</string>
+    <string name="order_service_select_date_select_hours">Wybierz przedział godzinowy</string>
+    <string name="order_service_select_date_description">Opisz krótko powód zamówienia usługi</string>
+    <string name="order_service_attach_photo">Załącz zdjęcia (opcjonalnie)</string>
+    <string name="order_service_attach_photo_subtitle">W celu lepszego opisania problemu załącz zdjęcia dotyczące zlecenia.</string>
+    <string name="order_service_order_place">Miejsce wykonania usługi</string>
+    <string name="order_service_order_place_btn">Zapytaj firmę</string>
+    <string name="order_service_select_company">Wybór firmy</string>
+    <string name="order_service_select_company_btn">Wybór firmy</string>
+    <string name="order_service_select_company_cannot_download_providers">Nie można pobrać dostawców</string>
+    <string name="order_service_select_company_cannot_find_providers">Nie można znaleźć dostawców dopasowanych do twoich kryteriów\proszę spróbować później</string>
+    <string name="profile_CommunityCommunity">Wspólnota</string>
+    <string name="profile_CommunityFinance">Wpłaty</string>
+    <string name="profile_CommunityInformation">Informacje</string>
+    <string name="profile_CommunityManagement">Zarząd</string>
+    <string name="profile_CommunityMembers">Członkowie</string>
+    <string name="menu_documents_bills">Finanse</string>
+    <string name="menu_documents_community">Wspólnota</string>
+    <string name="tab_my_community">Wspólnota</string>
+    <string name="pay_order">Zapłać</string>
+    <string name="service_details_pay">Zapłać</string>
+    <string name="test">test</string>
+    <string name="official_payment">Produkcja</string>
+    <string name="pay">Zapłać</string>
+    <string name="forgot_button">Zapomniałem hasła</string>
+    <string name="show_recovery_message">na adres email skojażony z tym loginem zostało wysłane nowe hasło</string>
+    <string name="payment_succed">Zlecenie zostanie automatycznie zaakceptowane po zweryfikowaniu transakcji</string>
+    <string name="splash_forgot">zapomniałem hasła</string>
+    <string name="payment_failed">Transakcja zakończona niepowodzeniem</string>
+    <string name="payment_message_bad">Wystąpił błąd podczas przetwarzania płatności</string>
+    <string name="payment_message_ok">Płatność powiodła się</string>
+    <string name="payment_message_title_bad">Płatność</string>
+    <string name="payment_message_title_ok">Płatność</string>
+    <string name="payment_started">(oczekuję na potwierdzenie płatności)</string>
+    <string name="commulity_name">Nazwa</string>
+    <string name="commulity_address">Adres</string>
+    <string name="community_address">Adres</string>
+    <string name="community_address_number">Numer mieszkania</string>
+    <string name="community_address_city">Miejscowość</string>
+    <string name="community_address_postcode">Kod pocztowy</string>
+    <string name="community_address_provinz">Województwo</string>
+    <string name="community_address_country">Państwo</string>
+    <string name="community_address_phone">Telefon</string>
+    <string name="community_address_email">E-mail</string>
+    <string name="community_address_contact">Kontakt</string>
+    <string name="community_address_skype">Skype</string>
+    <string name="community_address_accountant">Księgowy</string>
+    <string name="community_address_phone2">Telefon</string>
+    <string name="tab_my_bills">Wpłaty</string>
+    <string name="tab_my_payments">Wpłaty</string>
+    <string name="tab_my_ballance">Saldo</string>
+    <string name="bills_balance">Adres</string>
+    <string name="menu_documents_documents">Informacje</string>
+    <string name="tab_DocumentsAnnouncements">Ogłoszenia</string>
+    <string name="tab_DocumentsApplications">Zgłoszenia</string>
+    <string name="tab_DocumentsApplicationsCreated">Data utworzenia:</string>
+    <string name="tab_DocumentsApplicationsStatus">Status: </string>
+    <string name="tab_DocumentsApplicationsPriority">Priorytet: </string>
+    <string name="tab_close">Zamknij</string>
+    <string name="tab_DocumentsAnnouncementscreateDate">Data utworzenia:</string>
+    <string name="tab_DocumentsAnnouncementsValidUntil">Ważne do:</string>
+    <string name="tab_DocumentsAnnouncementsCommunity">Wspólnota:</string>
+    <string name="bills_last_payment">Ostatnia zaliczka czynszowa</string>
+    <string name="BillsSummary_createDate">Wystawiona</string>
+    <string name="BillsSummary_paymentDate">Termin płatności</string>
+    <string name="CommunityManagementEmail">Email</string>
+    <string name="CommunityManagementPhone">Telefon:</string>
+    <string name="CommunityManagementPosition">Stanowisko:</string>
+    <string name="tab_call">Zadzwoń</string>
+    <string name="tab_email">Napisz</string>
+    <string name="menu_messages_emails">Wiadomości</string>
+    <string name="email_from">Od:</string>
+    <string name="email_date">Otrzymano: </string>
+    <string name="email_to">Email do: </string>
+    <string name="button_add">Zgłoś</string>
+    <string name="post_failure">Zgłoś awarie</string>
+    <string name="tab_FailureReport">Zgłoś awarie</string>
+    <string name="send">Wyślij</string>
+    <string name="category">Kategoria:</string>
+    <string name="form_name">Tytuł:</string>
+    <string name="profile_name">Mój profil</string>
+    <string name="post_failure_send">Wysłano zgłoszenie</string>
+    <string name="send_cancel">Anuluj</string>
+    <string name="menu_messages_emails_email">Wiadomości email</string>
+    <string name="bills_history_action">Akcja</string>
+    <string name="bills_history_added">Data wystawienia</string>
+    <string name="bills_history_amount">Kwota</string>
+    <string name="form_desc">Treść</string>
+    <string name="order_servicex">Usługi</string>
+    <string name="paid">Zapłacono</string>
+    <string name="show">Pokaż</string>
+    <string name="tab_DocumentsApplicationsNumber">Numer:</string>
+    <string name="PostFailureReport">Post failure</string>
+    <string name="to_place_where_am_i">Do miejsca gdzie się znajduję</string>
+    <string name="living_address">Adres zamieszkania</string>
+    <string name="other_address">Inny adress</string>
+    <string name="gielda_uslug">Giełda usług</string>
+    <string name="post_failure_title_empty">Tytuł nie może być pusty.</string>
+    <string name="post_failure_description_empty">Opis nie może być pusty.</string>
+    <string name="post_failure_category_empty">Musisz wybrać kategorię</string>
+    <string name="account_data_you_have_to_accent_rules">Musisz zaakceptować regulamin</string>
+    <string name="registration_account_data_hint_rule">regulamin</string>
+    <string name="payment_confirmation_description"> Czy na pewno chcesz zapłacić %1$s%2$s twoją %3$s kartą kredytową ••••%4$s za przyjecię zgłoszenia serwisowego? </string>
+    <string name="payment_canceled">Płatność anulowana</string>
+    <string name="payment_confirmation_title">Potwierdź płatność</string>
+    <string name="payment_use_another_card">Użyj innej karty</string>
+    <string name="fee_for_accepted_order">Opłata za przyjęcie zgłoszenia serwisowego -\u0020</string>
+    <string name="photo_source_delete_photo">Usuń zdjęcie</string>
+    <string name="potential_customers_text">Potencjalni klienci \ w Twoim obszarze usług</string>
+    <string name="send_to_users_text">Wyślij do użytkowników</string>
+    <string name="total_price_text">Cena</string>
+    <string name="pay_now_button">Zapłać</string>
+    <string name="make_me_service_provider">Uczyń mnie dostawcą usług</string>
+    <string name="promote_my_service">Promuj moją usługę</string>
+    <string name="profile_address">Adres: </string>
+    <string name="remove_account_title">Komunikat z potwierdzeniem usunięcia konta ServiceApp</string>
+    <string name="remove_account_text">Czy na pewno chcesz usunąć swoje konto z system Service App?</string>
+    <string name="yes">Tak</string>
+    <string name="no">Nie</string>
+
+    <string name="apartment_n">Apartament %s</string>
+    <string name="request_deposit">Poproś o depozyt</string>
+    <string name="report_fault">Zgłoś usterkę</string>
+    <string name="paid_on">Zapłacone w dniu %s</string>
+    <string name="payment_due_date">termin płatności</string>
+    <string name="admin_meeting_on">Spotkanie z administratorem w dniu</string>
+    <string name="contact_managment">Kontakt z zarządem</string>
+    <string name="pay_now">Zapłać teraz</string>
+    <string name="payment_history">Historia płatności</string>
+    <string name="view_all">Pokaż wszystkie</string>
+    <string name="main">Główny</string>
+    <string name="property_balance">Saldo nieruchomości</string>
+    <string name="monthly_rent">Miesięczny czynsz</string>
+    <string name="faults">Usterki</string>
+
+    <string name="welcome_screen_title">Dołącz do ludzi tworzących Inteligentne miasto</string>
+    <string name="welcome_screen_subtitle">Zaloguj się, aby uzyskać dostęp do większej liczby funkcji</string>
+
+    <string name="your_login">Twój login</string>
+    <string name="your_password">Twoje hasło</string>
+    <string name="or">Lub</string>
+    <string name="dont_have_account">Nie masz konta?</string>
+    <string name="sign_up">Zapisać się</string>
+
+    <string name="notes">Notatki</string>
+
+    <string name="enter_phone_number">Wpisz numer telefonu</string>
+    <string name="phone_number_subtitle">Twój numer telefonu będzie używany do logowania się na Twoje konto</string>
+
+    <string name="verification_code">Kod weryfikacyjny</string>
+
+    <string name="by_sms">SMS-em</string>
+    <string name="by_email">E-mailem</string>
+
+    <string name="registration_form">Formularz rejestracyjny</string>
+    <string name="registration_form_subtitle">Proszę wypełnić poniższy formularz</string>
+
+    <string name="service_provider_details">Dane usługodawcy</string>
+    <string name="save">Zapisz</string>
+
+    <string name="search">Szukaj</string>
+    <string name="choose_service_type">Wybierz typ usługi</string>
+    <string name="i_will_inform_a_friend_about_system">Poinformuję znajomego o systemie:</string>
+
+    <string name="your_login_or_email">Twój login lub e-mail</string>
+
+    <string name="forgot_your_password">Zapomniałeś hasła?</string>
+    <string name="forgot_password_subtitle">Wprowadź swój login lub adres e-mail, a my wyślemy Ci reset</string>
+    <string name="remove_account">Usuń konto</string>
+
+    <string name="profile_username">Nazwa:</string>
+    <string name="profile_nip2">IDENTYFIKATOR PODATKOWY:</string>
+    <string name="profile_service_type">Rodzaj usługi:</string>
+
+    <string name="and">i</string>
+    <string name="privacy_policy">Polityka prywatności</string>
+
+    <string name="no_orders">Nie masz żadnych zamówień</string>
+    <string name="refresh_list">Odśwież listę</string>
+
+    <string name="description">Opis</string>
+    <string name="rate_service">Oceń usługę</string>
+
+    <string name="rate_service_provider">Oceń dostawcę usług</string>
+    <string name="skip">Pomiń</string>
+
+    <string name="step_x_of_y">Krok %d z %d</string>
+
+    <string name="from">Z</string>
+    <string name="to">Do</string>
+
+    <string name="my_location">Moja lokalizacja\n%s</string>
+    <string name="address">Adres\n%s</string>
+
+    <string name="different_address">Inny adres</string>
+    <string name="service_summary">Podsumowanie usługi</string>
+
+    <string name="principal">Zleceniodawca</string>
+</resources>

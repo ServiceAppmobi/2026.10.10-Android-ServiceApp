@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:foreground="?android:attr/selectableItemBackground"
+    android:theme="@style/HomeScreenTheme"
+    app:cardCornerRadius="10dp">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/constraintLayout"
+        style="@style/orderRowStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/providers_selector">
+
+        <TextView
+            android:id="@+id/providerName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/poppins_medium"
+            android:maxLines="1"
+            app:layout_constraintEnd_toStartOf="@+id/providerOpinionStar"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            tools:text="Janusz Janusz Hydraulika (2km) (2km)" />
+
+        <TextView
+            android:id="@+id/providerAddress"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textSize="@dimen/small_text"
+            app:layout_constraintEnd_toEndOf="@id/providerName"
+            app:layout_constraintStart_toStartOf="@id/providerName"
+            app:layout_constraintTop_toBottomOf="@id/providerName"
+            tools:text="C/Conde de Xiquena 7, 3º, 1A Izda, 280280, C/Conde de Xiquena 7, 3º, 1A Izda, 280280" />
+
+        <RatingBar
+            android:id="@+id/providerOpinionStar"
+            style="@style/Widget.AppCompat.RatingBar.Small"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp"
+            android:numStars="@integer/max_stars"
+            app:layout_constraintBottom_toTopOf="@id/providerOpinionCount"
+            app:layout_constraintEnd_toStartOf="@id/providerDetails"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/providerOpinionCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/poppins_medium"
+            android:textSize="@dimen/small_text"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="@id/providerOpinionStar"
+            app:layout_constraintTop_toBottomOf="@id/providerOpinionStar"
+            tools:text="(2 opinie)" />
+
+        <ImageView
+            android:id="@+id/providerDetails"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:src="@drawable/providers_opinions"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</androidx.cardview.widget.CardView>

@@ -1,0 +1,340 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <style name="AppTheme" parent="DefaultAppTheme" />
+
+    <style name="DefaultAppTheme" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/light_blue</item>
+        <item name="colorPrimaryDark">@color/system_bar</item>
+        <item name="colorAccent">@color/light_blue</item>
+        <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:ignore="NewApi">true</item>
+    </style>
+
+    <style name="AppThemeBar" parent="DefaultAppTheme">
+        <item name="android:windowTranslucentStatus">true</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
+
+    <style name="WhiteStatusBarTheme" parent="DefaultAppTheme">
+        <item name="android:statusBarColor">@color/white</item>
+    </style>
+
+    <style name="BlueStatusBarTheme" parent="DefaultAppTheme">
+        <item name="android:statusBarColor">@color/action_bar</item>
+    </style>
+
+    <style name="TextAppearance.App.TextInputLayout" parent="@android:style/TextAppearance">
+        <item name="android:textColor">@color/transparent</item>
+        <item name="android:textSize">1sp</item>
+    </style>
+
+    <style name="HomeScreenTheme" parent="DefaultAppTheme">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="android:textColor">@color/text1</item>
+    </style>
+
+    <style name="StandardTextFieldStyle">
+        <item name="boxBackgroundColor">#F8F8FC</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">0dp</item>
+        <item name="boxCornerRadiusBottomEnd">10dp</item>
+        <item name="boxCornerRadiusBottomStart">10dp</item>
+        <item name="boxCornerRadiusTopEnd">10dp</item>
+        <item name="boxCornerRadiusTopStart">10dp</item>
+        <item name="startIconTint">#6BC6FE</item>
+        <item name="endIconTint">#6BC6FE</item>
+    </style>
+
+    <style name="StandardTextViewStyle">
+        <item name="android:background">@drawable/bg_text</item>
+        <item name="android:drawablePadding">20dp</item>
+        <item name="android:padding">16dp</item>
+        <item name="android:textColor">@color/black</item>
+    </style>
+
+    <style name="BottomNavigationView" parent="@style/TextAppearance.AppCompat.Caption">
+        <item name="android:textSize">10sp</item>
+        <item name="android:fontFamily">@font/poppins_medium</item>
+    </style>
+
+    <style name="SmsCodeEditTextStyle">
+        <item name="android:textSize">24sp</item>
+        <item name="android:background">@drawable/bg_sms_code</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLength">1</item>
+    </style>
+
+    <style name="ExposedDropDownStyle" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+        <item name="boxBackgroundColor">#F8F8FC</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">0dp</item>
+        <item name="boxCornerRadiusBottomEnd">10dp</item>
+        <item name="boxCornerRadiusBottomStart">10dp</item>
+        <item name="boxCornerRadiusTopEnd">10dp</item>
+        <item name="boxCornerRadiusTopStart">10dp</item>
+        <item name="startIconTint">#6BC6FE</item>
+    </style>
+
+    <style name="GradientButtonStyle">
+        <item name="backgroundTint">@null</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Spinner" parent="Widget.AppCompat.Light.DropDownItem.Spinner">
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">20sp</item>
+    </style>
+
+    <style name="spinnerTheme">
+        <item name="android:textColor">@color/white</item>
+    </style>
+
+    <style name="standardButtonStyle">
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:paddingLeft">@dimen/button_edge_padding</item>
+        <item name="android:paddingRight">@dimen/button_edge_padding</item>
+    </style>
+
+
+    <style name="standardButtonStyle.blue">
+        <item name="android:background">@drawable/shape_blue_rounded</item>
+    </style>
+
+    <style name="standardButtonStyle.red">
+        <item name="android:background">#D32F2F</item>
+    </style>
+
+    <style name="standardButtonStyle.gray">
+        <item name="android:background">@drawable/shape_gray_rounded</item>
+    </style>
+    <style name="standardButtonStyle.gray2">
+        <item name="android:background">@drawable/shape_gray_rounded2</item>
+
+    </style>
+    <style name="standardButtonStyle.table">
+        <item name="android:background">@drawable/shape_gray_rounded2</item>
+
+    </style>
+
+    <style name="standardButtonStyle.white_blue">
+        <item name="android:paddingLeft">@dimen/button_edge_padding</item>
+        <item name="android:paddingRight">@dimen/button_edge_padding</item>
+        <item name="android:textColor">@color/dark_blue</item>
+        <item name="android:background">@drawable/shape_blue_stroke_rounded</item>
+    </style>
+    <style name="standardButtonStyle.white_blue_margins">
+        <item name="android:paddingLeft">@dimen/button_edge_padding</item>
+        <item name="android:paddingRight">@dimen/button_edge_padding</item>
+        <item name="android:paddingTop">@dimen/md_content_padding_top</item>
+        <item name="android:textColor">@color/dark_blue</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:background">@drawable/shape_blue_stroke_rounded_margin</item>
+        <item name="android:width">12dp</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+    <style name="standardButtonStyle.white_gray">
+        <item name="android:paddingLeft">@dimen/button_edge_padding</item>
+        <item name="android:paddingRight">@dimen/button_edge_padding</item>
+        <item name="android:textColor">@color/dark_blue</item>
+        <item name="android:background">@drawable/shape_gray_rounded</item>
+    </style>
+
+    <style name="standardButtonStyle.blue.registration">
+        <item name="android:background">@drawable/shape_blue_rounded</item>
+    </style>
+
+    <style name="EditFrameStyle">
+        <item name="android:background">@drawable/shape_silver_frame_rounded</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:paddingLeft">12dp</item>
+        <item name="android:paddingRight">8dp</item>
+        <item name="android:paddingTop">8dp</item>
+    </style>
+
+    <style name="TextInputLayout" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox"></style>
+
+
+    <style name="TextInputText">
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="TextInputText.unfocused">
+        <item name="android:focusable">false</item>
+        <item name="android:focusableInTouchMode">false</item>
+    </style>
+
+    <style name="TextInputText.disabled">
+        <item name="android:enabled">false</item>
+    </style>
+
+    <style name="PlaceStyle">
+        <item name="android:background">@drawable/shape_silver_frame_rounded</item>
+        <item name="android:paddingBottom">@dimen/medium_space</item>
+        <item name="android:paddingLeft">@dimen/small_space</item>
+        <item name="android:paddingRight">@dimen/small_space</item>
+        <item name="android:layout_marginLeft">@dimen/edge_margin</item>
+        <item name="android:layout_marginRight">@dimen/edge_margin</item>
+        <item name="android:paddingTop">@dimen/medium_space</item>
+    </style>
+
+
+    <style name="EditFrameStyle.EditText">
+        <item name="android:textSize">14sp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:lines">1</item>
+        <item name="android:textColorHint">@color/default_hint</item>
+    </style>
+
+    <style name="EditFrameStyle.EditTextMultiple">
+        <item name="android:textSize">14sp</item>
+        <item name="android:gravity">top</item>
+        <item name="android:textColorHint">@color/default_hint</item>
+    </style>
+
+    <style name="NavigationTabTextAppeareance" parent="TextAppearance.Design.Tab">
+        <item name="android:textSize">10sp</item>
+    </style>
+    <style name="NavigationTabTextAppeareanceSmall" parent="TextAppearance.Design.Tab">
+        <item name="android:textSize">6sp</item>
+    </style>
+
+    <style name="profileTextStyle">
+        <item name="android:textSize">12sp</item>
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:layout_marginBottom">2dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/dark_text</item>
+    </style>
+    <style name="communityList">
+        <item name="android:layout_marginLeft">5sp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="tabBackground">@drawable/selectable_background</item>
+        <item name="tabGravity">fill</item>
+        <item name="tabIndicatorHeight">0dp</item>
+        <item name="tabMode">fixed</item>
+        <item name="tabSelectedTextColor">@color/white</item>
+        <item name="tabTextAppearance">@style/NavigationTabTextAppeareance</item>
+        <item name="tabTextColor">@color/white</item>
+        <item name="android:singleLine">false</item>
+    </style>
+
+    <style name="titledTabLayoutStyle">
+        <item name="android:textSize">14sp</item>
+        <item name="tabBackground">@drawable/bg_tab</item>
+        <item name="tabGravity">fill</item>
+        <item name="tabIndicatorHeight">0dp</item>
+        <item name="tabMode">fixed</item>
+        <item name="tabSelectedTextColor">@color/white</item>
+        <item name="tabTextAppearance">@style/NavigationTabTextAppeareance</item>
+        <item name="tabTextColor">@color/main</item>
+        <item name="android:singleLine">true</item>
+    </style>
+    <style name="titledTabLayoutStyleSmaller">
+        <item name="tabBackground">@drawable/selectable_background</item>
+        <item name="tabGravity">fill</item>
+        <item name="tabIndicatorHeight">0dp</item>
+        <item name="tabMode">fixed</item>
+        <item name="tabSelectedTextColor">@color/white</item>
+        <item name="tabTextAppearance">@style/NavigationTabTextAppeareance</item>
+        <item name="tabTextColor">@color/white</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="orderRowStyle">
+        <item name="android:background">@android:color/white</item>
+        <item name="android:paddingBottom">@dimen/small_space</item>
+        <item name="android:paddingLeft">@dimen/edge_margin</item>
+        <item name="android:paddingRight">@dimen/edge_margin</item>
+        <item name="android:paddingTop">@dimen/small_space</item>
+    </style>
+
+    <style name="attachPhotoImageView">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">100dp</item>
+        <item name="android:adjustViewBounds">true</item>
+        <item name="android:src">@drawable/add_photo_placeholder</item>
+        <item name="android:scaleType">centerCrop</item>
+    </style>
+
+    <style name="subtitleTextStyle">
+        <item name="android:layout_marginBottom">@dimen/subtitle_top_margin</item>
+        <item name="android:layout_marginTop">22dp</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="P24MobileLibTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+
+        <item name="actionBarStyle">@style/P24MobileLibActionBarStyle</item>
+    </style>
+
+    <style name="P24MobileLibActionBarStyle" parent="Widget.AppCompat.Light.ActionBar.Solid.Inverse">
+        <item name="background">@color/actionBarBackground</item>
+        <item name="titleTextStyle">@style/P24MobileLibTitleTextStyle</item>
+    </style>
+
+
+    <style name="P24MobileLibTitleTextStyle" parent="@style/TextAppearance.AppCompat.Widget.ActionBar.Title">
+        <item name="android:textColor">@color/actionBarTextColor</item>
+    </style>
+
+
+    <!--
+        Base application theme, dependent on API level. This theme is replaced
+        by AppBaseTheme from res/values-vXX/styles.xml on newer devices.
+    -->
+    <style name="AppBaseTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <!--
+            Theme customizations available in newer API levels can go in
+            res/values-vXX/styles.xml, while customizations related to
+            backward-compatibility can go here.
+        -->
+    </style>
+    <style name="Divider">
+        <item name="android:layout_width">1dip</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:background">#D32F2F</item>
+    </style>
+
+    <style name="Divider_invisible">
+        <item name="android:layout_width">1dip</item>
+        <item name="android:layout_height">match_parent</item>
+    </style>
+
+    <style name="AlertDialog" parent="@android:style/Theme.Material.Light.Dialog.NoActionBar" >
+        <item name="buttonBarPositiveButtonStyle">@style/Alert.Button</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Alert.Button</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Alert.Button</item>
+    </style>
+
+    <style name="Alert.Button" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="backgroundTint">@color/transparent</item>
+        <item name="rippleColor">@color/light_blue</item>
+        <item name="android:textColor">@color/light_blue</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.App.CornerSize50Percent" parent="">
+        <item name="cornerSize">20dp</item>
+    </style>
+
+    <style name="NavigationDrawerStyle">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="actionMenuTextColor">@color/white</item>
+        <item name="android:fontFamily">@font/poppins_medium</item>
+    </style>
+
+</resources>

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingVertical="18dp"
+    android:theme="@style/HomeScreenTheme">
+
+    <androidx.appcompat.widget.AppCompatImageView
+        android:id="@+id/logo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:src="@drawable/hexagon"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <TextView
+        android:id="@+id/title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:gravity="center"
+        android:text="@string/verification_code"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/logo" />
+
+    <TextView
+        android:id="@+id/register_activate_phone_number"
+        android:layout_width="268dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:fontFamily="@font/poppins_medium"
+        android:gravity="center"
+        android:text="@string/registration_account_activation_information"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/title" />
+
+    <androidx.appcompat.widget.AppCompatEditText
+        android:id="@+id/code1"
+        style="@style/SmsCodeEditTextStyle"
+        android:layout_width="40dp"
+        android:layout_height="50dp"
+        android:layout_marginTop="46dp"
+        app:layout_constraintEnd_toStartOf="@id/code2"
+        app:layout_constraintHorizontal_chainStyle="spread"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/register_activate_phone_number"
+        tools:text="2" />
+
+    <androidx.appcompat.widget.AppCompatEditText
+        android:id="@+id/code2"
+        style="@style/SmsCodeEditTextStyle"
+        android:layout_width="40dp"
+        android:layout_height="50dp"
+        app:layout_constraintEnd_toStartOf="@id/code3"
+        app:layout_constraintStart_toEndOf="@id/code1"
+        app:layout_constraintTop_toTopOf="@id/code1" />
+
+    <androidx.appcompat.widget.AppCompatEditText
+        android:id="@+id/code3"
+        style="@style/SmsCodeEditTextStyle"
+        android:layout_width="40dp"
+        android:layout_height="50dp"
+        app:layout_constraintEnd_toStartOf="@id/code4"
+        app:layout_constraintStart_toEndOf="@id/code2"
+        app:layout_constraintTop_toTopOf="@id/code1" />
+
+    <androidx.appcompat.widget.AppCompatEditText
+        android:id="@+id/code4"
+        style="@style/SmsCodeEditTextStyle"
+        android:layout_width="40dp"
+        android:layout_height="50dp"
+        app:layout_constraintEnd_toStartOf="@id/code5"
+        app:layout_constraintStart_toEndOf="@id/code3"
+        app:layout_constraintTop_toTopOf="@id/code1" />
+
+    <androidx.appcompat.widget.AppCompatEditText
+        android:id="@+id/code5"
+        style="@style/SmsCodeEditTextStyle"
+        android:layout_width="40dp"
+        android:layout_height="50dp"
+        app:layout_constraintEnd_toStartOf="@id/code6"
+        app:layout_constraintStart_toEndOf="@id/code4"
+        app:layout_constraintTop_toTopOf="@id/code1" />
+
+    <androidx.appcompat.widget.AppCompatEditText
+        android:id="@+id/code6"
+        style="@style/SmsCodeEditTextStyle"
+        android:layout_width="40dp"
+        android:layout_height="50dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@id/code5"
+        app:layout_constraintTop_toTopOf="@id/code1" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/next"
+        style="@style/GradientButtonStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:background="@drawable/bg_login_btn"
+        android:paddingVertical="10dp"
+        android:text="@string/registration_phone_number_btn"
+        app:layout_constraintBottom_toBottomOf="parent" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

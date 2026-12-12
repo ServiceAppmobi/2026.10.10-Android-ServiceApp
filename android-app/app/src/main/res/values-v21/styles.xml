@@ -1,0 +1,12 @@
+<resources>
+
+    <style name="AppTheme" parent="DefaultAppTheme">
+        <item name="android:windowTranslucentStatus">true</item>
+    </style>
+
+    <style name="AppThemeBar" parent="DefaultAppTheme">
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@color/system_bar</item>
+    </style>
+
+</resources>

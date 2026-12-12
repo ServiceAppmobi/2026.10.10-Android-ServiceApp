@@ -1,0 +1,208 @@
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+apply plugin: 'com.google.firebase.crashlytics'
+apply plugin: 'com.google.gms.google-services'
+apply plugin: 'newrelic'
+apply plugin: 'kotlin-parcelize'
+
+repositories {
+    maven { url "https://jitpack.io" }
+}
+
+android {
+    compileSdkVersion versions.compileSdk
+
+    Properties props = new Properties()
+    props.load(new FileInputStream(file(project.property("Sign.properties"))))
+
+    flavorDimensions "default"
+
+    signingConfigs {
+
+        release {
+            storeFile file(props['keystore'])
+            storePassword props['keystore.password']
+            keyAlias "izarzadca.pl"
+            keyPassword props['keystore.password']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    ext.betaDistributionGroupAliases = "izarzadcatesters"
+
+    defaultConfig {
+        applicationId "pl.serviceapp"
+        minSdkVersion versions.minSdk
+        targetSdkVersion versions.targetSdk
+        versionCode versions.code
+        versionName versions.name
+        multiDexEnabled true
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        // https://api-mobile-ca.propertiesplatform.com/api/
+        // http://localhost:58291/api/
+        buildConfigField "String", "BASE_URL", "\"https://api-mobile-ca.propertiesplatform.com/api/\""
+    }
+
+    buildTypes {
+        debug {
+            setProperty("archivesBaseName", "ServiceApp-" + versions.name + "-" + new Date().format("dd.MM.yyyy'-'HH.mm"))
+        }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+            setProperty("archivesBaseName", "ServiceApp-" + versions.name + "-" + new Date().format("dd.MM.yyyy'-'HH.mm"))
+        }
+    }
+
+    productFlavors {
+        staging {
+            buildConfigField 'String', 'BASE_URL', "\"http://propertiesplatformmobile-test.ca-central-1.elasticbeanstalk.com/api/\""
+            buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_test_51RaEuqR4EpCnJRTWAap0lUZdnMrXcp3J9WvlrKOdPEaTe16r6cduoSQOmBo7FKtDVnNdLhXW1Gr24vscZGuYyaHF00vVrbBnvj\""
+        }
+
+        production {
+            buildConfigField 'String', 'BASE_URL', "\"https://api-mobile-ca.propertiesplatform.com/api/\""
+            buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_live_51RaEuhJfsGTuLiItehzBCpSwFQdwaoWEFfOnGPk3CpTU6kHYWvqjLy9e2K3rkqTYAroKWsQJ7dIwn2OfeAcZWdN800B3Lk9vDF\""
+        }
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/proguard/coroutines.pro', 'org/bouncycastle/x509/CertPathReviewerMessages_de.properties']
+        }
+    }
+
+    buildFeatures {
+        viewBinding true
+        buildConfig true
+    }
+
+    namespace 'pl.mobilemanagement.izarzadca'
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+
+    implementation libraries.dagger
+    implementation libraries.daggerSupport
+    annotationProcessor libraries.daggerCompiler
+    annotationProcessor libraries.daggerAndroidProcessor
+
+    implementation libraries.rxJava
+    implementation 'com.github.PhilJay:MPAndroidChart:v3.0.3'
+    implementation libraries.supportDesign
+
+    def fragment_version = "1.5.5"
+
+    implementation libraries.supportAppCompat
+    implementation "androidx.recyclerview:recyclerview:1.1.0"
+    implementation "androidx.fragment:fragment-ktx:$fragment_version"
+
+    implementation libraries.glideImageLoader
+    annotationProcessor libraries.glideAnnotationProcessor
+    implementation libraries.glideOkHttpIntegration
+    implementation libraries.rxBindingAppcompat
+
+
+    implementation libraries.timber
+    implementation libraries.okHttpMockWebServer
+    implementation libraries.retrofit
+    implementation libraries.retrofitRxJavaAdapter
+    implementation libraries.gsonConverter
+
+    implementation libraries.okHttpLoggingInterceptor
+
+    testImplementation libraries.junit
+    testImplementation libraries.robolectric
+    testImplementation libraries.assertJ
+    testImplementation libraries.equalsVerifier
+    testImplementation libraries.mockitoCore
+
+    androidTestImplementation libraries.supportTestRunner
+    androidTestImplementation libraries.supportTestRules
+    androidTestImplementation libraries.espressoCore
+    androidTestImplementation libraries.espressoContrib
+
+    debugImplementation libraries.leakCanary
+
+    implementation 'com.afollestad.material-dialogs:core:0.9.6.0'
+
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-analytics-ktx'
+    implementation 'com.google.firebase:firebase-crashlytics-ktx'
+    implementation 'com.google.firebase:firebase-messaging-ktx'
+
+    implementation 'androidx.multidex:multidex:2.0.1'
+    implementation 'com.google.android.gms:play-services-base:17.5.0'
+    implementation 'com.google.android.gms:play-services-maps:17.0.0'
+    implementation 'com.google.android.gms:play-services-location:17.1.0'
+
+    implementation ('pl.charmas.android:android-reactive-location:1.0') {
+                exclude group: 'com.google.android.gms'
+            }
+    implementation 'com.jakewharton.rxbinding:rxbinding-support-v4:1.0.1'
+
+    implementation "androidx.core:core-ktx:1.6.0"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
+
+    // Circle ImageView
+    implementation 'de.hdodenhof:circleimageview:3.1.0'
+
+    // Constraint Layout
+    implementation "androidx.constraintlayout:constraintlayout:2.1.4"
+
+    debugImplementation "com.github.chuckerteam.chucker:library:3.5.2"
+    releaseImplementation "com.github.chuckerteam.chucker:library-no-op:3.5.2"
+
+    // Stripe, when connecting it, there is a conflict with the libraries used, so you must also configure the configuration
+//    implementation "com.stripe:stripeterminal:1.0.17"
+//    implementation 'com.stripe:stripe-android:16.9.0'
+    implementation("com.stripe:stripe-android:20.52.0")
+
+    configurations.all {
+        c -> c.resolutionStrategy.eachDependency {
+            DependencyResolveDetails dependency ->
+                println dependency.requested.group
+                if (dependency.requested.group == 'org.bouncycastle') {
+                    dependency.useTarget 'org.bouncycastle:bcprov-jdk15to18:1.68'
+                }
+        }
+    }
+
+    implementation 'com.facebook.android:facebook-login:15.0.2'
+
+    implementation "android.arch.lifecycle:extensions:1.1.1"
+    implementation "android.arch.lifecycle:viewmodel:1.1.1"
+
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.4'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4'
+
+    implementation "com.newrelic.agent.android:android-agent:7.7.6"
+
+    implementation 'com.weiwangcn.betterspinner:library:1.1.0'
+
+    implementation 'com.google.android.gms:play-services-auth:20.4.1'
+    implementation 'com.google.android.gms:play-services-auth-api-phone:18.0.1'
+
+    implementation 'com.google.android.flexbox:flexbox:3.0.0'
+
+    implementation 'io.intercom.android:intercom-sdk:17.4.7'
+
+    implementation 'com.github.afreakyelf:Pdf-Viewer:v1.1.2'
+    implementation 'com.github.stfalcon-studio:StfalconImageViewer:1.0.1'
+}
+
+apply plugin: 'com.google.gms.google-services'

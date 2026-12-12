@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "490366988452",
+    "firebase_url": "https://service-app-d0fbe.firebaseio.com",
+    "project_id": "service-app-d0fbe",
+    "storage_bucket": "service-app-d0fbe.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:490366988452:android:e8c28636ea4f3f0c",
+        "android_client_info": {
+          "package_name": "pl.serviceapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "490366988452-bvpih6vhuhjvq8pdfdmihhrfgvdubd0q.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDf2wBqucGzRZXBxQpLNzCCTYFMyjBrd3w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "490366988452-bvpih6vhuhjvq8pdfdmihhrfgvdubd0q.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "490366988452-43nev92a7bjbugflrerijg1n37dbgpi4.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.izarzadca.bepro",
+                "app_store_id": "1253478797"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

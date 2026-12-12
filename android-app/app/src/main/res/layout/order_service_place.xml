@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:theme="@style/HomeScreenTheme">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/order_service_attach_photo_subtitle"
+        android:textColor="@color/text1" />
+
+    <RadioGroup
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/medium_space"
+        android:orientation="vertical">
+
+        <RadioButton
+            android:id="@+id/rbMyLocation"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="start"
+            android:layoutDirection="rtl"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="8dp"
+            android:textSize="12sp"
+            android:buttonTint="@color/main"
+            android:background="@drawable/bg_radiobutton"
+            android:text="@string/my_location"
+            tools:text="My Location\nC/Conde de Xiquena 7, 3º, 1A Izda, 280280, Madrid, Spain" />
+
+        <RadioButton
+            android:id="@+id/rbAddress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/medium_space"
+            android:layout_gravity="start"
+            android:layoutDirection="rtl"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="8dp"
+            android:textSize="12sp"
+            android:buttonTint="@color/main"
+            android:background="@drawable/bg_radiobutton"
+            android:text="@string/my_location"
+            tools:text="Address\nC/Conde de Xiquena 7, 3º, 1A Izda, 280280, Madrid, Spain" />
+
+    </RadioGroup>
+
+    <TextView
+        android:id="@+id/tvDifferentAddress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="50dp"
+        android:gravity="center_vertical"
+        android:layout_marginTop="@dimen/medium_space"
+        android:paddingHorizontal="20dp"
+        android:paddingVertical="8dp"
+        android:background="@drawable/bg_radiobutton"
+        android:fontFamily="@font/poppins_medium"
+        android:textColor="@color/main"
+        android:text="@string/different_address" />
+
+</LinearLayout>
