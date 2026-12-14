@@ -40,6 +40,8 @@ public class UserDataApiModel {
     public String accessToken = "";
     public String userName = "";
     public boolean isProfessional;
+    /** AI Receptionist enabled for the user's country (Dynamics Country new_aireceptionist = Yes). */
+    public boolean aiReceptionist;
 
     public Address getAddress() {
         return new Address(city, postalCode, street, number);
