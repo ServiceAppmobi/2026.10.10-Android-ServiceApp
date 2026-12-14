@@ -55,6 +55,11 @@ class MainActivityViewModel @Inject constructor(
     private val _isProfessional = MutableLiveData<Boolean>()
     val isProfessional: LiveData<Boolean> = _isProfessional
 
+    // AI Receptionist tab: only when the user's country has
+    // new_aireceptionist = Yes in Dynamics (all countries, no exceptions).
+    private val _aiReceptionist = MutableLiveData<Boolean>(false)
+    val aiReceptionist: LiveData<Boolean> = _aiReceptionist
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -107,6 +112,7 @@ class MainActivityViewModel @Inject constructor(
                 Intercom.client().logout()
                 val userData = homeApi.getUserData()
                 _isProfessional.postValue(userData.isProfessional)
+                _aiReceptionist.postValue(userData.aiReceptionist)
                 val registration = Registration.create().withUserId(userData.userId).withUserAttributes(
                         UserAttributes.Builder()
                                 .withEmail(userData.email)
