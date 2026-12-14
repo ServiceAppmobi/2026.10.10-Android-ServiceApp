@@ -298,6 +298,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             else
                 ProgressHelper.safeDismiss(earthlyDialog);
         });
+        viewModel.getAiReceptionist().observe(this, enabled -> {
+            if (bottom.getMenu().size() > 4) {
+                bottom.getMenu().getItem(4).setVisible(Boolean.TRUE.equals(enabled));
+            }
+        });
         viewModel.isProfessional().observe(this, isProfessional -> {
             navigationView.getMenu().findItem(R.id.files).setVisible(isProfessional);
         });
@@ -369,7 +374,9 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         switch (alphabeticShortcut) {
             case 'r':
                 drawerLayout.closeDrawer(GravityCompat.END);
-                bottom.setSelectedItemId(R.id.receptionist);
+                if (Boolean.TRUE.equals(viewModel.getAiReceptionist().getValue())) {
+                    bottom.setSelectedItemId(R.id.receptionist);
+                }
                 return;
             case 'b':
                 drawerLayout.closeDrawer(GravityCompat.END);
@@ -493,7 +500,9 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             bottom.setSelectedItemId(selectedTabId);
         }
         if (bottom.getMenu().size() > 4) {
-            bottom.getMenu().getItem(4).setVisible(true);
+            // Receptionist hidden by default; shown only when the user's
+            // country has AI Receptionist = Yes in Dynamics.
+            bottom.getMenu().getItem(4).setVisible(Boolean.TRUE.equals(viewModel.getAiReceptionist().getValue()));
         }
         switch (userType) {
             case APP_USER:
