@@ -87,14 +87,34 @@ class ReceptionistTabFragment : TabFragment() {
 
     private fun syncMode(mode: String) {
         val ctx = context ?: return
-        ReceptionistApi.setMode(ctx, mode)
-        rebuild()
+        if (mode == "manual") {
+            ReceptionistApi.setMode(ctx, mode)
+            rebuild()
+            scope?.launch {
+                try {
+                    ReceptionistApi.saveConfig(ctx, ReceptionistApi.buildConfigFromPrefs(ctx))
+                } catch (_: Exception) {
+                    Toast.makeText(ctx, ReceptionistStrings.syncFailed, Toast.LENGTH_SHORT).show()
+                }
+            }
+            return
+        }
+        // Paid gate: Auto / Auto Calendar require an active paid subscription.
         scope?.launch {
-            try {
-                val cfg = ReceptionistApi.buildConfigFromPrefs(ctx)
-                ReceptionistApi.saveConfig(ctx, cfg)
-            } catch (_: Exception) {
-                Toast.makeText(ctx, ReceptionistStrings.syncFailed, Toast.LENGTH_SHORT).show()
+            val usage = try { ReceptionistApi.getUsage(ctx) } catch (_: Exception) { null }
+            activeUsage = usage
+            if (usage != null && usage.allowed && usage.plan != null && usage.plan != "free") {
+                ReceptionistApi.setMode(ctx, mode)
+                rebuild()
+                try {
+                    ReceptionistApi.saveConfig(ctx, ReceptionistApi.buildConfigFromPrefs(ctx))
+                } catch (_: Exception) {
+                    Toast.makeText(ctx, ReceptionistStrings.syncFailed, Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                rebuild()
+                Toast.makeText(ctx, "A paid AI Receptionist subscription is required", Toast.LENGTH_LONG).show()
+                showPlansDialog()
             }
         }
     }
@@ -294,6 +314,17 @@ class ReceptionistTabFragment : TabFragment() {
                     .setTitle("Pakiety AI Recepcjonistki")
                     .setMessage(header + msg)
                     .setPositiveButton("OK", null)
+                    .setNeutralButton("Pay with Stripe") { _, _ ->
+                        val plan = plans.firstOrNull() ?: return@setNeutralButton
+                        scope?.launch {
+                            try {
+                                val url = ReceptionistApi.checkoutUrl(ctx, plan.id)
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            } catch (e: Exception) {
+                                Toast.makeText(ctx, "Stripe checkout failed: ${e.message}", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
                     .show()
             } catch (e: Exception) {
                 Toast.makeText(ctx, "Błąd pobierania planów: ${e.message}", Toast.LENGTH_SHORT).show()

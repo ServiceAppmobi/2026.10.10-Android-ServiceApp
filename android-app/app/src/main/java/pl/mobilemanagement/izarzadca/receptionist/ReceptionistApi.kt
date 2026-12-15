@@ -77,7 +77,7 @@ object ReceptionistApi {
         @SerializedName("voice_name") var voiceName: String? = "Aoede",
         @SerializedName("voice_language") var voiceLanguage: String? = "pt-BR",
         @SerializedName("speaking_style") var speakingStyle: String? = "warm_natural",
-        @SerializedName("mode") var mode: String? = "auto",
+        @SerializedName("mode") var mode: String? = "manual",
         @SerializedName("ring_delay_seconds") var ringDelaySeconds: Int? = 15,
         @SerializedName("visit_duration_minutes") var visitDurationMinutes: Int? = 60,
         @SerializedName("accepted_languages") var acceptedLanguages: String? = "pt,es,en",
@@ -188,7 +188,7 @@ object ReceptionistApi {
     }
 
     fun getMode(context: Context): String =
-        prefs(context).getString(KEY_MODE, "auto") ?: "auto"
+        prefs(context).getString(KEY_MODE, "manual") ?: "manual"
 
     fun setMode(context: Context, mode: String) {
         prefs(context).edit().putString(KEY_MODE, mode).apply()
@@ -414,6 +414,18 @@ object ReceptionistApi {
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
             val type = object : TypeToken<List<Plan>>() {}.type
             gson.fromJson(resp.body?.string(), type) ?: emptyList()
+        }
+    }
+
+    /** Stripe hosted Checkout URL for a Receptionist plan (activation via webhook/verify). */
+    suspend fun checkoutUrl(context: Context, plan: String): String = withContext(Dispatchers.IO) {
+        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
+        val req = authedRequestBuilder(context, "api/tenants/$tid/billing/checkout")
+            .post(jsonBody(gson.toJson(mapOf("plan" to plan)))).build()
+        httpClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+            val obj = gson.fromJson(resp.body?.string(), Map::class.java)
+            obj["url"] as? String ?: throw IOException("Missing checkout url")
         }
     }
 
