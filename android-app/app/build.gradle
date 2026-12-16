@@ -227,6 +227,15 @@ task decodeServiceAppLogo {
         output.bytes = input.text.trim().decodeBase64()
     }
 }
-tasks.matching { it.name.startsWith('merge') && it.name.endsWith('Resources') }.configureEach {
+// Every variant resource task that reads the generated res directory must
+// explicitly depend on the decode task; otherwise Gradle fails with an
+// implicit-dependency error (e.g. generateProductionDebugResources uses
+// the output of decodeServiceAppLogo without declaring a dependency).
+// configureEach on the live matching collection also covers resource
+// tasks AGP creates later, for all flavors/build types.
+tasks.matching {
+    it.name ==~ /^(generate|merge|process|package).+Resources$/ ||
+        it.name.startsWith('lint')
+}.configureEach {
     dependsOn decodeServiceAppLogo
 }
