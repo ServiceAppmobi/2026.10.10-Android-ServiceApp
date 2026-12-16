@@ -13,7 +13,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -56,6 +58,63 @@ object ReceptionistApi {
 
     /** HTTP failure with status code; network/offline failures stay plain IOException. */
     class HttpException(val code: Int, message: String = "HTTP $code") : IOException(message)
+
+    /**
+     * Login access token (Account/Token), stored by TokenDataSource in the
+     * "izarzadca_preference" prefs under "token". Sent as Authorization:
+     * Bearer on provision/recovery only: backend161 returns an existing
+     * tenant only to its owner, proven by the authenticated identity (or
+     * the tenant x-api-key), never by a guessed user_id alone.
+     */
+    private fun loginToken(context: Context): String? {
+        val raw = context.applicationContext
+            .getSharedPreferences("izarzadca_preference", Context.MODE_PRIVATE)
+            .getString("token", null)?.trim()
+        return raw?.removePrefix("Bearer ")?.trim()?.takeIf { it.isNotBlank() }
+    }
+
+    /** One retry on timeout (connect/read/write); other failures propagate. */
+    private fun executeWithTimeoutRetryOnce(req: Request): Response =
+        try {
+            httpClient.newCall(req).execute()
+        } catch (_: SocketTimeoutException) {
+            httpClient.newCall(req).execute()
+        }
+
+    /** Real server error (status + body snippet), not a generic offline error. */
+    private fun httpError(resp: Response): HttpException {
+        val body = try {
+            resp.body?.string()?.trim()?.take(200)
+        } catch (_: Exception) {
+            null
+        }
+        return HttpException(
+            resp.code,
+            if (body.isNullOrBlank()) "HTTP ${resp.code}" else "HTTP ${resp.code}: $body"
+        )
+    }
+
+    /**
+     * Tenant-authed request (parity with iOS ReceptionistAPI.request):
+     * timeout retried once; on HTTP 401 only (tenant unknown server-side)
+     * unlink, re-provision/recover with the login Bearer token, and retry
+     * the original request once against the recovered tenant. Offline/5xx
+     * keep the link (and subscription) and surface as-is.
+     */
+    private suspend fun authedExecute(
+        context: Context,
+        allowStaleRecovery: Boolean = true,
+        build: (tenantId: String) -> Request
+    ): Response {
+        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
+        val resp = executeWithTimeoutRetryOnce(build(tid))
+        if (resp.code != 401 || !allowStaleRecovery) return resp
+        resp.close()
+        clearTenantLink(context)
+        provisionTenantIfNeeded(context)
+        val newTid = getTenantId(context) ?: throw IOException("Tenant not linked")
+        return executeWithTimeoutRetryOnce(build(newTid))
+    }
 
     val curatedVoices = listOf(
         VoiceChoice("Aoede", "Sofia (Warm)"),
@@ -570,22 +629,33 @@ object ReceptionistApi {
                 clearTenantLink(context)
             }
         }
-        val bodyMap = mapOf(
-            "user_id" to (userId ?: "android-${android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID)}"),
+        // With a login token, omit user_id so the backend derives the
+        // tenant owner from the authenticated Bearer identity and can
+        // recover that owner's existing tenant (an "android-<id>" user_id
+        // can never match the identity, so recovery answered 401 and the
+        // tab showed "No connection"). Without a login, keep the legacy
+        // device id so guest provisioning is unchanged.
+        val token = loginToken(context)
+        val bodyMap = mutableMapOf<String, Any>(
             "business_name" to (businessName ?: "ServiceApp"),
             "owner_name" to (ownerName ?: ""),
             "phone" to (phone ?: ""),
             "language" to primaryLanguage(context),
             "country" to deviceCountry()
         )
-        val req = Request.Builder()
+        when {
+            !userId.isNullOrBlank() -> bodyMap["user_id"] = userId
+            token == null -> bodyMap["user_id"] =
+                "android-${android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID)}"
+        }
+        val reqBuilder = Request.Builder()
             .url("${getBaseUrl(context)}/api/tenants/provision")
             .header("Api-Key", APP_API_KEY)
-            .post(jsonBody(gson.toJson(bodyMap)))
-            .build()
+        if (token != null) reqBuilder.header("Authorization", "Bearer $token")
+        val req = reqBuilder.post(jsonBody(gson.toJson(bodyMap))).build()
 
-        httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("Provision failed: HTTP ${resp.code}")
+        executeWithTimeoutRetryOnce(req).use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
             val bodyStr = resp.body?.string() ?: throw IOException("Empty response")
             val info = gson.fromJson(bodyStr, TenantInfo::class.java)
             if (!info.apiKey.isNullOrBlank()) {
@@ -608,10 +678,10 @@ object ReceptionistApi {
     }
 
     suspend fun getTenantInfo(context: Context): TenantInfo = withContext(Dispatchers.IO) {
-        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
-        val req = authedRequestBuilder(context, "api/tenants/$tid").get().build()
-        httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw HttpException(resp.code)
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid").get().build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
             val info = gson.fromJson(resp.body?.string(), TenantInfo::class.java)
             info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
                 prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
@@ -622,50 +692,50 @@ object ReceptionistApi {
     }
 
     suspend fun saveConfig(context: Context, config: ReceptionistConfig) = withContext(Dispatchers.IO) {
-        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
-        val req = authedRequestBuilder(context, "api/tenants/$tid/config")
-            .put(jsonBody(gson.toJson(config)))
-            .build()
-        httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("Save config failed: HTTP ${resp.code}")
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/config")
+                .put(jsonBody(gson.toJson(config))).build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
         }
     }
 
     suspend fun listCalls(context: Context): List<CallRecord> = withContext(Dispatchers.IO) {
-        val tid = getTenantId(context) ?: return@withContext emptyList()
-        val req = authedRequestBuilder(context, "api/tenants/$tid/calls").get().build()
-        httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+        if (getTenantId(context) == null) return@withContext emptyList()
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/calls").get().build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
             val type = object : TypeToken<List<CallRecord>>() {}.type
             gson.fromJson(resp.body?.string(), type) ?: emptyList()
         }
     }
 
     suspend fun updateCallStatus(context: Context, callId: String, status: String) = withContext(Dispatchers.IO) {
-        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
-        val req = authedRequestBuilder(context, "api/tenants/$tid/calls/$callId")
-            .patch(jsonBody(gson.toJson(mapOf("status" to status))))
-            .build()
-        httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/calls/$callId")
+                .patch(jsonBody(gson.toJson(mapOf("status" to status)))).build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
         }
     }
 
     suspend fun listBookings(context: Context): List<BookingRecord> = withContext(Dispatchers.IO) {
-        val tid = getTenantId(context) ?: return@withContext emptyList()
-        val req = authedRequestBuilder(context, "api/tenants/$tid/bookings").get().build()
-        httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+        if (getTenantId(context) == null) return@withContext emptyList()
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/bookings").get().build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
             val type = object : TypeToken<List<BookingRecord>>() {}.type
             gson.fromJson(resp.body?.string(), type) ?: emptyList()
         }
     }
 
     suspend fun getUsage(context: Context): Usage = withContext(Dispatchers.IO) {
-        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
-        val req = authedRequestBuilder(context, "api/tenants/$tid/billing/usage").get().build()
-        httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw HttpException(resp.code)
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/billing/usage").get().build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
             val usage = gson.fromJson(resp.body?.string(), Usage::class.java)
             if (usage != null) cacheUsage(context, usage)
             usage
@@ -678,8 +748,8 @@ object ReceptionistApi {
             .header("Api-Key", APP_API_KEY)
             .get()
             .build()
-        httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+        executeWithTimeoutRetryOnce(req).use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
             val type = object : TypeToken<List<Plan>>() {}.type
             gson.fromJson(resp.body?.string(), type) ?: emptyList()
         }
@@ -692,7 +762,6 @@ object ReceptionistApi {
      */
     /** Null = existing subscription updated in place (plan change), no Checkout needed. */
     suspend fun checkoutUrl(context: Context, plan: Plan, allowStaleRecovery: Boolean = true): String? = withContext(Dispatchers.IO) {
-        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
         val body = mutableMapOf<String, Any>(
             "plan" to plan.id,
             "country" to deviceCountry(),
@@ -704,21 +773,14 @@ object ReceptionistApi {
             body["price_id"] = it
             body["priceId"] = it
         }
-        val req = authedRequestBuilder(context, "api/tenants/$tid/billing/checkout")
-            .post(jsonBody(gson.toJson(body))).build()
-        httpClient.newCall(req).execute().use { resp ->
-            if (resp.code == 401 && allowStaleRecovery) {
-                // Unknown tenant server-side (401 only): re-provision and retry once.
-                clearTenantLink(context)
-                provisionTenantIfNeeded(context)
-                return@withContext checkoutUrl(context, plan, allowStaleRecovery = false)
-            }
-            if (!resp.isSuccessful) {
-                // Surface the backend's own billing error so a Stripe/config
-                // failure is diagnosable instead of a generic "could not connect".
-                val errBody = resp.body?.string()?.take(200)
-                throw IOException("HTTP ${resp.code}: ${errBody ?: "billing error"}")
-            }
+        // 401 stale-tenant recovery + timeout retry: authedExecute.
+        // Surface the backend's own billing error (httpError) so a
+        // Stripe/config failure is diagnosable, not "could not connect".
+        authedExecute(context, allowStaleRecovery) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/billing/checkout")
+                .post(jsonBody(gson.toJson(body))).build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
             val obj = gson.fromJson(resp.body?.string(), Map::class.java)
             if (obj["updated"] as? Boolean == true) {
                 null
@@ -730,21 +792,21 @@ object ReceptionistApi {
 
     /** Cancel at period end via the backend (access continues until paid-until). */
     suspend fun cancelSubscription(context: Context): Boolean = withContext(Dispatchers.IO) {
-        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
-        val req = authedRequestBuilder(context, "api/tenants/$tid/billing/cancel")
-            .post(jsonBody("{}")).build()
-        httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/billing/cancel")
+                .post(jsonBody("{}")).build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
             val obj = gson.fromJson(resp.body?.string(), Map::class.java)
             obj["cancelled"] as? Boolean ?: false
         }
     }
 
     suspend fun getForwarding(context: Context): ForwardingPayload = withContext(Dispatchers.IO) {
-        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
-        val req = authedRequestBuilder(context, "api/tenants/$tid/forwarding").get().build()
-        httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/forwarding").get().build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
             val payload = gson.fromJson(resp.body?.string(), ForwardingPayload::class.java)
             prefs(context).edit().putString(KEY_FORWARDING_NUMBER, payload.forwardingNumber).apply()
             payload
@@ -752,35 +814,33 @@ object ReceptionistApi {
     }
 
     suspend fun requestLiveToken(context: Context): LiveTokenResponse = withContext(Dispatchers.IO) {
-        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
-        val req = authedRequestBuilder(context, "api/tenants/$tid/live-token")
-            .post(jsonBody("{}"))
-            .build()
-        httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("Live token failed: HTTP ${resp.code}")
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/live-token")
+                .post(jsonBody("{}")).build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
             gson.fromJson(resp.body?.string(), LiveTokenResponse::class.java)
         }
     }
 
     suspend fun fetchVoicePreviewWav(context: Context, voiceName: String, language: String, text: String): ByteArray =
         withContext(Dispatchers.IO) {
-            val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
             val body = gson.toJson(mapOf("voice_name" to voiceName, "language" to language, "text" to text))
-            val req = authedRequestBuilder(context, "api/tenants/$tid/voice-preview")
-                .post(jsonBody(body))
-                .build()
-            httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) throw IOException("Voice preview failed: HTTP ${resp.code}")
+            authedExecute(context) { tid ->
+                authedRequestBuilder(context, "api/tenants/$tid/voice-preview")
+                    .post(jsonBody(body)).build()
+            }.use { resp ->
+                if (!resp.isSuccessful) throw httpError(resp)
                 resp.body?.bytes() ?: throw IOException("Empty WAV response")
             }
         }
 
     suspend fun registerFcmToken(context: Context, fcmToken: String) = withContext(Dispatchers.IO) {
-        val tid = getTenantId(context) ?: return@withContext
+        if (getTenantId(context) == null) return@withContext
         val body = gson.toJson(mapOf("token" to fcmToken, "platform" to "android"))
-        val req = authedRequestBuilder(context, "api/tenants/$tid/push-token")
-            .post(jsonBody(body))
-            .build()
-        httpClient.newCall(req).execute().close()
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/push-token")
+                .post(jsonBody(body)).build()
+        }.close()
     }
 }
