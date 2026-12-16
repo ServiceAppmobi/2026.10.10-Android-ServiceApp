@@ -234,8 +234,10 @@ task decodeServiceAppLogo {
 // configureEach on the live matching collection also covers resource
 // tasks AGP creates later, for all flavors/build types.
 tasks.matching {
-    it.name ==~ /^(generate|merge|process|package).+Resources$/ ||
-        it.name.startsWith('lint')
+    // map*SourceSetPaths reads every source-set directory (including the
+    // generated logo res dir) to build its path mapping, so it needs the
+    // dependency too -- that was the build 15 implicit-dependency failure.
+    it.name ==~ /^(map.+SourceSetPaths|(generate|merge|process|package).+Resources|process.+JavaRes|process.+Manifest|extractDeepLinks.+|generate.+Lint.*|.*LintModel|lint.*)$/
 }.configureEach {
     dependsOn decodeServiceAppLogo
 }
