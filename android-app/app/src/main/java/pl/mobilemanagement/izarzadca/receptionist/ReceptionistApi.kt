@@ -343,14 +343,35 @@ object ReceptionistApi {
         prefs(context).edit().putString(KEY_MODE, mode).apply()
     }
 
-    fun getGreeting(context: Context): String =
-        prefs(context).getString(
-            KEY_GREETING,
-            "Hello, thank you for calling ServiceApp. How can I help you today?"
-        ) ?: "Hello, thank you for calling ServiceApp. How can I help you today?"
+    /** Owner-written greeting. Empty = standard greeting, no company/service named. */
+    fun getGreeting(context: Context): String {
+        val stored = (prefs(context).getString(KEY_GREETING, "") ?: "").trim()
+        return if (stored in legacyDefaultGreetings) "" else stored
+    }
 
     fun setGreeting(context: Context, greeting: String) {
-        prefs(context).edit().putString(KEY_GREETING, greeting).apply()
+        val value = greeting.trim()
+        prefs(context).edit()
+            .putString(KEY_GREETING, if (value in legacyDefaultGreetings) "" else value)
+            .apply()
+    }
+
+    private val legacyDefaultGreetings = setOf(
+        "Hello, thank you for calling ServiceApp. How can I help you today?",
+        "Hello, you've reached ServiceApp. How can I help you and what appointment time works best?",
+        "Dzień dobry, dodzwoniłeś się do ServiceApp. W czym mogę pomóc i jaki termin wizyty zapisać?"
+    )
+
+    /** Standard greeting in the selected language; names no company or service. */
+    fun standardGreeting(context: Context): String = when (primaryLanguage(context)) {
+        "pt" -> "Olá, obrigado por ligar. Como posso ajudar?"
+        "es" -> "Hola, gracias por llamar. ¿En qué puedo ayudarle?"
+        "fr" -> "Bonjour, merci de votre appel. Comment puis-je vous aider ?"
+        "pl" -> "Dzień dobry, dziękuję za telefon. W czym mogę pomóc?"
+        "de" -> "Guten Tag, vielen Dank für Ihren Anruf. Wie kann ich Ihnen helfen?"
+        "it" -> "Buongiorno, grazie per aver chiamato. Come posso aiutarla?"
+        "nl" -> "Goedendag, bedankt voor uw telefoontje. Waarmee kan ik u helpen?"
+        else -> "Hello, thank you for calling. How can I help you?"
     }
 
     fun getWorkHours(context: Context): String =
@@ -449,7 +470,7 @@ object ReceptionistApi {
             businessName = "ServiceApp",
             receptionistName = "Sofia",
             greetingStyle = "company",
-            greetingText = getGreeting(context),
+            greetingText = getGreeting(context).ifBlank { null },
             hoursText = getWorkHours(context),
             transferNumber = getTransferPhone(context).ifBlank { null },
             bookingEnabled = mode == "calendar",
@@ -469,7 +490,7 @@ object ReceptionistApi {
     fun applyRemoteConfig(context: Context, cfg: ReceptionistConfig) {
         cfg.voiceName?.takeIf { it.isNotBlank() }?.let { setVoiceName(context, it) }
         cfg.mode?.takeIf { it.isNotBlank() }?.let { setMode(context, it) }
-        cfg.greetingText?.takeIf { it.isNotBlank() }?.let { setGreeting(context, it) }
+        setGreeting(context, cfg.greetingText ?: "")
         cfg.hoursText?.takeIf { it.isNotBlank() }?.let { setWorkHours(context, it) }
         cfg.transferNumber?.let { setTransferPhone(context, it) }
         cfg.ringDelaySeconds?.takeIf { it > 0 }?.let { setRingDelay(context, it) }

@@ -76,7 +76,10 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         val cfgCard = makeCard()
         cfgCard.addView(makeLabel("Powitanie Recepcjonistki", 15f, true))
         greetingInput = makeInput(ReceptionistApi.getGreeting(this), 3)
+        greetingInput.hint = ReceptionistStrings.greetingHint
         cfgCard.addView(greetingInput)
+        cfgCard.addView(makeLabel(ReceptionistStrings.greetingHelp, 12f, false, "#6B7280")
+            .apply { setPadding(0, dp(6), 0, 0) })
 
         cfgCard.addView(makeLabel("Godziny pracy", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         hoursInput = makeInput(ReceptionistApi.getWorkHours(this), 1)
@@ -156,7 +159,8 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     private fun playGeminiVoicePreview() {
         previewBtn.isEnabled = false
         previewBtn.text = "Generowanie głosu Gemini..."
-        val text = greetingInput.text.toString().trim().ifBlank { ReceptionistApi.getGreeting(this) }
+        val text = greetingInput.text.toString().trim()
+            .ifBlank { ReceptionistApi.standardGreeting(this) }
         val lang = ReceptionistApi.buildConfigFromPrefs(this).voiceLanguage ?: "pt-BR"
 
         scope.launch {
