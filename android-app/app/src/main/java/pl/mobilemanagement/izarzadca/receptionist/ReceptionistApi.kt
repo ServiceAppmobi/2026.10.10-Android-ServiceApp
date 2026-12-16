@@ -514,7 +514,12 @@ object ReceptionistApi {
         phone: String? = null
     ): TenantInfo = withContext(Dispatchers.IO) {
         if (isLinked(context)) {
-            return@withContext getTenantInfo(context)
+            try {
+                return@withContext getTenantInfo(context)
+            } catch (e: Exception) {
+                // Stale link: tenant no longer exists server-side (401).
+                prefs(context).edit().remove(KEY_TENANT_ID).remove(KEY_API_KEY).apply()
+            }
         }
         val bodyMap = mapOf(
             "user_id" to (userId ?: "android-${android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID)}"),
@@ -635,7 +640,7 @@ object ReceptionistApi {
      * Price for the device country/region; activation arrives via webhook/verify.
      */
     /** Null = existing subscription updated in place (plan change), no Checkout needed. */
-    suspend fun checkoutUrl(context: Context, plan: Plan): String? = withContext(Dispatchers.IO) {
+    suspend fun checkoutUrl(context: Context, plan: Plan, allowStaleRecovery: Boolean = true): String? = withContext(Dispatchers.IO) {
         val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
         val body = mutableMapOf<String, Any>(
             "plan" to plan.id,
@@ -651,6 +656,12 @@ object ReceptionistApi {
         val req = authedRequestBuilder(context, "api/tenants/$tid/billing/checkout")
             .post(jsonBody(gson.toJson(body))).build()
         httpClient.newCall(req).execute().use { resp ->
+            if (resp.code == 401 && allowStaleRecovery) {
+                // Unknown tenant server-side: re-provision and retry once.
+                prefs(context).edit().remove(KEY_TENANT_ID).remove(KEY_API_KEY).apply()
+                provisionTenantIfNeeded(context)
+                return@withContext checkoutUrl(context, plan, allowStaleRecovery = false)
+            }
             if (!resp.isSuccessful) {
                 // Surface the backend's own billing error so a Stripe/config
                 // failure is diagnosable instead of a generic "could not connect".
