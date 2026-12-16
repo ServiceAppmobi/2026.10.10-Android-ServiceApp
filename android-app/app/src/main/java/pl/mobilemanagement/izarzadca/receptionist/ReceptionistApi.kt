@@ -651,7 +651,12 @@ object ReceptionistApi {
         val req = authedRequestBuilder(context, "api/tenants/$tid/billing/checkout")
             .post(jsonBody(gson.toJson(body))).build()
         httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+            if (!resp.isSuccessful) {
+                // Surface the backend's own billing error so a Stripe/config
+                // failure is diagnosable instead of a generic "could not connect".
+                val errBody = resp.body?.string()?.take(200)
+                throw IOException("HTTP ${resp.code}: ${errBody ?: "billing error"}")
+            }
             val obj = gson.fromJson(resp.body?.string(), Map::class.java)
             if (obj["updated"] as? Boolean == true) {
                 null
