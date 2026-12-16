@@ -39,6 +39,7 @@ object ReceptionistApi {
     private const val KEY_PUSH = "push"
     private const val KEY_LANGUAGES = "languages"
     private const val KEY_LANGUAGES_EXPLICIT = "languages_explicit"
+    private const val KEY_DEMO_PURGED = "demo_purged"
 
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
@@ -267,8 +268,31 @@ object ReceptionistApi {
         val upgraded: Boolean = false,
         @SerializedName("payment_failed") val paymentFailed: Boolean = false,
         @SerializedName("subscription_status") val subscriptionStatus: String? = null,
+        @SerializedName("paid_until_utc") val paidUntilUtc: String? = null,
         @SerializedName("cancel_at_period_end") val cancelAtPeriodEnd: Boolean = false
-    )
+    ) {
+        /**
+         * True once a paid plan is (or was, within its paid period) active:
+         * Stripe active/trialing, a PIX month still running, or the backend
+         * gate allowing Auto. Not just [allowed], which also turns false
+         * when minutes run out mid-subscription.
+         */
+        val hasPaidPlan: Boolean
+            get() {
+                val p = plan?.lowercase()
+                if (p.isNullOrEmpty() || p == "free") return false
+                if (allowed) return true
+                val status = subscriptionStatus?.lowercase()
+                if (status == "active" || status == "trialing") return true
+                val until = paidUntilUtc ?: return false
+                return try {
+                    val normalized = if (until.endsWith("Z")) until else until + "Z"
+                    java.time.Instant.parse(normalized).isAfter(java.time.Instant.now())
+                } catch (_: Exception) {
+                    false
+                }
+            }
+    }
 
     data class LiveTokenResponse(
         val token: String = "",
@@ -287,6 +311,17 @@ object ReceptionistApi {
         val p = prefs(context)
         return !p.getString(KEY_TENANT_ID, null).isNullOrBlank() &&
             !p.getString(KEY_API_KEY, null).isNullOrBlank()
+    }
+
+    /**
+     * True permanently once a paid subscription has been active. From then
+     * on demo/test data never shows again — also after cancellation/expiry,
+     * when only real calls, bookings and contacts remain visible.
+     */
+    fun isDemoPurged(context: Context): Boolean = prefs(context).getBoolean(KEY_DEMO_PURGED, false)
+
+    fun purgeDemoData(context: Context) {
+        prefs(context).edit().putBoolean(KEY_DEMO_PURGED, true).apply()
     }
 
     fun getTenantId(context: Context): String? = prefs(context).getString(KEY_TENANT_ID, null)

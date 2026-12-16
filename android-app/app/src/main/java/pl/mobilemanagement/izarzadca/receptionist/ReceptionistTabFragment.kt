@@ -82,6 +82,14 @@ class ReceptionistTabFragment : TabFragment() {
                 realCalls = calls
                 realBookings = bookings
                 activeUsage = usage
+                // Paid subscription (active/trialing or running PIX month):
+                // demo/test data disappears immediately, even with no real
+                // calls yet — only real calendar entries, recorded calls
+                // and contacts show from now on (empty states until then).
+                if (usage?.hasPaidPlan == true) {
+                    ReceptionistApi.purgeDemoData(ctx)
+                    stopDemo()
+                }
             } catch (_: Exception) {
                 // Offline / backend deploying
             } finally {
@@ -170,7 +178,7 @@ class ReceptionistTabFragment : TabFragment() {
         // 2. Stats Card
         val statsCard = makeCard()
         val statsRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        val usageText = activeUsage?.let { "${it.minutesLeft} min" } ?: "15 min"
+        val usageText = activeUsage?.let { "${it.minutesLeft} min" } ?: "0 min"
         statsRow.addView(makeStatTile(ReceptionistStrings.callsLabel, "${realCalls.size}"), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         statsRow.addView(makeStatTile(ReceptionistStrings.bookingsLabel, "${realBookings.size}"), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         statsRow.addView(makeStatTile(ReceptionistStrings.remainingLabel, usageText), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -179,10 +187,13 @@ class ReceptionistTabFragment : TabFragment() {
 
         // 3. Action Buttons Card
         val actionsCard = makeCard()
-        actionsCard.addView(makeActionButton(ReceptionistStrings.btnLiveCall, "#2563EB", "#FFFFFF") {
-            startActivity(Intent(ctx, ReceptionistLiveCallActivity::class.java))
-        })
-        actionsCard.addView(spacer(8))
+        // Paid/live: no demo test call, real data only.
+        if (!ReceptionistApi.isDemoPurged(ctx)) {
+            actionsCard.addView(makeActionButton(ReceptionistStrings.btnLiveCall, "#2563EB", "#FFFFFF") {
+                startActivity(Intent(ctx, ReceptionistLiveCallActivity::class.java))
+            })
+            actionsCard.addView(spacer(8))
+        }
         actionsCard.addView(makeActionButton(ReceptionistStrings.btnSettings, "#EFF6FF", "#1D4ED8") {
             startActivity(Intent(ctx, ReceptionistSettingsActivity::class.java))
         })
@@ -207,7 +218,10 @@ class ReceptionistTabFragment : TabFragment() {
             callsCard.addView(makeLabel("Ładowanie połączeń z Elastic Beanstalk...", 13f, false, "#6B7280"))
         } else if (realCalls.isEmpty()) {
             callsCard.addView(makeLabel(
-                "Brak jeszcze połączeń. Kliknij „Połączenie na żywo”, aby przetestować naturalny głos Sofii (Gemini 4 Live), lub ustaw przekierowanie Twilio.",
+                if (ReceptionistApi.isDemoPurged(ctx))
+                    "Brak jeszcze połączeń. Prawdziwe rozmowy odebrane przez Recepcjonistkę pojawią się tutaj."
+                else
+                    "Brak jeszcze połączeń. Kliknij „Połączenie na żywo”, aby przetestować naturalny głos Sofii (Gemini 4 Live), lub ustaw przekierowanie Twilio.",
                 13f, false, "#6B7280"
             ))
         } else {
@@ -445,12 +459,22 @@ class ReceptionistTabFragment : TabFragment() {
         val accepted = ReceptionistApi.getAcceptedLanguageCodes(ctx)
         val primary = ReceptionistApi.primaryLanguage(ctx)
 
-        card.addView(makeLabel(ReceptionistStrings.tr(
+        // Paid/live: language choice stays, demo recordings/transcripts go.
+        val demoPurged = ReceptionistApi.isDemoPurged(ctx)
+        card.addView(makeLabel(if (demoPurged) ReceptionistStrings.tr(
+            "Receptionist languages",
+            "Języki recepcjonistki",
+            "Idiomas da recepcionista",
+            "Idiomas de la recepcionista") else ReceptionistStrings.tr(
             "Receptionist languages & demo calls",
             "Języki recepcjonistki i rozmowy demo",
             "Idiomas da recepcionista e chamadas demo",
             "Idiomas de la recepcionista y llamadas demo"), 16f, true, "#111827"))
-        card.addView(makeLabel(ReceptionistStrings.tr(
+        card.addView(makeLabel(if (demoPurged) ReceptionistStrings.tr(
+            "Tap a language to enable it and make it primary. Tap again to disable.",
+            "Dotknij języka, aby go włączyć i ustawić jako główny. Dotknij ponownie, aby wyłączyć.",
+            "Toque em um idioma para ativá-lo e torná-lo principal. Toque de novo para desativar.",
+            "Toca un idioma para activarlo y hacerlo principal. Tócalo de nuevo para desactivarlo.") else ReceptionistStrings.tr(
             "Tap a language to enable it and make it primary (voice + demo). Tap again to disable.",
             "Dotknij języka, aby go włączyć i ustawić jako główny (głos + demo). Dotknij ponownie, aby wyłączyć.",
             "Toque em um idioma para ativá-lo e torná-lo principal (voz + demo). Toque de novo para desativar.",
@@ -469,6 +493,8 @@ class ReceptionistTabFragment : TabFragment() {
             }
             card.addView(row)
         }
+
+        if (demoPurged) return card
 
         card.addView(spacer(8))
         card.addView(makeLabel(ReceptionistStrings.tr(
