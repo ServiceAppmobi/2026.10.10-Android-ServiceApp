@@ -90,6 +90,21 @@ public class AttachPhotoView extends BaseView implements View.OnClickListener {
         else if (id == R.id.removeFirstPhoto) removePhoto(binding.firstOrderPhoto, v);
         else if (id == R.id.removeSecondPhoto) removePhoto(binding.secondOrderPhoto, v);
         else if (id == R.id.removeThirdPhoto) removePhoto(binding.thirdOrderPhoto, v);
+        else if (id == R.id.takePhoto) {
+            int pos = nextFreePhotoPos();
+            if (pos > 0) launchCamera(pos);
+        } else if (id == R.id.selectPhoto) {
+            int pos = nextFreePhotoPos();
+            if (pos > 0) launchGallery(pos);
+        }
+    }
+
+    private int nextFreePhotoPos() {
+        PhotosBag photos = pageViewListener.getOrderBuilder().getPhotos();
+        if (photos.firstPhoto == null) return 1;
+        if (photos.secondPhoto == null) return 2;
+        if (photos.thirdPhoto == null) return 3;
+        return 0;
     }
 
     private void removePhoto(ImageView photo, View btnRemove) {
@@ -115,6 +130,8 @@ public class AttachPhotoView extends BaseView implements View.OnClickListener {
         binding.removeFirstPhoto.setOnClickListener(this);
         binding.removeSecondPhoto.setOnClickListener(this);
         binding.removeThirdPhoto.setOnClickListener(this);
+        binding.takePhoto.setOnClickListener(this);
+        binding.selectPhoto.setOnClickListener(this);
 
         restorePhotos();
     }
