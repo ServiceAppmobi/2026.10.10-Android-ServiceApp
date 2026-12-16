@@ -41,6 +41,9 @@ import rx.functions.Action0;
 
 public class OrderServiceTabFragment extends TabFragment implements PageViewListener, BackHandlerInterface, ViewPager.OnPageChangeListener, View.OnClickListener {
     public static final String BUILDER_OBJECT = "BUILDER_OBJECT";
+    private static final String PHOTO_FILE_PATH = "PHOTO_FILE_PATH";
+    private static final String PENDING_PHOTO_POS = "PENDING_PHOTO_POS";
+    private static final String ORDER_SUBMITTED_PENDING_CLEAR = "ORDER_SUBMITTED_PENDING_CLEAR";
 
     private OrderPagesPagerAdapter adapter;
 
@@ -52,14 +55,20 @@ public class OrderServiceTabFragment extends TabFragment implements PageViewList
 
     public String photoFilePath;
 
+    /** Photo slot (1..3) awaiting a camera/gallery result; survives rotation/process death. */
+    public int pendingPhotoPos = 0;
+
+    /** Order was submitted and summary is showing; clear only when summary is dismissed. */
+    private boolean orderSubmittedPendingClear = false;
+
     private final ActivityResultLauncher<Intent> cameraLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
-                if (result.getResultCode() == Activity.RESULT_OK) {
-                    AttachPhotoView targetUI = (AttachPhotoView) adapter.getCurrentPage();
-                    targetUI.loadPhoto(photoFilePath, targetUI, getOrderBuilder());
-                    photoFilePath = null;
+                if (result.getResultCode() == Activity.RESULT_OK && photoFilePath != null) {
+                    deliverPhoto(photoFilePath);
                 }
+                photoFilePath = null;
+                pendingPhotoPos = 0;
             }
     );
 
@@ -68,12 +77,12 @@ public class OrderServiceTabFragment extends TabFragment implements PageViewList
             result -> {
                 if (result.getResultCode() == Activity.RESULT_OK) {
                     Intent data = result.getData();
-                    if (data != null) {
-                        Uri selectedImage = data.getData();
-                        AttachPhotoView targetUI = (AttachPhotoView) adapter.getCurrentPage();
-                        targetUI.loadPhoto(selectedImage.toString(), targetUI, getOrderBuilder());
+                    Uri selectedImage = data != null ? data.getData() : null;
+                    if (selectedImage != null) {
+                        deliverPhoto(selectedImage.toString());
                     }
                 }
+                pendingPhotoPos = 0;
             }
     );
 
@@ -95,11 +104,38 @@ public class OrderServiceTabFragment extends TabFragment implements PageViewList
             }
     );
 
+    /**
+     * Store a camera/gallery result in the order builder even if the photo
+     * page view was recreated (rotation/process death) or is not current:
+     * the builder is the source of truth, the view only renders it.
+     */
+    private void deliverPhoto(String uriPath) {
+        if (uriPath == null || uriPath.isEmpty()) return;
+        createOrderBuilderIfNotExist();
+        int pos = pendingPhotoPos;
+        if (pos < 1 || pos > 3) {
+            // Pending slot lost (e.g. state not restored): use first free slot.
+            PhotosBag photos = orderBuilder.getPhotos();
+            pos = photos.firstPhoto == null ? 1 : photos.secondPhoto == null ? 2 : photos.thirdPhoto == null ? 3 : 0;
+            if (pos == 0) return;
+        }
+        orderBuilder.getPhotos().setPhoto(pos, uriPath);
+        if (adapter != null && adapter.getCurrentPage() instanceof AttachPhotoView) {
+            AttachPhotoView targetUI = (AttachPhotoView) adapter.getCurrentPage();
+            targetUI.loadPhoto(uriPath, targetUI, orderBuilder, pos);
+        }
+    }
+
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         binding = OrderServiceTabBinding.bind(view);
         initOrderBuilder(savedInstanceState);
+        if (savedInstanceState != null) {
+            photoFilePath = savedInstanceState.getString(PHOTO_FILE_PATH);
+            pendingPhotoPos = savedInstanceState.getInt(PENDING_PHOTO_POS, 0);
+            orderSubmittedPendingClear = savedInstanceState.getBoolean(ORDER_SUBMITTED_PENDING_CLEAR, false);
+        }
 
         LocationListener locationListener = onSuccess -> {
             OrderServiceTabFragment.this.onSuccess = onSuccess;
@@ -153,19 +189,35 @@ public class OrderServiceTabFragment extends TabFragment implements PageViewList
 
     @Override
     public void onClick(View v) {
-        adapter.onNext();
+        if (adapter != null) adapter.onNext();
     }
 
     public void setAddress(Place place) {
-        if (adapter.getCurrentPage() instanceof ServicePlaceView)
+        if (adapter != null && adapter.getCurrentPage() instanceof ServicePlaceView)
             ((ServicePlaceView) adapter.getCurrentPage()).setAddress(place);
     }
 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
-        adapter.onDestroy();
+        if (adapter != null) adapter.onDestroy();
         setActionBarVisibility(false);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // Summary dismissed (back / My orders / new order): the submitted
+        // order's data was preserved until now, clear it for the next order.
+        if (orderSubmittedPendingClear && binding != null && adapter != null) {
+            orderSubmittedPendingClear = false;
+            orderBuilder = new OrderBuilder();
+            binding.orderViewPager.setCurrentItem(0, false);
+            binding.titleOrder.setText(getString(R.string.step_x_of_y, 1, adapter.getCount()));
+            if (adapter.getCurrentPage() != null) {
+                binding.subtitleOrder.setText(adapter.getCurrentPage().getTitle());
+            }
+        }
     }
 
     private void initOrderBuilder(@Nullable Bundle savedInstanceState) {
@@ -242,21 +294,27 @@ public class OrderServiceTabFragment extends TabFragment implements PageViewList
 
     @Override
     public void finishOrder(OrderSummary orderSummary) {
-        orderBuilder = new OrderBuilder();
-        binding.orderViewPager.setCurrentItem(0, false);
-        binding.titleOrder.setText(getString(R.string.step_x_of_y, 1, adapter.getCount()));
-        binding.subtitleOrder.setText(adapter.getCurrentPage().getTitle());
-        OrderSummaryActivity.startForResult(getActivity(), orderSummary);
+        // Do NOT clear/reset here: the summary screen is next and the order
+        // data must survive until it is dismissed (see onResume). Clearing
+        // before the summary lost the order on back/process death.
+        orderSubmittedPendingClear = true;
+        if (getActivity() != null && orderSummary != null) {
+            OrderSummaryActivity.startForResult(getActivity(), orderSummary);
+        }
     }
 
     @Override
     public OrderBuilder getOrderBuilder() {
+        createOrderBuilderIfNotExist();
         return orderBuilder;
     }
 
     @Override
     public void onSaveInstanceState(Bundle outState) {
         outState.putSerializable(BUILDER_OBJECT, orderBuilder);
+        outState.putString(PHOTO_FILE_PATH, photoFilePath);
+        outState.putInt(PENDING_PHOTO_POS, pendingPhotoPos);
+        outState.putBoolean(ORDER_SUBMITTED_PENDING_CLEAR, orderSubmittedPendingClear);
         super.onSaveInstanceState(outState);
     }
 

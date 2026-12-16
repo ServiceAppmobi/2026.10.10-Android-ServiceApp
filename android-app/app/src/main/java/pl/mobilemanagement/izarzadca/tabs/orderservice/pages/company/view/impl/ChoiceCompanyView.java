@@ -70,8 +70,14 @@ public class ChoiceCompanyView extends BaseView implements LCE<ServiceProvider> 
     @Override
     public void onNext() {
         super.onNext();
-        final List<ServiceProvider> selectedProviders = choiceServiceAdapter.getSelectedProviders();
-        if (selectedProviders.isEmpty()) {
+        final List<ServiceProvider> selectedProviders = choiceServiceAdapter != null
+                ? choiceServiceAdapter.getSelectedProviders() : java.util.Collections.emptyList();
+        if (pageViewListener == null || pageViewListener.getOrderBuilder() == null
+                || pageViewListener.getOrderBuilder().getPlace() == null) {
+            // Never submit an order without an address (Step 4 requirement).
+            Validator validator = new Validator().addError(getString(R.string.place_not_selected));
+            ValidationErrorDialogHelper.show(getContext(), validator);
+        } else if (selectedProviders.isEmpty()) {
             Validator validator = new Validator().addError(getString(R.string.not_selected_service_provider));
             ValidationErrorDialogHelper.show(getContext(), validator);
         } else {

@@ -44,11 +44,15 @@ public class OrderBuilder implements Serializable {
     }
 
     public ServiceProviderRequest buildProviderRequest() {
-        return ServiceProviderRequest.createProviderRequest(serviceType.serviceId, place);
+        return ServiceProviderRequest.createProviderRequest(serviceType != null ? serviceType.serviceId : null, place);
     }
 
     public void setPlace(Place place) {
         this.place = place;
+    }
+
+    public Place getPlace() {
+        return place;
     }
 
     public OrderSummary buildSummary() {

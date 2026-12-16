@@ -129,6 +129,6 @@ public class OrderPagesPagerAdapter extends PagerAdapter {
     }
 
     public void onNext() {
-        mCurrentView.onNext();
+        if (mCurrentView != null) mCurrentView.onNext();
     }
 }

@@ -29,6 +29,7 @@ import pl.mobilemanagement.izarzadca.tabs.MainActivity;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.OrderBuilder;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.di.DaggerOrderComponent;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.BaseView;
+import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.model.AddressPlace;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.model.GPSPlace;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.model.Place;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.model.UserPlace;
@@ -50,6 +51,9 @@ public class ServicePlaceView extends BaseView implements View.OnClickListener, 
     UserService userService;
 
     private Place selectedUserPlace;
+
+    /** Profile address text; blank until loaded / when the profile has none. */
+    private String profileAddress = "";
 
     private final CurrentLocationService locationService;
 
@@ -78,13 +82,40 @@ public class ServicePlaceView extends BaseView implements View.OnClickListener, 
     @Override
     public void onNext() {
         super.onNext();
-        if (selectedUserPlace == null) {
+        // Address is required (iOS parity): no place, an empty different
+        // address, a profile without an address, or GPS without coordinates
+        // must not advance to company selection / order submission.
+        if (!hasUsableAddress(selectedUserPlace)) {
             ValidationErrorDialogHelper.show(getContext(), new Validator().addError(getString(R.string.place_not_selected)));
-        } else {
+        } else if (pageViewListener != null) {
             final OrderBuilder orderBuilder = pageViewListener.getOrderBuilder();
+            if (orderBuilder == null) return;
             orderBuilder.setPlace(selectedUserPlace);
             pageViewListener.showNextPage();
         }
+    }
+
+    private boolean hasUsableAddress(Place place) {
+        if (place == null) return false;
+        if (place instanceof AddressPlace) {
+            AddressPlace address = (AddressPlace) place;
+            return isNotBlank(address.city) && isNotBlank(address.street)
+                    && isNotBlank(address.number) && isNotBlank(address.postalCode);
+        }
+        if (place instanceof GPSPlace) {
+            GPSPlace gps = (GPSPlace) place;
+            return isNotBlank(gps.latGps) && isNotBlank(gps.longGps);
+        }
+        if (place instanceof UserPlace) {
+            // "My address" only counts when the profile actually has one.
+            return profileAddress != null && !profileAddress.replaceAll("[,\\s]", "").isEmpty()
+                    && !profileAddress.contains("null");
+        }
+        return true;
+    }
+
+    private static boolean isNotBlank(String value) {
+        return value != null && !value.trim().isEmpty();
     }
 
     @Override
@@ -134,6 +165,7 @@ public class ServicePlaceView extends BaseView implements View.OnClickListener, 
     }
 
     public void setAddress(Place place) {
+        if (place == null) return;
         selectedUserPlace = place;
         binding.tvDifferentAddress.setSelected(true);
         binding.rbAddress.setChecked(false);
@@ -199,6 +231,7 @@ public class ServicePlaceView extends BaseView implements View.OnClickListener, 
 
     private void updateProfileLocation(String postalCode, String city, String street, String number) {
         final String address = formattedAddress(postalCode, city, street, number);
+        profileAddress = address;
         setMyAddress(binding.rbAddress, R.string.address, address);
     }
 

@@ -40,6 +40,7 @@ object ReceptionistApi {
     private const val KEY_LANGUAGES = "languages"
     private const val KEY_LANGUAGES_EXPLICIT = "languages_explicit"
     private const val KEY_DEMO_PURGED = "demo_purged"
+    private const val KEY_CACHED_USAGE = "cached_usage_json"
 
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
@@ -52,6 +53,9 @@ object ReceptionistApi {
         .readTimeout(25, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         .build()
+
+    /** HTTP failure with status code; network/offline failures stay plain IOException. */
+    class HttpException(val code: Int, message: String = "HTTP $code") : IOException(message)
 
     val curatedVoices = listOf(
         VoiceChoice("Aoede", "Sofia (Warm)"),
@@ -324,6 +328,48 @@ object ReceptionistApi {
         prefs(context).edit().putBoolean(KEY_DEMO_PURGED, true).apply()
     }
 
+    /**
+     * Drop the tenant link only. Used solely after the backend answered
+     * HTTP 401 (tenant unknown server-side) — never for offline/5xx errors,
+     * which must keep the link so a paying user keeps their subscription.
+     * Cached paid status/demo-purge belong to the dead tenant, so they go too.
+     */
+    fun clearTenantLink(context: Context) {
+        prefs(context).edit()
+            .remove(KEY_TENANT_ID).remove(KEY_API_KEY)
+            .remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_USAGE)
+            .remove(KEY_DEMO_PURGED)
+            .apply()
+    }
+
+    /**
+     * Logout: wipe every Receptionist preference (tenant, key, forwarding,
+     * greeting/settings, cached paid status, demo flag) so the next account
+     * on this device never inherits the previous account's tenant/billing.
+     */
+    fun clearOnLogout(context: Context) {
+        prefs(context).edit().clear().apply()
+    }
+
+    /** Last usage the backend returned; lets a paying user stay paid offline. */
+    fun getCachedUsage(context: Context): Usage? {
+        val json = prefs(context).getString(KEY_CACHED_USAGE, null) ?: return null
+        return try {
+            gson.fromJson(json, Usage::class.java)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** True when the last known backend usage says a paid plan is active. */
+    fun hasCachedPaidPlan(context: Context): Boolean =
+        getCachedUsage(context)?.hasPaidPlan == true
+
+    private fun cacheUsage(context: Context, usage: Usage) {
+        prefs(context).edit().putString(KEY_CACHED_USAGE, gson.toJson(usage)).apply()
+        if (usage.hasPaidPlan) purgeDemoData(context)
+    }
+
     fun getTenantId(context: Context): String? = prefs(context).getString(KEY_TENANT_ID, null)
     fun getApiKey(context: Context): String? = prefs(context).getString(KEY_API_KEY, null)
     fun getBaseUrl(context: Context): String =
@@ -516,9 +562,12 @@ object ReceptionistApi {
         if (isLinked(context)) {
             try {
                 return@withContext getTenantInfo(context)
-            } catch (e: Exception) {
-                // Stale link: tenant no longer exists server-side (401).
-                prefs(context).edit().remove(KEY_TENANT_ID).remove(KEY_API_KEY).apply()
+            } catch (e: HttpException) {
+                // Only HTTP 401 means the tenant no longer exists server-side.
+                // Offline/timeout/5xx must keep the link (and subscription)
+                // and surface the error instead of provisioning a new tenant.
+                if (e.code != 401) throw e
+                clearTenantLink(context)
             }
         }
         val bodyMap = mapOf(
@@ -562,7 +611,7 @@ object ReceptionistApi {
         val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
         val req = authedRequestBuilder(context, "api/tenants/$tid").get().build()
         httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+            if (!resp.isSuccessful) throw HttpException(resp.code)
             val info = gson.fromJson(resp.body?.string(), TenantInfo::class.java)
             info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
                 prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
@@ -616,8 +665,10 @@ object ReceptionistApi {
         val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
         val req = authedRequestBuilder(context, "api/tenants/$tid/billing/usage").get().build()
         httpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
-            gson.fromJson(resp.body?.string(), Usage::class.java)
+            if (!resp.isSuccessful) throw HttpException(resp.code)
+            val usage = gson.fromJson(resp.body?.string(), Usage::class.java)
+            if (usage != null) cacheUsage(context, usage)
+            usage
         }
     }
 
@@ -657,8 +708,8 @@ object ReceptionistApi {
             .post(jsonBody(gson.toJson(body))).build()
         httpClient.newCall(req).execute().use { resp ->
             if (resp.code == 401 && allowStaleRecovery) {
-                // Unknown tenant server-side: re-provision and retry once.
-                prefs(context).edit().remove(KEY_TENANT_ID).remove(KEY_API_KEY).apply()
+                // Unknown tenant server-side (401 only): re-provision and retry once.
+                clearTenantLink(context)
                 provisionTenantIfNeeded(context)
                 return@withContext checkoutUrl(context, plan, allowStaleRecovery = false)
             }

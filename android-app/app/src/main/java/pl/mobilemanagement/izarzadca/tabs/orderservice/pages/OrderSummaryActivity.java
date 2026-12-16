@@ -56,15 +56,16 @@ public class OrderSummaryActivity extends AppCompatActivity implements View.OnCl
     }
 
     private void updateSummaryData(OrderSummary orderSummary) {
+        if (orderSummary == null) return;
         final String title = DateUtil.getFormattedDate(this, orderSummary.startDateTime, orderSummary.endDateTime);
         binding.dateTitle.setText(title);
 
         binding.serviceGroup.setText(orderSummary.serviceGroupName);
         binding.serviceType.setText(orderSummary.serviceTypeName);
-        binding.serviceProvidersNames.setText(TextUtils.join(", ", orderSummary.providersName));
+        binding.serviceProvidersNames.setText(orderSummary.providersName != null ? TextUtils.join(", ", orderSummary.providersName) : "");
 
-        binding.noAttachments.setVisibility(orderSummary.fileList.isEmpty() ? View.VISIBLE : View.GONE);
-        bindPhotosToView(orderSummary.fileList);
+        binding.noAttachments.setVisibility(orderSummary.fileList == null || orderSummary.fileList.isEmpty() ? View.VISIBLE : View.GONE);
+        if (orderSummary.fileList != null) bindPhotosToView(orderSummary.fileList);
     }
 
     private void bindPhotosToView(List<File> fileList) {
@@ -90,7 +91,9 @@ public class OrderSummaryActivity extends AppCompatActivity implements View.OnCl
     }
 
     private OrderSummary getSummaryOrder() {
-        return (OrderSummary) getIntent().getSerializableExtra(SUMMARY_KEY);
+        if (getIntent() == null) return null;
+        Object extra = getIntent().getSerializableExtra(SUMMARY_KEY);
+        return extra instanceof OrderSummary ? (OrderSummary) extra : null;
     }
 
     @Override

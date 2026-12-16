@@ -47,8 +47,8 @@ public class ApplicationModule {
 
     @Provides
     @NonNull
-    LogoutService provideLogoutService(TokenDataSource tokenDataSource, UserProfileDataSource userDataSource) {
-        return new LogoutService(tokenDataSource, userDataSource);
+    LogoutService provideLogoutService(TokenDataSource tokenDataSource, UserProfileDataSource userDataSource, Context context) {
+        return new LogoutService(tokenDataSource, userDataSource, context);
     }
 
     @Provides

@@ -41,6 +41,7 @@ class ReceptionistTabFragment : TabFragment() {
     private var realBookings: List<ReceptionistApi.BookingRecord> = emptyList()
     private var activeUsage: ReceptionistApi.Usage? = null
     private var isLoading = true
+    private var loadFailed = false
     private var demoPlayer: MediaPlayer? = null
     private var demoPlayingScenario: Int? = null
     private var demoScenario: Int = 0
@@ -73,6 +74,13 @@ class ReceptionistTabFragment : TabFragment() {
     private fun loadRealData() {
         val ctx = context ?: return
         isLoading = true
+        // Offline from the start: a paying user keeps paid state (no demo,
+        // no paywall, no fake zero) from the last backend usage we cached.
+        activeUsage = ReceptionistApi.getCachedUsage(ctx)
+        if (ReceptionistApi.hasCachedPaidPlan(ctx)) {
+            ReceptionistApi.purgeDemoData(ctx)
+            stopDemo()
+        }
         scope?.launch {
             try {
                 ReceptionistApi.provisionTenantIfNeeded(ctx)
@@ -81,7 +89,9 @@ class ReceptionistTabFragment : TabFragment() {
                 val usage = try { ReceptionistApi.getUsage(ctx) } catch (_: Exception) { null }
                 realCalls = calls
                 realBookings = bookings
-                activeUsage = usage
+                // Keep cached paid usage when the refresh fails (offline).
+                if (usage != null) activeUsage = usage
+                loadFailed = usage == null
                 // Paid subscription (active/trialing or running PIX month):
                 // demo/test data disappears immediately, even with no real
                 // calls yet — only real calendar entries, recorded calls
@@ -91,7 +101,14 @@ class ReceptionistTabFragment : TabFragment() {
                     stopDemo()
                 }
             } catch (_: Exception) {
-                // Offline / backend deploying
+                // Offline / backend deploying: keep tenant link and any
+                // cached paid status; never fall back to demo/paywall/zero.
+                loadFailed = true
+                if (activeUsage == null) activeUsage = ReceptionistApi.getCachedUsage(ctx)
+                if (ReceptionistApi.hasCachedPaidPlan(ctx)) {
+                    ReceptionistApi.purgeDemoData(ctx)
+                    stopDemo()
+                }
             } finally {
                 isLoading = false
                 if (isAdded) rebuild()
@@ -115,7 +132,12 @@ class ReceptionistTabFragment : TabFragment() {
         }
         // Paid gate: Auto / Auto Calendar require an active paid subscription.
         scope?.launch {
-            val usage = try { ReceptionistApi.getUsage(ctx) } catch (_: Exception) { null }
+            var usageFetchFailed = false
+            val usage = try { ReceptionistApi.getUsage(ctx) } catch (_: Exception) {
+                usageFetchFailed = true
+                // Offline: fall back to cached paid status, no paywall.
+                ReceptionistApi.getCachedUsage(ctx)
+            }
             activeUsage = usage
             if (usage != null && usage.allowed && usage.plan != null && usage.plan != "free") {
                 ReceptionistApi.setMode(ctx, mode)
@@ -125,6 +147,11 @@ class ReceptionistTabFragment : TabFragment() {
                 } catch (_: Exception) {
                     Toast.makeText(ctx, ReceptionistStrings.syncFailed, Toast.LENGTH_SHORT).show()
                 }
+            } else if (usageFetchFailed) {
+                // Could not verify (offline) and no cached paid plan:
+                // say so instead of showing the paywall as if unpaid.
+                rebuild()
+                Toast.makeText(ctx, ReceptionistStrings.syncFailed, Toast.LENGTH_LONG).show()
             } else {
                 rebuild()
                 Toast.makeText(ctx, "A paid AI Receptionist subscription is required", Toast.LENGTH_LONG).show()
@@ -175,10 +202,22 @@ class ReceptionistTabFragment : TabFragment() {
         headerCard.addView(modeRow)
         rootContainer.addView(headerCard)
 
+        if (loadFailed) {
+            val offlineCard = makeCard()
+            offlineCard.addView(makeLabel(
+                ReceptionistStrings.tr(
+                    "Offline — showing last known data.",
+                    "Brak połączenia — pokazuję ostatnie znane dane.",
+                    "Sem conexão — mostrando os últimos dados conhecidos.",
+                    "Sin conexión — mostrando los últimos datos conocidos."
+                ), 13f, false, "#B45309"))
+            rootContainer.addView(offlineCard)
+        }
+
         // 2. Stats Card
         val statsCard = makeCard()
         val statsRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        val usageText = activeUsage?.let { "${it.minutesLeft} min" } ?: "0 min"
+        val usageText = activeUsage?.let { "${it.minutesLeft} min" } ?: "—"
         statsRow.addView(makeStatTile(ReceptionistStrings.callsLabel, "${realCalls.size}"), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         statsRow.addView(makeStatTile(ReceptionistStrings.bookingsLabel, "${realBookings.size}"), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         statsRow.addView(makeStatTile(ReceptionistStrings.remainingLabel, usageText), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
