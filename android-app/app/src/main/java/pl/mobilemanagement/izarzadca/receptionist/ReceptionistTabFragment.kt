@@ -42,6 +42,8 @@ class ReceptionistTabFragment : TabFragment() {
     private var activeUsage: ReceptionistApi.Usage? = null
     private var isLoading = true
     private var loadFailed = false
+    // Real HTTP error from the backend ("HTTP 401: ..."); null = offline.
+    private var loadError: String? = null
     private var demoPlayer: MediaPlayer? = null
     private var demoPlayingScenario: Int? = null
     private var demoScenario: Int = 0
@@ -86,12 +88,18 @@ class ReceptionistTabFragment : TabFragment() {
                 ReceptionistApi.provisionTenantIfNeeded(ctx)
                 val calls = try { ReceptionistApi.listCalls(ctx) } catch (_: Exception) { emptyList() }
                 val bookings = try { ReceptionistApi.listBookings(ctx) } catch (_: Exception) { emptyList() }
-                val usage = try { ReceptionistApi.getUsage(ctx) } catch (_: Exception) { null }
+                var usageError: Exception? = null
+                val usage = try { ReceptionistApi.getUsage(ctx) } catch (e: Exception) {
+                    usageError = e
+                    null
+                }
                 realCalls = calls
                 realBookings = bookings
                 // Keep cached paid usage when the refresh fails (offline).
                 if (usage != null) activeUsage = usage
                 loadFailed = usage == null
+                // An HTTP answer is a server error, not "No connection".
+                loadError = (usageError as? ReceptionistApi.HttpException)?.message
                 // Paid subscription (active/trialing or running PIX month):
                 // demo/test data disappears immediately, even with no real
                 // calls yet — only real calendar entries, recorded calls
@@ -100,10 +108,12 @@ class ReceptionistTabFragment : TabFragment() {
                     ReceptionistApi.purgeDemoData(ctx)
                     stopDemo()
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 // Offline / backend deploying: keep tenant link and any
                 // cached paid status; never fall back to demo/paywall/zero.
+                // An HTTP answer keeps its real status/message for the card.
                 loadFailed = true
+                loadError = (e as? ReceptionistApi.HttpException)?.message
                 if (activeUsage == null) activeUsage = ReceptionistApi.getCachedUsage(ctx)
                 if (ReceptionistApi.hasCachedPaidPlan(ctx)) {
                     ReceptionistApi.purgeDemoData(ctx)
@@ -133,8 +143,10 @@ class ReceptionistTabFragment : TabFragment() {
         // Paid gate: Auto / Auto Calendar require an active paid subscription.
         scope?.launch {
             var usageFetchFailed = false
-            val usage = try { ReceptionistApi.getUsage(ctx) } catch (_: Exception) {
+            var usageError: Exception? = null
+            val usage = try { ReceptionistApi.getUsage(ctx) } catch (e: Exception) {
                 usageFetchFailed = true
+                usageError = e
                 // Offline: fall back to cached paid status, no paywall.
                 ReceptionistApi.getCachedUsage(ctx)
             }
@@ -151,7 +163,12 @@ class ReceptionistTabFragment : TabFragment() {
                 // Could not verify (offline) and no cached paid plan:
                 // say so instead of showing the paywall as if unpaid.
                 rebuild()
-                Toast.makeText(ctx, ReceptionistStrings.syncFailed, Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    ctx,
+                    (usageError as? ReceptionistApi.HttpException)?.message
+                        ?: ReceptionistStrings.syncFailed,
+                    Toast.LENGTH_LONG
+                ).show()
             } else {
                 rebuild()
                 Toast.makeText(ctx, "A paid AI Receptionist subscription is required", Toast.LENGTH_LONG).show()
@@ -205,7 +222,14 @@ class ReceptionistTabFragment : TabFragment() {
         if (loadFailed) {
             val offlineCard = makeCard()
             offlineCard.addView(makeLabel(
-                ReceptionistStrings.tr(
+                loadError?.let { err ->
+                    ReceptionistStrings.tr(
+                        "Server error — $err. Showing last known data.",
+                        "Błąd serwera — $err. Pokazuję ostatnie znane dane.",
+                        "Erro do servidor — $err. Mostrando os últimos dados conhecidos.",
+                        "Error del servidor — $err. Mostrando los últimos datos conocidos."
+                    )
+                } ?: ReceptionistStrings.tr(
                     "Offline — showing last known data.",
                     "Brak połączenia — pokazuję ostatnie znane dane.",
                     "Sem conexão — mostrando os últimos dados conhecidos.",
