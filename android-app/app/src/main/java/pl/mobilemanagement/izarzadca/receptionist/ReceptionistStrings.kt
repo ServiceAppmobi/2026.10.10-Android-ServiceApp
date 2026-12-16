@@ -28,5 +28,17 @@ object ReceptionistStrings {
     val btnForwarding get() = tr("📞 Call Forwarding Codes", "📞 Kody przekierowania połączeń", "📞 Códigos de encaminhamento", "📞 Códigos de desvío")
     val btnPlans get() = tr("💳 Minutes & Subscription Plans", "💳 Pakiet minut i subskrypcja", "💳 Planos e minutos", "💳 Planes y minutos")
     val recentCalls get() = tr("Recent calls", "Ostatnie połączenia", "Chamadas recentes", "Llamadas recientes")
+    val greetingHelp get() = tr(
+        "Write how the receptionist should greet callers, e.g. “Hello, thank you for calling [your company]. How can I help you?”. Leave empty for a standard greeting with no company name.",
+        "Wpisz, jak recepcjonistka ma witać dzwoniących, np. „Dzień dobry, dziękuję za telefon do [nazwa Twojej firmy]. W czym mogę pomóc?”. Zostaw puste, aby użyć standardowego powitania bez nazwy firmy.",
+        "Escreva como a recepcionista deve cumprimentar quem liga, ex.: “Olá, obrigado por ligar para [sua empresa]. Como posso ajudar?”. Deixe vazio para uma saudação padrão, sem nome da empresa.",
+        "Escribe cómo debe saludar la recepcionista, ej.: “Hola, gracias por llamar a [tu empresa]. ¿En qué puedo ayudarle?”. Déjalo vacío para un saludo estándar, sin nombre de empresa."
+    )
+    val greetingHint get() = tr(
+        "Hello, thank you for calling [your company]…",
+        "Dzień dobry, dziękuję za telefon do [nazwa firmy]…",
+        "Olá, obrigado por ligar para [sua empresa]…",
+        "Hola, gracias por llamar a [tu empresa]…"
+    )
     val syncFailed get() = tr("Saved locally — could not sync with server.", "Zapisano lokalnie — nie udało się zsynchronizować z serwerem.", "Salvo localmente — falha ao sincronizar com o servidor.", "Guardado localmente — no se pudo sincronizar con el servidor.")
 }
