@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
+import pl.mobilemanagement.izarzadca.tabs.orderservice.PhotosBag
 
 class ReceptionistApiTest {
 
@@ -73,6 +74,31 @@ class ReceptionistApiTest {
         } finally {
             Locale.setDefault(prev)
         }
+    }
+
+    @Test
+    fun cachedPaidUsageStaysPaidUntilPaidUntil() {
+        val future = java.time.Instant.now().plusSeconds(86400).toString()
+        val past = java.time.Instant.now().minusSeconds(86400).toString()
+        assertTrue(ReceptionistApi.Usage(allowed = false, plan = "pro", paidUntilUtc = future).hasPaidPlan)
+        assertFalse(ReceptionistApi.Usage(allowed = false, plan = "pro", paidUntilUtc = past).hasPaidPlan)
+        assertFalse(ReceptionistApi.Usage(allowed = true, plan = "free").hasPaidPlan)
+    }
+
+    @Test
+    fun httpExceptionCarriesStatusCode() {
+        // Only 401 may clear the tenant; offline errors are not HttpException.
+        assertEquals(401, ReceptionistApi.HttpException(401).code)
+        assertEquals(500, ReceptionistApi.HttpException(500).code)
+    }
+
+    @Test
+    fun photosBagIgnoresInvalidPosition() {
+        val bag = PhotosBag()
+        bag.setPhoto(3, "third.jpg")
+        bag.setPhoto(0, "lost-state.jpg")
+        assertEquals("third.jpg", bag.thirdPhoto)
+        assertEquals(null, bag.firstPhoto)
     }
 
     @Test

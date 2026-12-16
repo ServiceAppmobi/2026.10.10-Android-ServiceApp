@@ -60,6 +60,18 @@ class DifferentAddressActivity : AppCompatActivity(), View.OnClickListener {
 
     override fun onClick(v: View?) {
         if (v?.id == R.id.next) {
+            // Address is required: do not return an empty/partial address.
+            val fields = listOf(binding.city, binding.street, binding.apartment, binding.postal)
+            var valid = selectedCountry?.id.isNullOrBlank().not()
+            fields.forEach { field ->
+                if (field.getTrimmedText().isEmpty()) {
+                    field.error = getString(R.string.place_not_selected)
+                    valid = false
+                } else {
+                    field.error = null
+                }
+            }
+            if (!valid) return
             val intent = Intent().apply {
                 putExtra(COUNTRY, selectedCountry?.id)
                 putExtra(CITY, binding.city.getTrimmedText())

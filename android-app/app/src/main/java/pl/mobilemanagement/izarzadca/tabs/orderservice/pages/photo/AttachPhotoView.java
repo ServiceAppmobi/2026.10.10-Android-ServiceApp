@@ -42,7 +42,7 @@ public class AttachPhotoView extends BaseView implements View.OnClickListener {
                 iv = attachPhotoView.binding.thirdOrderPhoto;
                 break;
             default:
-                throw new IllegalArgumentException();
+                return null;
         }
         return iv;
     }
@@ -60,7 +60,7 @@ public class AttachPhotoView extends BaseView implements View.OnClickListener {
                 iv = binding.removeThirdPhoto;
                 break;
             default:
-                throw new IllegalArgumentException();
+                return null;
         }
         return iv;
     }
@@ -68,7 +68,7 @@ public class AttachPhotoView extends BaseView implements View.OnClickListener {
     @Override
     public void onNext() {
         super.onNext();
-        pageViewListener.showNextPage();
+        if (pageViewListener != null) pageViewListener.showNextPage();
     }
 
     @Override
@@ -100,6 +100,7 @@ public class AttachPhotoView extends BaseView implements View.OnClickListener {
     }
 
     private int nextFreePhotoPos() {
+        if (pageViewListener == null || pageViewListener.getOrderBuilder() == null) return 0;
         PhotosBag photos = pageViewListener.getOrderBuilder().getPhotos();
         if (photos.firstPhoto == null) return 1;
         if (photos.secondPhoto == null) return 2;
@@ -108,6 +109,7 @@ public class AttachPhotoView extends BaseView implements View.OnClickListener {
     }
 
     private void removePhoto(ImageView photo, View btnRemove) {
+        if (binding == null || pageViewListener == null || pageViewListener.getOrderBuilder() == null) return;
         if (binding.firstOrderPhoto == photo) {
             pageViewListener.getOrderBuilder().getPhotos().removePhotoByPos(1);
         } else if (binding.secondOrderPhoto == photo) {
@@ -137,7 +139,9 @@ public class AttachPhotoView extends BaseView implements View.OnClickListener {
     }
 
     private void restorePhotos() {
+        if (binding == null || pageViewListener == null) return;
         final OrderBuilder orderBuilder = pageViewListener.getOrderBuilder();
+        if (orderBuilder == null) return;
         final PhotosBag photos = orderBuilder.getPhotos();
         loadFileIfNotNull(binding.firstOrderPhoto, binding.removeFirstPhoto, photos.firstPhoto);
         loadFileIfNotNull(binding.secondOrderPhoto, binding.removeSecondPhoto, photos.secondPhoto);
@@ -167,22 +171,42 @@ public class AttachPhotoView extends BaseView implements View.OnClickListener {
 
     private void launchGallery(int imagePos) {
         this.imagePos = imagePos;
+        if (pageViewListener == null) return;
+        // Persist the pending slot on the fragment: this view (and imagePos)
+        // is recreated on rotation/process death while the picker is open.
+        if (pageViewListener.getCurrentFragment() != null) {
+            pageViewListener.getCurrentFragment().pendingPhotoPos = imagePos;
+        }
         pageViewListener.dispatchChooseFromGalleryIntent();
     }
 
     private void launchCamera(int imagePos) {
         this.imagePos = imagePos;
+        if (pageViewListener == null) return;
+        if (pageViewListener.getCurrentFragment() != null) {
+            pageViewListener.getCurrentFragment().pendingPhotoPos = imagePos;
+        }
         pageViewListener.dispatchTakePictureIntent();
     }
 
     public void loadPhoto(String uriPath, AttachPhotoView targetUI, OrderBuilder orderBuilder) {
-        final PhotosBag photos = orderBuilder.getPhotos();
-        photos.setPhoto(imagePos, uriPath);
-        final ImageView photo = getPhotoViewByPos(targetUI, imagePos);
-        Glide.with(getContext())
+        loadPhoto(uriPath, targetUI, orderBuilder, imagePos);
+    }
+
+    public void loadPhoto(String uriPath, AttachPhotoView targetUI, OrderBuilder orderBuilder, int pos) {
+        if (uriPath == null || uriPath.isEmpty() || orderBuilder == null) return;
+        int targetPos = pos;
+        if (targetPos < 1 || targetPos > 3) targetPos = nextFreePhotoPos();
+        if (targetPos < 1 || targetPos > 3) return;
+        orderBuilder.getPhotos().setPhoto(targetPos, uriPath);
+        if (targetUI == null || targetUI.binding == null) return;
+        final ImageView photo = getPhotoViewByPos(targetUI, targetPos);
+        if (photo == null) return;
+        Glide.with(photo.getContext())
                 .load(uriPath)
                 .into(photo);
-        getPhotoRemoveBtnByPos(imagePos).setVisibility(VISIBLE);
+        ImageView removeBtn = targetUI.getPhotoRemoveBtnByPos(targetPos);
+        if (removeBtn != null) removeBtn.setVisibility(VISIBLE);
     }
 
 }

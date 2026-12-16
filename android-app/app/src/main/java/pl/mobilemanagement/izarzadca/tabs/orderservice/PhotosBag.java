@@ -15,9 +15,10 @@ public class PhotosBag implements Serializable {
             firstPhoto = uriPath;
         else if (photoPos == 2)
             secondPhoto = uriPath;
-        else {
+        else if (photoPos == 3) {
             thirdPhoto = uriPath;
         }
+        // Invalid pos (e.g. 0 after state loss) is ignored, never overwrites.
     }
 
     public void removePhotoByPos(int photoPos) {
@@ -25,7 +26,7 @@ public class PhotosBag implements Serializable {
             firstPhoto = null;
         else if (photoPos == 2)
             secondPhoto = null;
-        else {
+        else if (photoPos == 3) {
             thirdPhoto = null;
         }
     }
