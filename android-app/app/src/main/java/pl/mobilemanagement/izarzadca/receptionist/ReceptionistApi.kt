@@ -38,6 +38,7 @@ object ReceptionistApi {
     private const val KEY_WHATSAPP = "whatsapp"
     private const val KEY_PUSH = "push"
     private const val KEY_LANGUAGES = "languages"
+    private const val KEY_LANGUAGES_EXPLICIT = "languages_explicit"
 
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
@@ -75,12 +76,12 @@ object ReceptionistApi {
         @SerializedName("transfer_number") var transferNumber: String? = null,
         @SerializedName("booking_enabled") var bookingEnabled: Boolean = true,
         @SerializedName("voice_name") var voiceName: String? = "Aoede",
-        @SerializedName("voice_language") var voiceLanguage: String? = "pt-BR",
+        @SerializedName("voice_language") var voiceLanguage: String? = voiceLanguageFor(defaultLanguagesForCountry(deviceCountry()).first()),
         @SerializedName("speaking_style") var speakingStyle: String? = "warm_natural",
         @SerializedName("mode") var mode: String? = "manual",
         @SerializedName("ring_delay_seconds") var ringDelaySeconds: Int? = 15,
         @SerializedName("visit_duration_minutes") var visitDurationMinutes: Int? = 60,
-        @SerializedName("accepted_languages") var acceptedLanguages: String? = "pt,es,en",
+        @SerializedName("accepted_languages") var acceptedLanguages: String? = defaultLanguagesForCountry(deviceCountry()).joinToString(","),
         @SerializedName("sms_confirmation") var smsConfirmation: Boolean? = true,
         @SerializedName("whatsapp_summaries") var whatsappSummaries: Boolean? = true,
         @SerializedName("push_notifications") var pushNotifications: Boolean? = true
@@ -139,12 +140,122 @@ object ReceptionistApi {
         @SerializedName("disable_code") val disableCode: String = "##002#"
     )
 
+    /**
+     * One monthly subscription tier as returned by GET /api/billing/plans?country=XX.
+     * Field aliases cover the backend contract variants: region/country,
+     * amount_minor (Stripe minor units, preferred) or amount (major units),
+     * stripe_price_id / price_id / priceId, and the region's languages.
+     * Minutes/price always come from the backend (100/300/800 tiers).
+     */
     data class Plan(
         val id: String = "",
         val name: String = "",
         @SerializedName("price_brl") val priceBrl: Int = 0,
-        val minutes: Int = 0
+        val minutes: Int = 0,
+        val region: String? = null,
+        val country: String? = null,
+        val currency: String? = null,
+        @SerializedName(value = "amount_minor", alternate = ["amountMinor"])
+        val amountMinor: Long? = null,
+        val amount: Double? = null,
+        @SerializedName(value = "stripe_price_id", alternate = ["price_id", "priceId"])
+        val priceId: String? = null,
+        val languages: List<String>? = null,
+        val interval: String? = null
+    ) {
+        /** Display price in the plan currency, e.g. "R$97", "€29", "CLP 24,900". */
+        fun formattedPrice(): String {
+            val code = (currency ?: "brl").uppercase(java.util.Locale.US)
+            val cur = try {
+                java.util.Currency.getInstance(code)
+            } catch (_: Exception) {
+                null
+            }
+            val fractionDigits = cur?.defaultFractionDigits?.takeIf { it >= 0 } ?: 2
+            val major: Double = when {
+                amountMinor != null ->
+                    amountMinor.toDouble() / Math.pow(10.0, fractionDigits.toDouble())
+                amount != null -> amount
+                else -> priceBrl.toDouble()
+            }
+            val format = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.getDefault())
+            if (cur != null) format.currency = cur
+            val whole = major == Math.floor(major)
+            format.minimumFractionDigits = if (whole) 0 else fractionDigits
+            format.maximumFractionDigits = if (whole) 0 else fractionDigits
+            return format.format(major)
+        }
+    }
+
+    fun deviceCountry(): String =
+        java.util.Locale.getDefault().country.uppercase(java.util.Locale.US).ifBlank { "BR" }
+
+    // ---- Receptionist languages (pt, es, en, fr, pl, de, it, nl) ----
+
+    data class LanguageOption(val code: String, val label: String, val voiceLanguage: String)
+
+    val supportedLanguages = listOf(
+        LanguageOption("pt", "Português", "pt-BR"),
+        LanguageOption("es", "Español", "es-ES"),
+        LanguageOption("en", "English", "en-US"),
+        LanguageOption("fr", "Français", "fr-FR"),
+        LanguageOption("pl", "Polski", "pl-PL"),
+        LanguageOption("de", "Deutsch", "de-DE"),
+        LanguageOption("it", "Italiano", "it-IT"),
+        LanguageOption("nl", "Nederlands", "nl-NL")
     )
+
+    fun voiceLanguageFor(code: String): String =
+        supportedLanguages.firstOrNull { it.code == code.lowercase(java.util.Locale.US) }
+            ?.voiceLanguage ?: "en-US"
+
+    /** Pricing region for a device country, mirroring the backend catalogue regions. */
+    fun regionForCountry(country: String): String = when (country.uppercase(java.util.Locale.US)) {
+        "BR", "CA", "CL", "CO", "MX", "PE", "PL", "GB", "US", "UY" ->
+            country.uppercase(java.util.Locale.US)
+        // Spanish-speaking LatAm & Caribbean billed in USD.
+        "AR", "BO", "CR", "CU", "DO", "EC", "GT", "HN", "NI", "PA", "PR", "PY", "SV", "VE" ->
+            "LATAM_USD"
+        "AT", "BE", "CH", "CY", "DE", "DK", "ES", "FI", "FR", "GR", "IE", "IS", "IT",
+        "LI", "LU", "MT", "NL", "NO", "PT", "SE" -> "EU_WEST"
+        "AL", "BA", "BG", "BY", "CZ", "EE", "HR", "HU", "LT", "LV", "MD", "ME", "MK",
+        "RO", "RS", "SI", "SK", "UA" -> "EU_EAST"
+        else -> "WORLD_MID"
+    }
+
+    /**
+     * Default Receptionist languages by country/region (first = primary).
+     * The device language is moved to the front when it is in the region's set,
+     * so e.g. a French phone in Canada defaults to fr,en and a German phone in
+     * EU_WEST to de first.
+     */
+    fun defaultLanguagesForCountry(country: String): List<String> {
+        val base = when (regionForCountry(country)) {
+            "BR" -> listOf("pt")
+            "CA" -> listOf("en", "fr")
+            "CL", "CO", "MX", "PE", "UY", "LATAM_USD" -> listOf("es")
+            "PL" -> listOf("pl")
+            "GB" -> listOf("en")
+            "US" -> listOf("en", "es")
+            "EU_WEST" -> listOf("en", "de", "fr", "es", "it", "nl", "pt")
+            "EU_EAST" -> listOf("en", "pl", "de")
+            else -> listOf("en") // WORLD_MID / WORLD
+        }
+        val deviceLang = java.util.Locale.getDefault().language.lowercase(java.util.Locale.US)
+        return if (deviceLang in base) {
+            listOf(deviceLang) + base.filter { it != deviceLang }
+        } else {
+            base
+        }
+    }
+
+    /** Keep only supported codes, de-duplicated, order preserved (first = primary). */
+    fun sanitizeLanguages(codes: List<String>): List<String> {
+        val supported = supportedLanguages.map { it.code }.toSet()
+        return codes.map { it.trim().lowercase(java.util.Locale.US).substringBefore("-") }
+            .filter { it in supported }
+            .distinct()
+    }
 
     data class Usage(
         val allowed: Boolean = true,
@@ -153,7 +264,9 @@ object ReceptionistApi {
         @SerializedName("minutes_used") val minutesUsed: Int = 0,
         @SerializedName("minutes_left") val minutesLeft: Int = 15,
         val upgraded: Boolean = false,
-        @SerializedName("payment_failed") val paymentFailed: Boolean = false
+        @SerializedName("payment_failed") val paymentFailed: Boolean = false,
+        @SerializedName("subscription_status") val subscriptionStatus: String? = null,
+        @SerializedName("cancel_at_period_end") val cancelAtPeriodEnd: Boolean = false
     )
 
     data class LiveTokenResponse(
@@ -227,11 +340,52 @@ object ReceptionistApi {
     fun getVisitDuration(context: Context): Int = prefs(context).getInt(KEY_VISIT_DURATION, 60)
     fun setVisitDuration(context: Context, min: Int) { prefs(context).edit().putInt(KEY_VISIT_DURATION, min).apply() }
 
-    fun getAcceptedLanguages(context: Context): String =
-        prefs(context).getString(KEY_LANGUAGES, "pt,es,en") ?: "pt,es,en"
+    /** Accepted Receptionist languages, comma-separated, primary first. */
+    fun getAcceptedLanguages(context: Context): String {
+        val stored = prefs(context).getString(KEY_LANGUAGES, null)
+        val codes = if (stored.isNullOrBlank()) {
+            defaultLanguagesForCountry(deviceCountry())
+        } else {
+            sanitizeLanguages(stored.split(","))
+                .ifEmpty { defaultLanguagesForCountry(deviceCountry()) }
+        }
+        return codes.joinToString(",")
+    }
 
-    fun setAcceptedLanguages(context: Context, langs: String) {
-        prefs(context).edit().putString(KEY_LANGUAGES, langs).apply()
+    fun getAcceptedLanguageCodes(context: Context): List<String> =
+        getAcceptedLanguages(context).split(",").filter { it.isNotBlank() }
+
+    /** Primary (first) Receptionist language; drives voice + demo recordings. */
+    fun primaryLanguage(context: Context): String =
+        getAcceptedLanguageCodes(context).firstOrNull() ?: "en"
+
+    fun setAcceptedLanguages(context: Context, langs: String, markExplicit: Boolean = true) {
+        val codes = sanitizeLanguages(langs.split(","))
+            .ifEmpty { defaultLanguagesForCountry(deviceCountry()) }
+        val editor = prefs(context).edit().putString(KEY_LANGUAGES, codes.joinToString(","))
+        if (markExplicit) editor.putBoolean(KEY_LANGUAGES_EXPLICIT, true)
+        editor.apply()
+    }
+
+    fun hasExplicitLanguages(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_LANGUAGES_EXPLICIT, false)
+
+    /**
+     * Adopt the languages the backend returns for the device country/region,
+     * unless the user already picked languages explicitly. Device language
+     * stays primary when it is in the backend's set.
+     */
+    fun adoptPlanLanguages(context: Context, languages: List<String>?) {
+        if (hasExplicitLanguages(context) || languages.isNullOrEmpty()) return
+        val codes = sanitizeLanguages(languages)
+        if (codes.isEmpty()) return
+        val deviceLang = java.util.Locale.getDefault().language.lowercase(java.util.Locale.US)
+        val ordered = if (deviceLang in codes) {
+            listOf(deviceLang) + codes.filter { it != deviceLang }
+        } else {
+            codes
+        }
+        setAcceptedLanguages(context, ordered.joinToString(","), markExplicit = false)
     }
 
     fun isSmsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SMS_CONFIRM, true)
@@ -254,12 +408,7 @@ object ReceptionistApi {
     fun buildConfigFromPrefs(context: Context): ReceptionistConfig {
         val mode = getMode(context)
         val langs = getAcceptedLanguages(context)
-        val primaryLang = when {
-            langs.startsWith("es") -> "es-ES"
-            langs.startsWith("en") -> "en-US"
-            langs.startsWith("pl") -> "pl-PL"
-            else -> "pt-BR"
-        }
+        val primaryLang = voiceLanguageFor(primaryLanguage(context))
         return ReceptionistConfig(
             businessName = "ServiceApp",
             receptionistName = "Sofia",
@@ -289,7 +438,12 @@ object ReceptionistApi {
         cfg.transferNumber?.let { setTransferPhone(context, it) }
         cfg.ringDelaySeconds?.takeIf { it > 0 }?.let { setRingDelay(context, it) }
         cfg.visitDurationMinutes?.takeIf { it > 0 }?.let { setVisitDuration(context, it) }
-        cfg.acceptedLanguages?.takeIf { it.isNotBlank() }?.let { setAcceptedLanguages(context, it) }
+        // Only sync languages back once the user picked them explicitly;
+        // otherwise the country/region default above stays in charge.
+        if (hasExplicitLanguages(context)) {
+            cfg.acceptedLanguages?.takeIf { it.isNotBlank() }
+                ?.let { setAcceptedLanguages(context, it, markExplicit = false) }
+        }
         cfg.smsConfirmation?.let { setSmsEnabled(context, it) }
         cfg.whatsappSummaries?.let { setWhatsappEnabled(context, it) }
         cfg.pushNotifications?.let { setPushEnabled(context, it) }
@@ -310,7 +464,8 @@ object ReceptionistApi {
             "business_name" to (businessName ?: "ServiceApp"),
             "owner_name" to (ownerName ?: ""),
             "phone" to (phone ?: ""),
-            "language" to java.util.Locale.getDefault().language
+            "language" to primaryLanguage(context),
+            "country" to deviceCountry()
         )
         val req = Request.Builder()
             .url("${getBaseUrl(context)}/api/tenants/provision")
@@ -406,7 +561,7 @@ object ReceptionistApi {
 
     suspend fun listPlans(context: Context): List<Plan> = withContext(Dispatchers.IO) {
         val req = Request.Builder()
-            .url("${getBaseUrl(context)}/api/billing/plans")
+            .url("${getBaseUrl(context)}/api/billing/plans?country=${deviceCountry()}")
             .header("Api-Key", APP_API_KEY)
             .get()
             .build()
@@ -417,15 +572,42 @@ object ReceptionistApi {
         }
     }
 
-    /** Stripe hosted Checkout URL for a Receptionist plan (activation via webhook/verify). */
-    suspend fun checkoutUrl(context: Context, plan: String): String = withContext(Dispatchers.IO) {
+    /**
+     * Stripe hosted Checkout URL for a Receptionist plan. The backend creates the
+     * Checkout Session with mode=subscription using the plan's existing Stripe
+     * Price for the device country/region; activation arrives via webhook/verify.
+     */
+    suspend fun checkoutUrl(context: Context, plan: Plan): String = withContext(Dispatchers.IO) {
         val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
+        val body = mutableMapOf<String, Any>(
+            "plan" to plan.id,
+            "country" to deviceCountry(),
+            "region" to (plan.region ?: regionForCountry(deviceCountry())),
+            "language" to primaryLanguage(context),
+            "languages" to getAcceptedLanguageCodes(context)
+        )
+        plan.priceId?.takeIf { it.isNotBlank() }?.let {
+            body["price_id"] = it
+            body["priceId"] = it
+        }
         val req = authedRequestBuilder(context, "api/tenants/$tid/billing/checkout")
-            .post(jsonBody(gson.toJson(mapOf("plan" to plan)))).build()
+            .post(jsonBody(gson.toJson(body))).build()
         httpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
             val obj = gson.fromJson(resp.body?.string(), Map::class.java)
             obj["url"] as? String ?: throw IOException("Missing checkout url")
+        }
+    }
+
+    /** Cancel at period end via the backend (access continues until paid-until). */
+    suspend fun cancelSubscription(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
+        val req = authedRequestBuilder(context, "api/tenants/$tid/billing/cancel")
+            .post(jsonBody("{}")).build()
+        httpClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+            val obj = gson.fromJson(resp.body?.string(), Map::class.java)
+            obj["cancelled"] as? Boolean ?: false
         }
     }
 

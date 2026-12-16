@@ -4,6 +4,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -39,6 +41,9 @@ class ReceptionistTabFragment : TabFragment() {
     private var realBookings: List<ReceptionistApi.BookingRecord> = emptyList()
     private var activeUsage: ReceptionistApi.Usage? = null
     private var isLoading = true
+    private var demoPlayer: MediaPlayer? = null
+    private var demoPlayingScenario: Int? = null
+    private var demoScenario: Int = 0
 
     override fun getIconResource(): Int = R.drawable.ic_receptionist
     override fun getTitleResource(): Int = R.string.receptionist_tab_title
@@ -60,6 +65,7 @@ class ReceptionistTabFragment : TabFragment() {
 
     override fun onPause() {
         super.onPause()
+        stopDemo()
         scope?.cancel()
         scope = null
     }
@@ -190,7 +196,10 @@ class ReceptionistTabFragment : TabFragment() {
         })
         rootContainer.addView(actionsCard)
 
-        // 4. Recent Calls Card
+        // 4. Languages & Demo Recordings Card
+        rootContainer.addView(makeLanguagesDemoCard())
+
+        // 5. Recent Calls Card
         val callsCard = makeCard()
         callsCard.addView(makeLabel(ReceptionistStrings.recentCalls, 16f, true, "#111827"))
         callsCard.addView(spacer(8))
@@ -306,31 +315,324 @@ class ReceptionistTabFragment : TabFragment() {
         val ctx = context ?: return
         scope?.launch {
             try {
-                val plans = ReceptionistApi.listPlans(ctx)
-                val msg = plans.joinToString("\n") { "• ${it.name}: R$ ${it.priceBrl}/mies. (${it.minutes} min)" }
-                val u = activeUsage
-                val header = if (u != null) "Aktywny pakiet: ${u.plan} (${u.minutesLeft} min pozostało)\n\n" else ""
-                AlertDialog.Builder(ctx)
-                    .setTitle("Pakiety AI Recepcjonistki")
-                    .setMessage(header + msg)
-                    .setPositiveButton("OK", null)
-                    .setNeutralButton("Pay with Stripe") { _, _ ->
-                        val plan = plans.firstOrNull() ?: return@setNeutralButton
+                val plans = ReceptionistApi.listPlans(ctx).sortedBy { it.minutes }
+                if (plans.isEmpty()) {
+                    Toast.makeText(ctx, "No subscription plans available for your country yet.", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                // Backend region languages become the default unless user picked their own.
+                ReceptionistApi.adoptPlanLanguages(ctx, plans.firstOrNull()?.languages)
+                val perMonth = ReceptionistStrings.tr("/month", "/mies.", "/mês", "/mes")
+                val labels = plans.map {
+                    "${it.name} — ${it.formattedPrice()}$perMonth • ${it.minutes} min"
+                }.toTypedArray()
+                var selected = plans.indexOfFirst { it.id == activeUsage?.plan }.coerceAtLeast(0)
+                val region = plans.firstOrNull()?.region
+                    ?: ReceptionistApi.regionForCountry(ReceptionistApi.deviceCountry())
+                val header = buildString {
+                    activeUsage?.let { u ->
+                        append("Current: ${u.plan ?: "free"} (${u.minutesLeft} min left)")
+                        if (u.cancelAtPeriodEnd) append(" — cancels at period end")
+                        append("\n")
+                    }
+                    append("Country: ${ReceptionistApi.deviceCountry()} • Region: $region")
+                    append("\nLanguages: ${ReceptionistApi.getAcceptedLanguages(ctx)}")
+                }
+                val canCancel = activeUsage == null ||
+                    (activeUsage?.plan != null && activeUsage?.plan != "free" &&
+                        activeUsage?.cancelAtPeriodEnd != true)
+                val builder = AlertDialog.Builder(ctx)
+                    .setTitle(ReceptionistStrings.tr(
+                        "AI Receptionist — monthly subscription",
+                        "AI Recepcjonistka — subskrypcja miesięczna",
+                        "Recepcionista IA — assinatura mensal",
+                        "Recepcionista IA — suscripción mensual"))
+                    .setMessage(header)
+                    .setSingleChoiceItems(labels, selected) { _, which -> selected = which }
+                    .setPositiveButton("Pay with Stripe") { _, _ ->
+                        val plan = plans.getOrNull(selected) ?: return@setPositiveButton
                         scope?.launch {
                             try {
-                                val url = ReceptionistApi.checkoutUrl(ctx, plan.id)
+                                // Backend creates Checkout with mode=subscription
+                                // for this plan's Stripe Price in the device region.
+                                val url = ReceptionistApi.checkoutUrl(ctx, plan)
                                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                             } catch (e: Exception) {
                                 Toast.makeText(ctx, "Stripe checkout failed: ${e.message}", Toast.LENGTH_LONG).show()
                             }
                         }
                     }
-                    .show()
+                if (canCancel) {
+                    builder.setNegativeButton(ReceptionistStrings.tr(
+                        "Cancel subscription", "Anuluj subskrypcję",
+                        "Cancelar assinatura", "Cancelar suscripción")) { _, _ ->
+                        confirmCancelSubscription()
+                    }
+                    builder.setNeutralButton(ReceptionistStrings.tr(
+                        "Close", "Zamknij", "Fechar", "Cerrar"), null)
+                } else {
+                    builder.setNegativeButton(ReceptionistStrings.tr(
+                        "Close", "Zamknij", "Fechar", "Cerrar"), null)
+                }
+                builder.show()
             } catch (e: Exception) {
                 Toast.makeText(ctx, "Błąd pobierania planów: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }
+
+    private fun confirmCancelSubscription() {
+        val ctx = context ?: return
+        AlertDialog.Builder(ctx)
+            .setTitle(ReceptionistStrings.tr(
+                "Cancel subscription?", "Anulować subskrypcję?",
+                "Cancelar a assinatura?", "¿Cancelar la suscripción?"))
+            .setMessage(ReceptionistStrings.tr(
+                "Auto-renewal stops; access continues until the end of the paid period.",
+                "Automatyczne odnawianie zostanie wyłączone; dostęp działa do końca opłaconego okresu.",
+                "A renovação automática para; o acesso continua até o fim do período pago.",
+                "La renovación automática se detiene; el acceso continúa hasta el fin del período pagado."))
+            .setPositiveButton(ReceptionistStrings.tr(
+                "Cancel subscription", "Anuluj subskrypcję",
+                "Cancelar assinatura", "Cancelar suscripción")) { _, _ ->
+                scope?.launch {
+                    try {
+                        ReceptionistApi.cancelSubscription(ctx)
+                        Toast.makeText(ctx, ReceptionistStrings.tr(
+                            "Subscription will cancel at period end",
+                            "Subskrypcja anulowana na koniec okresu",
+                            "A assinatura será cancelada no fim do período",
+                            "La suscripción se cancelará al fin del período"),
+                            Toast.LENGTH_LONG).show()
+                        loadRealData()
+                    } catch (e: Exception) {
+                        Toast.makeText(ctx, "Cancel failed: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .setNegativeButton(ReceptionistStrings.tr(
+                "Keep subscription", "Zostaw subskrypcję",
+                "Manter assinatura", "Mantener suscripción"), null)
+            .show()
+    }
+
+    // ---- Languages & demo recordings ----
+
+    private fun demoScenarioTitles(lang: String): List<String> = when (lang) {
+        "pt" -> listOf("Encanador", "Eletricista", "Ar-condicionado")
+        "es" -> listOf("Fontanero", "Electricista", "Aire acondicionado")
+        "fr" -> listOf("Plombier", "Électricien", "Climatisation")
+        "pl" -> listOf("Hydraulik", "Elektryk", "Klimatyzacja")
+        "de" -> listOf("Klempner", "Elektriker", "Klimaanlage")
+        "it" -> listOf("Idraulico", "Elettricista", "Condizionatore")
+        "nl" -> listOf("Loodgieter", "Elektricien", "Airconditioning")
+        else -> listOf("Plumber", "Electrician", "Air conditioning")
+    }
+
+    private fun makeLanguagesDemoCard(): LinearLayout {
+        val ctx = requireContext()
+        val card = makeCard()
+        val accepted = ReceptionistApi.getAcceptedLanguageCodes(ctx)
+        val primary = ReceptionistApi.primaryLanguage(ctx)
+
+        card.addView(makeLabel(ReceptionistStrings.tr(
+            "Receptionist languages & demo calls",
+            "Języki recepcjonistki i rozmowy demo",
+            "Idiomas da recepcionista e chamadas demo",
+            "Idiomas de la recepcionista y llamadas demo"), 16f, true, "#111827"))
+        card.addView(makeLabel(ReceptionistStrings.tr(
+            "Tap a language to enable it and make it primary (voice + demo). Tap again to disable.",
+            "Dotknij języka, aby go włączyć i ustawić jako główny (głos + demo). Dotknij ponownie, aby wyłączyć.",
+            "Toque em um idioma para ativá-lo e torná-lo principal (voz + demo). Toque de novo para desativar.",
+            "Toca un idioma para activarlo y hacerlo principal (voz + demo). Tócalo de nuevo para desactivarlo."),
+            12f, false, "#6B7280").apply { setPadding(0, dp(4), 0, dp(8)) })
+
+        ReceptionistApi.supportedLanguages.chunked(4).forEach { rowOptions ->
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            rowOptions.forEach { option ->
+                val selected = option.code in accepted
+                val label = if (option.code == primary) "● ${option.label}" else option.label
+                val btn = makeChipButton(label, selected) { toggleLanguage(option.code) }
+                    .apply { setPadding(dp(2), 0, dp(2), 0) }
+                row.addView(btn, LinearLayout.LayoutParams(0, dp(38), 1f)
+                    .apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+            }
+            card.addView(row)
+        }
+
+        card.addView(spacer(8))
+        card.addView(makeLabel(ReceptionistStrings.tr(
+            "Demo recordings", "Nagrania demo", "Gravações demo", "Grabaciones demo"),
+            14f, true, "#111827"))
+        val titles = demoScenarioTitles(primary)
+        val demoRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        titles.forEachIndexed { scenario, title ->
+            val playing = demoPlayingScenario == scenario
+            val btn = makeChipButton("${if (playing) "■" else "▶"} $title", playing) {
+                playDemo(scenario)
+            }.apply { setPadding(dp(2), 0, dp(2), 0) }
+            demoRow.addView(btn, LinearLayout.LayoutParams(0, dp(42), 1f)
+                .apply { setMargins(dp(3), dp(6), dp(3), dp(3)) })
+        }
+        card.addView(demoRow)
+
+        if (primary in listOf("pl", "de", "it", "nl")) {
+            // Recordings for these languages are created separately; playback
+            // starts working as soon as the mp3 files are uploaded to hosting.
+            card.addView(makeLabel(when (primary) {
+                "pl" -> "Nagrania demo w tym języku będą dostępne po wgraniu plików na serwer."
+                "de" -> "Demo-Aufnahmen in dieser Sprache sind verfügbar, sobald die Dateien hochgeladen sind."
+                "it" -> "Le registrazioni demo in questa lingua saranno disponibili dopo il caricamento dei file."
+                else -> "Demo-opnames in deze taal zijn beschikbaar zodra de bestanden zijn geüpload."
+            }, 12f, false, "#B45309").apply { setPadding(0, dp(4), 0, 0) })
+        }
+
+        val lines = demoTranscripts[primary]?.get(demoScenario).orEmpty()
+        if (lines.isNotEmpty()) {
+            card.addView(makeLabel(ReceptionistStrings.tr(
+                "Transcript", "Transkrypt", "Transcrição", "Transcripción"),
+                13f, true, "#111827").apply { setPadding(0, dp(10), 0, dp(4)) })
+            lines.forEach { (isAi, text) ->
+                card.addView(makeLabel(
+                    "${if (isAi) "Sofia" else "Client"}: $text",
+                    12f, false, if (isAi) "#1D4ED8" else "#374151"
+                ).apply { setPadding(0, dp(2), 0, dp(2)) })
+            }
+        }
+        return card
+    }
+
+    private fun toggleLanguage(code: String) {
+        val ctx = context ?: return
+        val current = ReceptionistApi.getAcceptedLanguageCodes(ctx).toMutableList()
+        if (code in current) {
+            if (current.size == 1) {
+                Toast.makeText(ctx, ReceptionistStrings.tr(
+                    "Keep at least one language", "Zostaw co najmniej jeden język",
+                    "Mantenha pelo menos um idioma", "Mantén al menos un idioma"),
+                    Toast.LENGTH_SHORT).show()
+                return
+            }
+            current.remove(code)
+        } else {
+            // Newly enabled language becomes primary (voice + demo).
+            current.add(0, code)
+        }
+        stopDemo()
+        ReceptionistApi.setAcceptedLanguages(ctx, current.joinToString(","))
+        rebuild()
+        if (ReceptionistApi.isLinked(ctx)) {
+            scope?.launch {
+                try {
+                    ReceptionistApi.saveConfig(ctx, ReceptionistApi.buildConfigFromPrefs(ctx))
+                } catch (_: Exception) {
+                    Toast.makeText(ctx, ReceptionistStrings.syncFailed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun playDemo(scenario: Int) {
+        val ctx = context ?: return
+        if (demoPlayingScenario == scenario) {
+            stopDemo()
+            rebuild()
+            return
+        }
+        stopDemo()
+        demoScenario = scenario
+        val lang = ReceptionistApi.primaryLanguage(ctx)
+        // Natural website recordings, streamed: /audio/{lang}-{scenario}.mp3
+        val url = "https://receptionist.serviceapp.mobi/audio/$lang-$scenario.mp3"
+        try {
+            demoPlayer = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                setDataSource(url)
+                setOnPreparedListener { it.start() }
+                setOnCompletionListener {
+                    demoPlayingScenario = null
+                    if (isAdded) rebuild()
+                }
+                setOnErrorListener { _, _, _ ->
+                    demoPlayingScenario = null
+                    if (isAdded) {
+                        Toast.makeText(ctx, ReceptionistStrings.tr(
+                            "Demo recording not available yet for this language.",
+                            "Nagranie demo w tym języku nie jest jeszcze dostępne.",
+                            "A gravação demo neste idioma ainda não está disponível.",
+                            "La grabación demo en este idioma aún no está disponible."),
+                            Toast.LENGTH_LONG).show()
+                        rebuild()
+                    }
+                    true
+                }
+                prepareAsync()
+            }
+            demoPlayingScenario = scenario
+        } catch (e: Exception) {
+            demoPlayingScenario = null
+            Toast.makeText(ctx, "Demo: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+        rebuild()
+    }
+
+    private fun stopDemo() {
+        try { demoPlayer?.stop() } catch (_: Exception) {}
+        try { demoPlayer?.release() } catch (_: Exception) {}
+        demoPlayer = null
+        demoPlayingScenario = null
+    }
+
+    // Demo transcripts matching https://receptionist.serviceapp.mobi/audio/{lang}-{scenario}.mp3
+    // (0 = plumber, 1 = electrician, 2 = air conditioning). en/es/pt/fr mirror the
+    // website/iOS recordings; pl/de/it/nl are ready for their recordings once uploaded.
+    private val demoTranscripts: Map<String, Map<Int, List<Pair<Boolean, String>>>> = mapOf(
+        "pt" to mapOf(
+            0 to listOf(false to "Olá, meu cano estourou! Água por todo lado!", true to "Olá, aqui é a Recepcionista de serviços de encanamento. Como posso ajudar?", false to "Preciso de um encanador urgente. Alguém pode vir amanhã de manhã?", true to "Claro. Tenho amanhã às 9h. Qual é o seu endereço?", false to "Sim, 9h funciona. É Maple Street, 12.", true to "Perfeito, agendei no calendário e estou enviando agora a confirmação por SMS / WhatsApp. Até amanhã!", false to "Muito obrigada! Até amanhã!"),
+            1 to listOf(false to "Olá, metade da minha cozinha está sem energia. As luzes estão piscando.", true to "Olá, aqui é a Recepcionista de serviços elétricos. Como posso ajudar?", false to "Preciso de um eletricista hoje, à tarde se possível.", true to "Tenho hoje às 16h30. Qual é o seu endereço e telefone?", false to "Sim, 16h30 é perfeito. É Oak Avenue, 8.", true to "Perfeito, agendei no calendário e estou enviando agora a confirmação por SMS / WhatsApp. Até hoje!", false to "Ótimo, obrigada! Até às 16h30."),
+            2 to listOf(false to "Olá, nosso ar-condicionado parou de gelar. Está muito quente aqui dentro.", true to "Olá, aqui é a Recepcionista de serviços de climatização. Como posso ajudar?", false to "Alguém pode verificar amanhã de manhã?", true to "Sim, tenho amanhã às 11h. Qual é o seu endereço?", false to "Sim, 11h funciona para mim. É Pine Road, 45.", true to "Perfeito, agendei no calendário e estou enviando agora a confirmação por SMS / WhatsApp. Até amanhã!", false to "Obrigada! Até amanhã!"),
+        ),
+        "es" to mapOf(
+            0 to listOf(false to "Hola, ¡se me reventó una tubería! Hay agua por todos lados.", true to "Hola, soy Recepcionista de servicios de fontanería. ¿Cómo puedo ayudarte?", false to "Necesito un fontanero urgente. ¿Puede venir alguien mañana por la mañana?", true to "Claro. Tengo mañana a las 9:00. ¿Cuál es tu dirección?", false to "Sí, las 9:00 me viene bien. Es Maple Street 12.", true to "Perfecto, lo he reservado en el calendario y te envío ahora mismo la confirmación por SMS / WhatsApp. ¡Nos vemos mañana!", false to "¡Muchas gracias! ¡Nos vemos mañana!"),
+            1 to listOf(false to "Hola, la mitad de mi cocina no tiene luz. Las luces parpadean.", true to "Hola, soy Recepcionista de servicios eléctricos. ¿Cómo puedo ayudarte?", false to "Necesito un electricista hoy, por la tarde si es posible.", true to "Tengo hoy a las 4:30. ¿Cuál es tu dirección y teléfono?", false to "Sí, las 4:30 es perfecto. Es Oak Avenue 8.", true to "Perfecto, lo he reservado en el calendario y te envío ahora mismo la confirmación por SMS / WhatsApp. ¡Nos vemos hoy!", false to "¡Genial, gracias! Nos vemos a las 4:30."),
+            2 to listOf(false to "Hola, nuestro aire acondicionado dejó de enfriar. Hace mucho calor dentro.", true to "Hola, soy Recepcionista de servicios de climatización. ¿Cómo puedo ayudarte?", false to "¿Puede alguien revisarlo mañana por la mañana?", true to "Sí, tengo mañana a las 11:00. ¿Cuál es tu dirección?", false to "Sí, las 11:00 me viene bien. Es Pine Road 45.", true to "Perfecto, lo he reservado en el calendario y te envío ahora mismo la confirmación por SMS / WhatsApp. ¡Nos vemos mañana!", false to "¡Gracias! ¡Nos vemos mañana!"),
+        ),
+        "en" to mapOf(
+            0 to listOf(false to "Hi, my pipe burst! Water is everywhere.", true to "Hello, this is Receptionist for plumbing services. How can I help you?", false to "I need a plumber urgently. Can someone come tomorrow morning?", true to "Of course. I have tomorrow at 9:00. What is your address?", false to "Yes, 9:00 works. It’s 12 Maple Street.", true to "Perfect, I booked it in the calendar and I’m sending you an SMS / WhatsApp confirmation right now. See you tomorrow!", false to "Thank you so much! See you tomorrow."),
+            1 to listOf(false to "Hi, half my kitchen has no power. The lights keep flickering.", true to "Hello, this is Receptionist for electrical services. How can I help?", false to "I need an electrician today, in the afternoon if possible.", true to "I have today at 4:30. What is your address and phone number?", false to "Yes, 4:30 is perfect. It’s 8 Oak Avenue.", true to "Perfect, I booked it in the calendar and I’m sending you an SMS / WhatsApp confirmation right now. See you today!", false to "Great, thank you! See you at 4:30."),
+            2 to listOf(false to "Hi, our air conditioning stopped cooling. It is so hot inside.", true to "Hello, this is Receptionist for air conditioning services. How can I help?", false to "Can someone check it tomorrow morning?", true to "Yes, I have tomorrow at 11:00. What is your address?", false to "Yes, 11:00 works for me. It’s 45 Pine Road.", true to "Perfect, I booked it in the calendar and I’m sending you an SMS / WhatsApp confirmation right now. See you tomorrow!", false to "Thank you! See you tomorrow."),
+        ),
+        "fr" to mapOf(
+            0 to listOf(false to "Bonjour, mon tuyau a éclaté ! Il y a de l’eau partout !", true to "Bonjour, c’est Réceptionniste pour les services de plomberie. Comment puis-je vous aider ?", false to "J’ai besoin d’un plombier en urgence. Quelqu’un peut venir demain matin ?", true to "Bien sûr. J’ai demain à 9h00. Quelle est votre adresse ?", false to "Oui, 9h00 me convient. C’est au 12, rue Maple.", true to "Parfait, j’ai réservé dans le calendrier et je vous envoie tout de suite la confirmation par SMS / WhatsApp. À demain !", false to "Merci beaucoup ! À demain !"),
+            1 to listOf(false to "Bonjour, la moitié de ma cuisine n’a plus de courant. Les lumières clignotent.", true to "Bonjour, c’est Réceptionniste pour les services électriques. Comment puis-je vous aider ?", false to "J’ai besoin d’un électricien aujourd’hui, l’après-midi si possible.", true to "J’ai aujourd’hui à 16h30. Quelle est votre adresse et votre numéro ?", false to "Oui, 16h30 c’est parfait. C’est au 8, avenue Oak.", true to "Parfait, j’ai réservé dans le calendrier et je vous envoie tout de suite la confirmation par SMS / WhatsApp. À tout à l’heure !", false to "Super, merci ! À 16h30."),
+            2 to listOf(false to "Bonjour, notre climatisation ne refroidit plus. Il fait très chaud à l’intérieur.", true to "Bonjour, c’est Réceptionniste pour la climatisation. Comment puis-je vous aider ?", false to "Quelqu’un peut vérifier demain matin ?", true to "Oui, j’ai demain à 11h00. Quelle est votre adresse ?", false to "Oui, 11h00 me convient. C’est au 45, rue Pine.", true to "Parfait, j’ai réservé dans le calendrier et je vous envoie tout de suite la confirmation par SMS / WhatsApp. À demain !", false to "Merci ! À demain !"),
+        ),
+        "pl" to mapOf(
+            0 to listOf(false to "Dzień dobry, pękła mi rura! Woda jest wszędzie.", true to "Dzień dobry, tu Recepcjonistka usług hydraulicznych. W czym mogę pomóc?", false to "Pilnie potrzebuję hydraulika. Czy ktoś może przyjechać jutro rano?", true to "Oczywiście. Mam wolny termin jutro o 9:00. Jaki jest Pana adres?", false to "Tak, 9:00 mi pasuje. Maple Street 12.", true to "Świetnie, zapisałam wizytę w kalendarzu i wysyłam potwierdzenie SMS / WhatsApp. Do zobaczenia jutro!", false to "Bardzo dziękuję! Do jutra."),
+            1 to listOf(false to "Dzień dobry, w połowie kuchni nie ma prądu. Światła migoczą.", true to "Dzień dobry, tu Recepcjonistka usług elektrycznych. W czym mogę pomóc?", false to "Potrzebuję elektryka dzisiaj, najlepiej po południu.", true to "Mam wolny termin dzisiaj o 16:30. Jaki jest adres i numer telefonu?", false to "Tak, 16:30 jest idealnie. Oak Avenue 8.", true to "Świetnie, zapisałam wizytę w kalendarzu i wysyłam potwierdzenie SMS / WhatsApp. Do zobaczenia dzisiaj!", false to "Super, dziękuję! Do 16:30."),
+            2 to listOf(false to "Dzień dobry, nasza klimatyzacja przestała chłodzić. W środku jest bardzo gorąco.", true to "Dzień dobry, tu Recepcjonistka usług klimatyzacyjnych. W czym mogę pomóc?", false to "Czy ktoś może to sprawdzić jutro rano?", true to "Tak, mam wolny termin jutro o 11:00. Jaki jest adres?", false to "Tak, 11:00 mi pasuje. Pine Road 45.", true to "Świetnie, zapisałam wizytę w kalendarzu i wysyłam potwierdzenie SMS / WhatsApp. Do zobaczenia jutro!", false to "Dziękuję! Do jutra."),
+        ),
+        "de" to mapOf(
+            0 to listOf(false to "Hallo, mein Rohr ist geplatzt! Überall ist Wasser.", true to "Hallo, hier ist die Rezeptionistin für Sanitärdienste. Wie kann ich helfen?", false to "Ich brauche dringend einen Klempner. Kann jemand morgen früh kommen?", true to "Natürlich. Ich habe morgen um 9:00 Uhr einen Termin frei. Wie ist Ihre Adresse?", false to "Ja, 9:00 Uhr passt. Maple Street 12.", true to "Perfekt, ich habe den Termin im Kalender eingetragen und sende Ihnen jetzt eine SMS- / WhatsApp-Bestätigung. Bis morgen!", false to "Vielen Dank! Bis morgen."),
+            1 to listOf(false to "Hallo, in der Hälfte meiner Küche gibt es keinen Strom. Die Lichter flackern.", true to "Hallo, hier ist die Rezeptionistin für Elektrodienste. Wie kann ich helfen?", false to "Ich brauche heute einen Elektriker, wenn möglich am Nachmittag.", true to "Ich habe heute um 16:30 Uhr einen Termin frei. Wie sind Adresse und Telefonnummer?", false to "Ja, 16:30 Uhr ist perfekt. Oak Avenue 8.", true to "Perfekt, ich habe den Termin im Kalender eingetragen und sende Ihnen jetzt eine SMS- / WhatsApp-Bestätigung. Bis heute!", false to "Super, danke! Bis 16:30 Uhr."),
+            2 to listOf(false to "Hallo, unsere Klimaanlage kühlt nicht mehr. Drinnen ist es sehr heiß.", true to "Hallo, hier ist die Rezeptionistin für Klimadienste. Wie kann ich helfen?", false to "Kann das jemand morgen früh prüfen?", true to "Ja, ich habe morgen um 11:00 Uhr einen Termin frei. Wie ist Ihre Adresse?", false to "Ja, 11:00 Uhr passt mir. Pine Road 45.", true to "Perfekt, ich habe den Termin im Kalender eingetragen und sende Ihnen jetzt eine SMS- / WhatsApp-Bestätigung. Bis morgen!", false to "Danke! Bis morgen."),
+        ),
+        "it" to mapOf(
+            0 to listOf(false to "Buongiorno, mi si è rotto un tubo! C'è acqua ovunque.", true to "Buongiorno, sono la Receptionist per i servizi idraulici. Come posso aiutarla?", false to "Mi serve urgentemente un idraulico. Qualcuno può venire domani mattina?", true to "Certo. Ho domani alle 9:00. Qual è il suo indirizzo?", false to "Sì, le 9:00 vanno bene. Maple Street 12.", true to "Perfetto, ho prenotato nel calendario e le invio subito la conferma via SMS / WhatsApp. A domani!", false to "Grazie mille! A domani."),
+            1 to listOf(false to "Buongiorno, metà della mia cucina è senza corrente. Le luci tremolano.", true to "Buongiorno, sono la Receptionist per i servizi elettrici. Come posso aiutarla?", false to "Mi serve un elettricista oggi, nel pomeriggio se possibile.", true to "Ho oggi alle 16:30. Quali sono indirizzo e numero di telefono?", false to "Sì, le 16:30 sono perfette. Oak Avenue 8.", true to "Perfetto, ho prenotato nel calendario e le invio subito la conferma via SMS / WhatsApp. A oggi!", false to "Ottimo, grazie! Alle 16:30."),
+            2 to listOf(false to "Buongiorno, il nostro condizionatore ha smesso di raffreddare. Dentro fa molto caldo.", true to "Buongiorno, sono la Receptionist per i servizi di climatizzazione. Come posso aiutarla?", false to "Qualcuno può controllarlo domani mattina?", true to "Sì, ho domani alle 11:00. Qual è il suo indirizzo?", false to "Sì, le 11:00 vanno bene per me. Pine Road 45.", true to "Perfetto, ho prenotato nel calendario e le invio subito la conferma via SMS / WhatsApp. A domani!", false to "Grazie! A domani."),
+        ),
+        "nl" to mapOf(
+            0 to listOf(false to "Hallo, mijn leiding is gesprongen! Overal is water.", true to "Hallo, u spreekt met de Receptioniste voor loodgietersdiensten. Hoe kan ik helpen?", false to "Ik heb dringend een loodgieter nodig. Kan er morgenochtend iemand komen?", true to "Natuurlijk. Ik heb morgen om 9:00 uur een plek vrij. Wat is uw adres?", false to "Ja, 9:00 uur komt goed uit. Maple Street 12.", true to "Perfect, ik heb het in de agenda gezet en stuur u nu een sms- / WhatsApp-bevestiging. Tot morgen!", false to "Hartelijk dank! Tot morgen."),
+            1 to listOf(false to "Hallo, in de helft van mijn keuken is er geen stroom. De lampen flikkeren.", true to "Hallo, u spreekt met de Receptioniste voor elektrodiensten. Hoe kan ik helpen?", false to "Ik heb vandaag een elektricien nodig, als het kan in de middag.", true to "Ik heb vandaag om 16:30 uur een plek vrij. Wat zijn adres en telefoonnummer?", false to "Ja, 16:30 uur is perfect. Oak Avenue 8.", true to "Perfect, ik heb het in de agenda gezet en stuur u nu een sms- / WhatsApp-bevestiging. Tot vandaag!", false to "Geweldig, bedankt! Tot 16:30 uur."),
+            2 to listOf(false to "Hallo, onze airconditioning koelt niet meer. Het is erg warm binnen.", true to "Hallo, u spreekt met de Receptioniste voor klimaatdiensten. Hoe kan ik helpen?", false to "Kan iemand er morgenochtend naar kijken?", true to "Ja, ik heb morgen om 11:00 uur een plek vrij. Wat is uw adres?", false to "Ja, 11:00 uur komt mij goed uit. Pine Road 45.", true to "Perfect, ik heb het in de agenda gezet en stuur u nu een sms- / WhatsApp-bevestiging. Tot morgen!", false to "Bedankt! Tot morgen."),
+        ),
+    )
 
     // ---- UI Helpers ----
 
