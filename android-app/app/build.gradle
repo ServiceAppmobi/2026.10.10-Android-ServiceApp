@@ -88,6 +88,15 @@ android {
 
     namespace 'pl.mobilemanagement.izarzadca'
 
+    // Original ServiceApp logo: transparent PNG stored as base64 text
+    // (logo/serviceapp_logo.b64) because the GitHub connector cannot push
+    // binary assets; decoded into a generated drawable at build time.
+    sourceSets {
+        main {
+            res.srcDirs += "$buildDir/generated/serviceapp-logo-res"
+        }
+    }
+
     lint {
         abortOnError false
         checkReleaseBuilds false
@@ -206,3 +215,18 @@ dependencies {
 }
 
 apply plugin: 'com.google.gms.google-services'
+
+// Decode the original ServiceApp logo into @drawable/serviceapp_logo.
+task decodeServiceAppLogo {
+    def input = file("$projectDir/logo/serviceapp_logo.b64")
+    def output = file("$buildDir/generated/serviceapp-logo-res/drawable-xxhdpi/serviceapp_logo.png")
+    inputs.file(input)
+    outputs.file(output)
+    doLast {
+        output.parentFile.mkdirs()
+        output.bytes = input.text.trim().decodeBase64()
+    }
+}
+tasks.matching { it.name.startsWith('merge') && it.name.endsWith('Resources') }.configureEach {
+    dependsOn decodeServiceAppLogo
+}
