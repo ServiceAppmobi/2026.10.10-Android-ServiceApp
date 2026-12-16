@@ -356,7 +356,17 @@ class ReceptionistTabFragment : TabFragment() {
                                 // Backend creates Checkout with mode=subscription
                                 // for this plan's Stripe Price in the device region.
                                 val url = ReceptionistApi.checkoutUrl(ctx, plan)
-                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                if (url == null) {
+                                    // Existing subscription updated in place
+                                    // (plan change / re-subscribe): no Checkout.
+                                    Toast.makeText(ctx, ReceptionistStrings.tr(
+                                        "Subscription updated", "Subskrypcja zaktualizowana",
+                                        "Assinatura atualizada", "Suscripción actualizada"),
+                                        Toast.LENGTH_LONG).show()
+                                    loadRealData()
+                                } else {
+                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                }
                             } catch (e: Exception) {
                                 Toast.makeText(ctx, "Stripe checkout failed: ${e.message}", Toast.LENGTH_LONG).show()
                             }

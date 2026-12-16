@@ -58,7 +58,8 @@ object ReceptionistApi {
         VoiceChoice("Leda", "Elena (Friendly)"),
         VoiceChoice("Zephyr", "Maya (Calm)"),
         VoiceChoice("Puck", "Lucas (Upbeat)"),
-        VoiceChoice("Charon", "Mateo (Deep)")
+        VoiceChoice("Charon", "Mateo (Deep)"),
+        VoiceChoice("Fenrir", "Rafael (Steady)")
     )
 
     data class VoiceChoice(val id: String, val label: String)
@@ -577,7 +578,8 @@ object ReceptionistApi {
      * Checkout Session with mode=subscription using the plan's existing Stripe
      * Price for the device country/region; activation arrives via webhook/verify.
      */
-    suspend fun checkoutUrl(context: Context, plan: Plan): String = withContext(Dispatchers.IO) {
+    /** Null = existing subscription updated in place (plan change), no Checkout needed. */
+    suspend fun checkoutUrl(context: Context, plan: Plan): String? = withContext(Dispatchers.IO) {
         val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
         val body = mutableMapOf<String, Any>(
             "plan" to plan.id,
@@ -595,7 +597,11 @@ object ReceptionistApi {
         httpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
             val obj = gson.fromJson(resp.body?.string(), Map::class.java)
-            obj["url"] as? String ?: throw IOException("Missing checkout url")
+            if (obj["updated"] as? Boolean == true) {
+                null
+            } else {
+                obj["url"] as? String ?: throw IOException("Missing checkout url")
+            }
         }
     }
 
