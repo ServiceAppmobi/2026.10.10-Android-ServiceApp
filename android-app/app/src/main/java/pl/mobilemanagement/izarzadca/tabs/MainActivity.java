@@ -61,6 +61,7 @@ import pl.mobilemanagement.izarzadca.tabs.profile.ProfileTabFragment;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.Bills;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.FailureReport;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.Messages;
+import pl.mobilemanagement.izarzadca.tabs.profile.community.MetersFragment;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.ProfileCommunity;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.tabs.CommunityManagement;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.tabs.DocumentsAnnouncements;
@@ -383,6 +384,12 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 setTitle(R.string.tab_my_bills);
 
                 fragment = new Bills();
+                break;
+            case 't':
+                // Meters (Liczniki), parity with the iOS side-menu module
+                drawerLayout.closeDrawer(GravityCompat.END);
+                setTitle(R.string.meters_title);
+                fragment = new MetersFragment();
                 break;
             case 'c':
                 drawerLayout.closeDrawer(GravityCompat.END);
