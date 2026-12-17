@@ -56,22 +56,48 @@ object ReceptionistApi {
         .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    /** HTTP failure with status code; network/offline failures stay plain IOException. */
-    class HttpException(val code: Int, message: String = "HTTP $code") : IOException(message)
+    /**
+     * HTTP failure with status code and the backend's stable error code
+     * (e.g. "tenant_recovery_requires_login"); network/offline failures
+     * stay plain IOException. The message is user-facing: raw JSON error
+     * bodies are never shown.
+     */
+    class HttpException(
+        val code: Int,
+        message: String = "HTTP $code",
+        val errorCode: String? = null
+    ) : IOException(message)
 
     /**
      * Login access token (Account/Token), stored by TokenDataSource in the
      * "izarzadca_preference" prefs under "token". Sent as Authorization:
-     * Bearer on provision/recovery only: backend161 returns an existing
+     * Bearer on provision/recovery and tenant calls: the backend returns an existing
      * tenant only to its owner, proven by the authenticated identity (or
      * the tenant x-api-key), never by a guessed user_id alone.
      */
     private fun loginToken(context: Context): String? {
         val raw = context.applicationContext
             .getSharedPreferences("izarzadca_preference", Context.MODE_PRIVATE)
-            .getString("token", null)?.trim()
-        return raw?.removePrefix("Bearer ")?.trim()?.takeIf { it.isNotBlank() }
+            .getString("token", null)?.trim()?.trim('"')?.trim()
+            ?: return null
+        // TokenDataSource stores the raw access_token (no scheme), but
+        // tolerate a stored "Bearer <token>" in any casing so the header
+        // never becomes "Bearer Bearer <token>".
+        val token = if (raw.startsWith("Bearer ", ignoreCase = true)) {
+            raw.substring(7).trim()
+        } else {
+            raw
+        }
+        return token.takeIf { it.isNotBlank() }
     }
+
+    /** Localized, user-facing text for an expired/unproven login session. */
+    private fun signInAgainMessage(): String = ReceptionistStrings.tr(
+        "Your session has expired. Please sign in again to reconnect your AI Receptionist.",
+        "Twoja sesja wygasła. Zaloguj się ponownie, aby połączyć AI Recepcjonistkę.",
+        "A sua sessão expirou. Inicie sessão novamente para reconectar a Recepcionista IA.",
+        "Tu sesión ha caducado. Inicia sesión de nuevo para reconectar tu Recepcionista IA."
+    )
 
     /** One retry on timeout (connect/read/write); other failures propagate. */
     private fun executeWithTimeoutRetryOnce(req: Request): Response =
@@ -81,25 +107,50 @@ object ReceptionistApi {
             httpClient.newCall(req).execute()
         }
 
-    /** Real server error (status + body snippet), not a generic offline error. */
+    /**
+     * Real server error, not a generic offline error. The backend answers
+     * JSON {"error": "<code>", "message": "<text>"} (backend164): keep the
+     * stable code for recovery logic, show the server message for other
+     * failures, and map auth failures to a friendly sign-in-again text
+     * instead of raw "HTTP 401: {...tenant_recovery_requires_login...}".
+     */
     private fun httpError(resp: Response): HttpException {
         val body = try {
-            resp.body?.string()?.trim()?.take(200)
+            resp.body?.string()?.trim()?.take(500)
         } catch (_: Exception) {
             null
         }
-        return HttpException(
-            resp.code,
-            if (body.isNullOrBlank()) "HTTP ${resp.code}" else "HTTP ${resp.code}: $body"
-        )
+        var errorCode: String? = null
+        var serverMessage: String? = null
+        if (!body.isNullOrBlank() && body.startsWith("{")) {
+            try {
+                val obj = gson.fromJson(body, Map::class.java)
+                errorCode = obj["error"] as? String
+                serverMessage = obj["message"] as? String
+            } catch (_: Exception) {
+                // Non-JSON body: fall through to the plain snippet below.
+            }
+        }
+        val message = when {
+            resp.code == 401 -> signInAgainMessage()
+            !serverMessage.isNullOrBlank() -> "HTTP ${resp.code}: $serverMessage"
+            !body.isNullOrBlank() -> "HTTP ${resp.code}: ${body.take(200)}"
+            else -> "HTTP ${resp.code}"
+        }
+        return HttpException(resp.code, message, errorCode)
     }
 
     /**
      * Tenant-authed request (parity with iOS ReceptionistAPI.request):
-     * timeout retried once; on HTTP 401 only (tenant unknown server-side)
-     * unlink, re-provision/recover with the login Bearer token, and retry
-     * the original request once against the recovered tenant. Offline/5xx
-     * keep the link (and subscription) and surface as-is.
+     * timeout retried once; on HTTP 401 only, re-provision/recover and
+     * retry the original request once against the recovered tenant.
+     * The stored link is NOT cleared first: the stored tenant x-api-key
+     * is ownership proof for a tenant created under the legacy device
+     * owner id, and clearing it before recovery (the old behaviour)
+     * destroyed the only proof that could preserve that tenant and its
+     * subscription. Provision overwrites the link on success; on failure
+     * the link and cached paid status stay for the next retry.
+     * Offline/5xx keep the link (and subscription) and surface as-is.
      */
     private suspend fun authedExecute(
         context: Context,
@@ -110,8 +161,7 @@ object ReceptionistApi {
         val resp = executeWithTimeoutRetryOnce(build(tid))
         if (resp.code != 401 || !allowStaleRecovery) return resp
         resp.close()
-        clearTenantLink(context)
-        provisionTenantIfNeeded(context)
+        provisionInternal(context, userId = null, businessName = null, ownerName = null, phone = null)
         val newTid = getTenantId(context) ?: throw IOException("Tenant not linked")
         return executeWithTimeoutRetryOnce(build(newTid))
     }
@@ -388,16 +438,16 @@ object ReceptionistApi {
     }
 
     /**
-     * Drop the tenant link only. Used solely after the backend answered
-     * HTTP 401 (tenant unknown server-side) — never for offline/5xx errors,
-     * which must keep the link so a paying user keeps their subscription.
-     * Cached paid status/demo-purge belong to the dead tenant, so they go too.
+     * Drop the tenant link only. Recovery no longer calls this before
+     * re-provisioning (the stored x-api-key is ownership proof, see
+     * authedExecute); it stays for explicit unlinking. Cached paid status
+     * belongs to the dead tenant, so it goes too — but demo-purge is
+     * permanent once a paid plan was active, so it is kept.
      */
     fun clearTenantLink(context: Context) {
         prefs(context).edit()
             .remove(KEY_TENANT_ID).remove(KEY_API_KEY)
             .remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_USAGE)
-            .remove(KEY_DEMO_PURGED)
             .apply()
     }
 
@@ -560,7 +610,14 @@ object ReceptionistApi {
     fun setPushEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean(KEY_PUSH, enabled).apply() }
 
     fun link(context: Context, tenantId: String, apiKey: String, baseUrl: String = PRODUCTION_BASE_URL) {
-        prefs(context).edit()
+        val editor = prefs(context).edit()
+        if (getTenantId(context) != tenantId) {
+            // A different tenant than before (self-healed login tenant):
+            // cached paid status/forwarding belonged to the old tenant.
+            // Demo-purge stays: it is permanent once a paid plan was active.
+            editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER)
+        }
+        editor
             .putString(KEY_TENANT_ID, tenantId)
             .putString(KEY_API_KEY, apiKey)
             .putString(KEY_BASE_URL, baseUrl.trimEnd('/'))
@@ -620,38 +677,103 @@ object ReceptionistApi {
     ): TenantInfo = withContext(Dispatchers.IO) {
         if (isLinked(context)) {
             try {
-                return@withContext getTenantInfo(context)
+                return@withContext getTenantInfoInternal(context)
             } catch (e: HttpException) {
-                // Only HTTP 401 means the tenant no longer exists server-side.
-                // Offline/timeout/5xx must keep the link (and subscription)
-                // and surface the error instead of provisioning a new tenant.
+                // Only HTTP 401 means the stored tenant credentials no
+                // longer authorize. Offline/timeout/5xx must keep the
+                // link (and subscription) and surface the error instead
+                // of provisioning a new tenant. On 401 fall through to
+                // recovery WITHOUT clearing the link first: the stored
+                // x-api-key is ownership proof for the existing tenant.
                 if (e.code != 401) throw e
-                clearTenantLink(context)
             }
         }
-        // With a login token, omit user_id so the backend derives the
-        // tenant owner from the authenticated Bearer identity and can
-        // recover that owner's existing tenant (an "android-<id>" user_id
-        // can never match the identity, so recovery answered 401 and the
-        // tab showed "No connection"). Without a login, keep the legacy
-        // device id so guest provisioning is unchanged.
+        provisionInternal(context, userId, businessName, ownerName, phone)
+    }
+
+    /**
+     * Provision/recover sequence (backend164 tenant isolation):
+     *
+     * The backend returns an existing tenant only with ownership proof:
+     * the tenant x-api-key, or a valid login Bearer whose identity
+     * matches the tenant's stored OwnerUserId. Tenants provisioned
+     * before login are owned by the legacy device id ("android-<id>"),
+     * which can never match a login identity — looking such a tenant up
+     * by device id without its x-api-key answers HTTP 401
+     * tenant_recovery_requires_login (iOS build 187), even when logged in.
+     *
+     * Attempt 1 preserves the existing tenant (and its subscription)
+     * whenever possible: Bearer (login tenant wins server-side) +
+     * stored x-api-key (proof for the device-owned tenant) + legacy
+     * user_id lookup. Attempt 2, only after a provision 401
+     * with a login token present, self-heals: Bearer only — no user_id,
+     * no x-api-key and deliberately no shared app Api-Key — so a valid
+     * login recovers/creates the tenant owned by the login identity,
+     * while an expired token (12-day OAuth) gets a plain 401 instead of
+     * silently creating an orphan ownerless free tenant. If that also
+     * fails, the user gets a friendly sign-in-again error and the stored
+     * link/cache are left untouched for the next attempt.
+     */
+    private fun provisionInternal(
+        context: Context,
+        userId: String?,
+        businessName: String?,
+        ownerName: String?,
+        phone: String?
+    ): TenantInfo {
         val token = loginToken(context)
-        val bodyMap = mutableMapOf<String, Any>(
+        val legacyOwnerId = userId?.takeIf { it.isNotBlank() } ?: deviceOwnerId(context)
+        val baseBody = mutableMapOf<String, Any>(
             "business_name" to (businessName ?: "ServiceApp"),
             "owner_name" to (ownerName ?: ""),
             "phone" to (phone ?: ""),
             "language" to primaryLanguage(context),
             "country" to deviceCountry()
         )
-        when {
-            !userId.isNullOrBlank() -> bodyMap["user_id"] = userId
-            token == null -> bodyMap["user_id"] =
-                "android-${android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID)}"
+        try {
+            val body = baseBody.toMutableMap()
+            if (legacyOwnerId != null) body["user_id"] = legacyOwnerId
+            return executeProvision(
+                context, body, token,
+                includeAppApiKey = true,
+                tenantApiKey = getApiKey(context)?.takeIf { it.isNotBlank() }
+            )
+        } catch (e: HttpException) {
+            // Any provision 401 with a login token present (the
+            // tenant_recovery_requires_login case above, or a rotated
+            // shared app Api-Key) gets the Bearer-only self-heal retry.
+            if (e.code != 401 || token == null) throw e
+            // Self-heal to the login identity (see above). A 401 here
+            // means the stored login token itself is expired/invalid:
+            // httpError already mapped it to the friendly message.
+            return executeProvision(
+                context, baseBody, token,
+                includeAppApiKey = false,
+                tenantApiKey = null
+            )
         }
+    }
+
+    /** Legacy pre-login tenant owner id for this device, if available. */
+    private fun deviceOwnerId(context: Context): String? {
+        val androidId = android.provider.Settings.Secure.getString(
+            context.contentResolver, android.provider.Settings.Secure.ANDROID_ID
+        )?.trim()
+        return androidId?.takeIf { it.isNotBlank() }?.let { "android-$it" }
+    }
+
+    private fun executeProvision(
+        context: Context,
+        bodyMap: Map<String, Any>,
+        token: String?,
+        includeAppApiKey: Boolean,
+        tenantApiKey: String?
+    ): TenantInfo {
         val reqBuilder = Request.Builder()
             .url("${getBaseUrl(context)}/api/tenants/provision")
-            .header("Api-Key", APP_API_KEY)
+        if (includeAppApiKey) reqBuilder.header("Api-Key", APP_API_KEY)
         if (token != null) reqBuilder.header("Authorization", "Bearer $token")
+        if (tenantApiKey != null) reqBuilder.header("x-api-key", tenantApiKey)
         val req = reqBuilder.post(jsonBody(gson.toJson(bodyMap))).build()
 
         executeWithTimeoutRetryOnce(req).use { resp ->
@@ -665,30 +787,46 @@ object ReceptionistApi {
                 prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
             }
             info.config?.let { applyRemoteConfig(context, it) }
-            info
+            return info
         }
     }
 
     private fun authedRequestBuilder(context: Context, path: String): Request.Builder {
         val apiKey = getApiKey(context) ?: throw IOException("Tenant not linked")
-        return Request.Builder()
+        val builder = Request.Builder()
             .url("${getBaseUrl(context)}/$path")
             .header("Api-Key", APP_API_KEY)
             .header("x-api-key", apiKey)
+        // Backend164 authorizes a tenant route by x-api-key OR by a login
+        // Bearer matching the tenant owner. Sending both keeps a
+        // login-owned tenant working even if the stored x-api-key is
+        // stale; an expired Bearer is ignored server-side and the
+        // x-api-key still authorizes a device-owned tenant.
+        loginToken(context)?.let { builder.header("Authorization", "Bearer $it") }
+        return builder
     }
 
     suspend fun getTenantInfo(context: Context): TenantInfo = withContext(Dispatchers.IO) {
         authedExecute(context) { tid ->
             authedRequestBuilder(context, "api/tenants/$tid").get().build()
-        }.use { resp ->
-            if (!resp.isSuccessful) throw httpError(resp)
-            val info = gson.fromJson(resp.body?.string(), TenantInfo::class.java)
-            info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
-                prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
-            }
-            info.config?.let { applyRemoteConfig(context, it) }
-            info
+        }.use { resp -> parseTenantInfo(context, resp) }
+    }
+
+    /** getTenantInfo without the 401 recovery, for provision's linked check. */
+    private fun getTenantInfoInternal(context: Context): TenantInfo {
+        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
+        val req = authedRequestBuilder(context, "api/tenants/$tid").get().build()
+        executeWithTimeoutRetryOnce(req).use { resp -> return parseTenantInfo(context, resp) }
+    }
+
+    private fun parseTenantInfo(context: Context, resp: Response): TenantInfo {
+        if (!resp.isSuccessful) throw httpError(resp)
+        val info = gson.fromJson(resp.body?.string(), TenantInfo::class.java)
+        info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
+            prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
         }
+        info.config?.let { applyRemoteConfig(context, it) }
+        return info
     }
 
     suspend fun saveConfig(context: Context, config: ReceptionistConfig) = withContext(Dispatchers.IO) {
