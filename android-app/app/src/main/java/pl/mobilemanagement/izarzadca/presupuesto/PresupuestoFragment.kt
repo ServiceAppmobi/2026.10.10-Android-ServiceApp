@@ -655,6 +655,9 @@ class PresupuestoFragment : Fragment() {
         val pkg = chosenPackage ?: Package.INICIO
         when (result) {
             is PaymentSheetResult.Canceled -> {
+                createdPaymentIntentId?.let { id ->
+                    scope?.launch { PresupuestoApi.cancelPayment(requireContext(), id) }
+                }
                 createdPaymentIntentId = null
                 isPaying = false
                 rebuild()
