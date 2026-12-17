@@ -488,4 +488,5 @@
     <string name="meters_reading_too_low">The reading cannot be lower than the previous one</string>
     <string name="meters_saved">Reading saved</string>
     <string name="meters_updated">Reading updated</string>
+    <string name="presupuesto_title">Presupuesto</string>
 </resources>

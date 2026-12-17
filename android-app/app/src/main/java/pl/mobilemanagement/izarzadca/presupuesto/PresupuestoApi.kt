@@ -1,0 +1,244 @@
+package pl.mobilemanagement.izarzadca.presupuesto
+
+import android.content.Context
+import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import pl.mobilemanagement.izarzadca.BuildConfig
+import java.io.IOException
+import java.text.NumberFormat
+import java.util.Currency
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+/**
+ * Android client for the Presupuesto (Presupuesto + Garantía + Manual de Uso)
+ * payment endpoints, at parity with iOS. The document is only generated/sent
+ * by the backend after [confirmPayment] verifies a succeeded Stripe
+ * PaymentIntent; amounts always come from the backend, which resolves the
+ * existing Stripe product/price (the same catalogue docs.serviceapp.mobi
+ * charges through) — the app never hardcodes a price.
+ *
+ * Contract (base = BuildConfig.BASE_URL, i.e. ".../api/"):
+ *  POST Presupuesto/Prices            {country}
+ *    -> {inicio:{amountMinor,currency,productId,priceId,displayAmount},
+ *        completo:{...}}
+ *  POST Presupuesto/CreatePaymentIntent
+ *    {package:"inicio"|"completo", country, emailCompany, emailClient,
+ *     document:{...}}
+ *    -> {paymentIntentId, clientSecret, customerId, ephemeralKeySecret,
+ *        publishableKey, amountMinor, currency, productId, priceId,
+ *        displayAmount}
+ *  POST Presupuesto/ConfirmPayment
+ *    {paymentIntentId, package, country, emailCompany, emailClient,
+ *     document:{...}}
+ *    -> {paid, status, transactionId, documentSent, message}
+ *
+ * Field names are read case-insensitively (camelCase and PascalCase, plus
+ * ephemeralKey as an alias) so the client tolerates the backend serializer.
+ * The login Bearer token is sent exactly like ReceptionistApi does.
+ */
+object PresupuestoApi {
+
+    data class PriceInfo(
+        val amountMinor: Long?,
+        val currency: String?,
+        val productId: String?,
+        val priceId: String?,
+        val displayAmount: String?
+    ) {
+        fun display(): String? =
+            displayAmount?.takeIf { it.isNotBlank() } ?: formatAmount(amountMinor, currency)
+    }
+
+    data class Prices(val inicio: PriceInfo?, val completo: PriceInfo?)
+
+    data class PaymentIntentData(
+        val paymentIntentId: String?,
+        val clientSecret: String,
+        val customerId: String?,
+        val ephemeralKeySecret: String?,
+        val publishableKey: String?,
+        val price: PriceInfo
+    )
+
+    data class ConfirmResult(
+        val paid: Boolean,
+        val status: String?,
+        val transactionId: String?,
+        val documentSent: Boolean,
+        val message: String?
+    )
+
+    class HttpException(val code: Int, message: String) : IOException(message)
+
+    private val gson = Gson()
+    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .build()
+
+    // Stripe zero-decimal currencies relevant to the Presupuesto countries.
+    private val zeroDecimalCurrencies = setOf("CLP", "PYG", "JPY", "KRW", "VND")
+
+    fun formatAmount(amountMinor: Long?, currency: String?): String? {
+        if (amountMinor == null || currency.isNullOrBlank()) return null
+        val code = currency.uppercase(Locale.ROOT)
+        val divisor = if (code in zeroDecimalCurrencies) 1.0 else 100.0
+        return try {
+            val format = NumberFormat.getCurrencyInstance(Locale("es", "ES"))
+            format.currency = Currency.getInstance(code)
+            format.format(amountMinor / divisor)
+        } catch (_: Exception) {
+            String.format(Locale.US, "%.2f %s", amountMinor / divisor, code)
+        }
+    }
+
+    suspend fun fetchPrices(context: Context, country: String): Prices =
+        withContext(Dispatchers.IO) {
+            val json = post(context, "Presupuesto/Prices", mapOf("country" to country))
+            Prices(
+                inicio = priceInfo(json.obj("inicio")),
+                completo = priceInfo(json.obj("completo"))
+            )
+        }
+
+    suspend fun createPaymentIntent(
+        context: Context,
+        packageName: String,
+        country: String,
+        emailCompany: String,
+        emailClient: String,
+        document: Map<String, Any?>
+    ): PaymentIntentData = withContext(Dispatchers.IO) {
+        val json = post(
+            context, "Presupuesto/CreatePaymentIntent",
+            mapOf(
+                "package" to packageName,
+                "country" to country,
+                "emailCompany" to emailCompany,
+                "emailClient" to emailClient,
+                "document" to document
+            )
+        )
+        val clientSecret = json.str("clientSecret")
+            ?: throw IOException("El servidor no devolvió el pago de Stripe. Inténtalo de nuevo.")
+        PaymentIntentData(
+            paymentIntentId = json.str("paymentIntentId") ?: clientSecret.substringBefore("_secret"),
+            clientSecret = clientSecret,
+            customerId = json.str("customerId"),
+            ephemeralKeySecret = json.str("ephemeralKeySecret") ?: json.str("ephemeralKey"),
+            publishableKey = json.str("publishableKey"),
+            price = priceInfo(json) ?: PriceInfo(null, null, null, null, null)
+        )
+    }
+
+    suspend fun confirmPayment(
+        context: Context,
+        paymentIntentId: String,
+        packageName: String,
+        country: String,
+        emailCompany: String,
+        emailClient: String,
+        document: Map<String, Any?>
+    ): ConfirmResult = withContext(Dispatchers.IO) {
+        val json = post(
+            context, "Presupuesto/ConfirmPayment",
+            mapOf(
+                "paymentIntentId" to paymentIntentId,
+                "package" to packageName,
+                "country" to country,
+                "emailCompany" to emailCompany,
+                "emailClient" to emailClient,
+                "document" to document
+            )
+        )
+        val status = json.str("status")
+        ConfirmResult(
+            paid = json.bool("paid") || status.equals("succeeded", ignoreCase = true),
+            status = status,
+            transactionId = json.str("transactionId") ?: json.str("paymentIntentId") ?: paymentIntentId,
+            documentSent = json.bool("documentSent") || json.bool("sent"),
+            message = json.str("message")
+        )
+    }
+
+    private fun priceInfo(json: JsonObject?): PriceInfo? {
+        if (json == null) return null
+        return PriceInfo(
+            amountMinor = json.long("amountMinor") ?: json.long("amount"),
+            currency = json.str("currency"),
+            productId = json.str("productId"),
+            priceId = json.str("priceId"),
+            displayAmount = json.str("displayAmount") ?: json.str("display")
+        )
+    }
+
+    private fun post(context: Context, path: String, body: Map<String, Any?>): JsonObject {
+        val base = BuildConfig.BASE_URL.trimEnd('/') + "/"
+        val builder = Request.Builder()
+            .url(base + path)
+            .post(gson.toJson(body).toRequestBody(jsonMediaType))
+            .header("Accept", "application/json")
+        loginToken(context)?.let { builder.header("Authorization", "Bearer $it") }
+        httpClient.newCall(builder.build()).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            val json = try {
+                if (text.isBlank()) JsonObject() else JsonParser.parseString(text).asJsonObject
+            } catch (_: Exception) {
+                JsonObject()
+            }
+            if (!response.isSuccessful) {
+                val serverMessage = json.str("message") ?: json.str("error")
+                throw HttpException(
+                    response.code,
+                    serverMessage?.takeIf { it.isNotBlank() }
+                        ?: "No se pudo completar el pago (HTTP ${response.code}). Inténtalo de nuevo."
+                )
+            }
+            // Tolerate a {data:{...}} envelope like other backend responses.
+            return json.obj("data") ?: json
+        }
+    }
+
+    /** Login token, stored by TokenDataSource (same prefs ReceptionistApi reads). */
+    private fun loginToken(context: Context): String? {
+        val raw = context.applicationContext
+            .getSharedPreferences("izarzadca_preference", Context.MODE_PRIVATE)
+            .getString("token", null) ?: return null
+        var token = raw.trim().trim('"').trim()
+        while (token.startsWith("Bearer ", ignoreCase = true)) {
+            token = token.substring(7).trim().trim('"').trim()
+        }
+        return token.takeIf { it.isNotBlank() }
+    }
+
+    // Case-insensitive field access (camelCase / PascalCase serializers).
+    private fun JsonObject.entry(name: String) =
+        entrySet().firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+            ?.takeUnless { it.isJsonNull }
+
+    private fun JsonObject.str(name: String): String? =
+        entry(name)?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
+
+    private fun JsonObject.long(name: String): Long? =
+        entry(name)?.takeIf { it.isJsonPrimitive }?.let {
+            try { it.asLong } catch (_: Exception) { null }
+        }
+
+    private fun JsonObject.bool(name: String): Boolean =
+        entry(name)?.takeIf { it.isJsonPrimitive }?.let {
+            try { it.asBoolean } catch (_: Exception) { false }
+        } ?: false
+
+    private fun JsonObject.obj(name: String): JsonObject? =
+        entry(name)?.takeIf { it.isJsonObject }?.asJsonObject
+}

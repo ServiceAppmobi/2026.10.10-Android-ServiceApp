@@ -1,5 +1,6 @@
 package pl.mobilemanagement.izarzadca.tabs;
 
+import pl.mobilemanagement.izarzadca.presupuesto.PresupuestoFragment;
 import pl.mobilemanagement.izarzadca.receptionist.ReceptionistTabFragment;
 import android.Manifest;
 import android.content.Context;
@@ -384,6 +385,12 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 setTitle(R.string.tab_my_bills);
 
                 fragment = new Bills();
+                break;
+            case 'u':
+                // Presupuesto, parity with the iOS side-menu module
+                drawerLayout.closeDrawer(GravityCompat.END);
+                setTitle(R.string.presupuesto_title);
+                fragment = new PresupuestoFragment();
                 break;
             case 't':
                 // Meters (Liczniki), parity with the iOS side-menu module

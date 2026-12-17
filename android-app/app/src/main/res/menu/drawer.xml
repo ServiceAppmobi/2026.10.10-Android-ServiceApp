@@ -45,6 +45,11 @@
             android:visible="false" />
 
         <item
+            android:id="@+id/presupuesto"
+            android:alphabeticShortcut="u"
+            android:title="@string/presupuesto_title" />
+
+        <item
             android:id="@+id/meters"
             android:alphabeticShortcut="t"
             android:title="@string/meters_title" />
