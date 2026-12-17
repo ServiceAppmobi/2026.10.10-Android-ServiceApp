@@ -87,6 +87,92 @@ public class FinancesTest {
     }
 
     @Test
+    public void balanceUsesApiCurrencySymbol() {
+        // Ireland property: EUR from the API, never a hardcoded code.
+        Finances ie = gson.fromJson(
+                "{\"balanceAmount\":123.4,\"currency\":\"EUR\",\"country\":\"IE\"}",
+                Finances.class);
+        assertEquals("IE", ie.country);
+        assertEquals("123.40 \u20AC", FinanceFormat.formattedBalance(ie));
+
+        // Brazil property: BRL, lowercase code as sent is accepted.
+        Finances br = gson.fromJson(
+                "{\"balanceAmount\":-50,\"currency\":\"brl\",\"country\":\"BR\"}",
+                Finances.class);
+        assertEquals("-50.00 R$", FinanceFormat.formattedBalance(br));
+    }
+
+    @Test
+    public void countryDecidesWhenCurrencyMissingOrInvalid() {
+        assertEquals("10.00 \u20AC", FinanceFormat.formatAmount(10.0, null, "IE"));
+        assertEquals("10.00 R$", FinanceFormat.formatAmount(10.0, "", "BR"));
+        assertEquals("10.00 \u20AC", FinanceFormat.formatAmount(10.0, "EURO", "ie"));
+        assertEquals("10.00 R$", FinanceFormat.formatAmount(10.0, null, "Brazil"));
+        assertEquals("10.00 \u20AC", FinanceFormat.formatAmount(10.0, null, "Ireland"));
+    }
+
+    @Test
+    public void missingOrInvalidCurrencyDegradesGracefully() {
+        // Invalid code with no country: raw code text, no crash.
+        assertEquals("10.00 EURO", FinanceFormat.formatAmount(10.0, "EURO", null));
+        assertEquals("10.00 EURO", FinanceFormat.formatAmount(10.0, "EURO", "XX"));
+        // Nothing usable at all: bare amount, no invented currency.
+        assertEquals("10.00", FinanceFormat.formatAmount(10.0, null, null));
+        assertEquals("10.00", FinanceFormat.formatAmount(10.0, " ", "not-a-country"));
+        assertEquals("-", FinanceFormat.formatAmount(null, "EUR", "IE"));
+    }
+
+    @Test
+    public void advanceAndPaymentRowsShareApartmentCurrency() {
+        // Apartment currency wins over a stale row currency.
+        assertEquals("500.00 \u20AC", FinanceFormat.formatApartmentAmount(
+                500.0, "PLN", "EUR", "IE"));
+        assertEquals("500.00 R$", FinanceFormat.formatApartmentAmount(
+                500.0, null, null, "BR"));
+        // Row currency only fills in when the apartment gives none.
+        assertEquals("500.00 R$", FinanceFormat.formatApartmentAmount(
+                500.0, "BRL", null, null));
+        assertEquals("500.00", FinanceFormat.formatApartmentAmount(
+                500.0, null, null, null));
+    }
+
+    @Test
+    public void preformattedAmountReformattedToApartmentCurrency() {
+        // lastRent/balance strings must not leak their own currency.
+        assertEquals("500.00 \u20AC", FinanceFormat.formatPreformattedAmount(
+                "500.00 PLN", "EUR", "IE"));
+        assertEquals("-123.40 R$", FinanceFormat.formatPreformattedAmount(
+                "-123,40 PLN", null, "BR"));
+        // No apartment currency/country: shown as sent.
+        assertEquals("500.00 PLN", FinanceFormat.formatPreformattedAmount(
+                "500.00 PLN", null, null));
+        assertEquals("-", FinanceFormat.formatPreformattedAmount(
+                null, "EUR", "IE"));
+        assertEquals("not-a-number", FinanceFormat.formatPreformattedAmount(
+                "not-a-number", "EUR", "IE"));
+    }
+
+    @Test
+    public void advanceRowShowsPaymentIssuedAndStatus() {
+        Finances finances = gson.fromJson(
+                "{\"advancePayments\":[{\"amount\":500,\"currency\":\"EUR\","
+                        + "\"paymentDate\":\"2026-11-15T00:00:00\","
+                        + "\"issuedDate\":\"2026-11-01T00:00:00\","
+                        + "\"status\":\"Issued\"}]}",
+                Finances.class);
+        assertEquals("2026-11-15 00:00:00\nIssued: 2026-11-01 00:00:00\nStatus: Issued",
+                FinanceFormat.formatAdvanceRowText(
+                        finances.advancePayments.get(0), "Issued", "Status"));
+        assertEquals("-", FinanceFormat.formatAdvanceRowText(
+                null, "Issued", "Status"));
+
+        Finances.AdvancePayment bare = new Finances.AdvancePayment();
+        bare.paymentDate = "2026-11-15T00:00:00";
+        assertEquals("2026-11-15 00:00:00",
+                FinanceFormat.formatAdvanceRowText(bare, "Issued", "Status"));
+    }
+
+    @Test
     public void missingValuesDoNotCrash() {
         assertEquals("-", FinanceFormat.formatDate(null));
         assertEquals("-", FinanceFormat.formatDate(""));
