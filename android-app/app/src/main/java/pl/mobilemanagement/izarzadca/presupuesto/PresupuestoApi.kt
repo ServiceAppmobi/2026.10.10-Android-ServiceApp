@@ -121,13 +121,7 @@ object PresupuestoApi {
     ): PaymentIntentData = withContext(Dispatchers.IO) {
         val json = post(
             context, "Presupuesto/CreatePaymentIntent",
-            mapOf(
-                "package" to packageName,
-                "country" to country,
-                "emailCompany" to emailCompany,
-                "emailClient" to emailClient,
-                "document" to document
-            )
+            paymentBody(packageName, country, emailCompany, emailClient, document)
         )
         val clientSecret = json.str("clientSecret")
             ?: throw IOException("El servidor no devolvió el pago de Stripe. Inténtalo de nuevo.")
@@ -152,23 +146,74 @@ object PresupuestoApi {
     ): ConfirmResult = withContext(Dispatchers.IO) {
         val json = post(
             context, "Presupuesto/ConfirmPayment",
-            mapOf(
-                "paymentIntentId" to paymentIntentId,
-                "package" to packageName,
-                "country" to country,
-                "emailCompany" to emailCompany,
-                "emailClient" to emailClient,
-                "document" to document
-            )
+            paymentBody(packageName, country, emailCompany, emailClient, document) +
+                ("paymentIntentId" to paymentIntentId)
         )
         val status = json.str("status")
         ConfirmResult(
-            paid = json.bool("paid") || status.equals("succeeded", ignoreCase = true),
+            paid = json.bool("paid") || status.equals("succeeded", ignoreCase = true) ||
+                status.equals("paid", ignoreCase = true),
             status = status,
             transactionId = json.str("transactionId") ?: json.str("paymentIntentId") ?: paymentIntentId,
-            documentSent = json.bool("documentSent") || json.bool("sent"),
+            documentSent = json.bool("documentSent") || json.bool("emailSent") || json.bool("sent"),
             message = json.str("message")
         )
+    }
+
+
+    /**
+     * Request body with every alias the backend accepts (plan/tier/package,
+     * companyEmail/emailCompany, ...), so Android, iOS and the backend
+     * contract stay interchangeable.
+     */
+    private fun paymentBody(
+        packageName: String, country: String,
+        emailCompany: String, emailClient: String,
+        document: Map<String, Any?>
+    ): Map<String, Any?> = mapOf(
+        "package" to packageName,
+        "plan" to packageName.lowercase(Locale.ROOT),
+        "tier" to packageName.lowercase(Locale.ROOT),
+        "documentCount" to if (packageName.equals("completo", true)) 3 else 1,
+        "country" to country,
+        "countryCode" to countryCode(country),
+        "emailCompany" to emailCompany,
+        "companyEmail" to emailCompany,
+        "emailClient" to emailClient,
+        "clientEmail" to emailClient,
+        "documentNumber" to document["docNumber"],
+        "trade" to document["trade"],
+        "document" to document
+    ) + document
+
+
+    /** ISO code for the Presupuesto countries (iOS contract countryCode). */
+    private fun countryCode(country: String): String = when (country.trim().lowercase(Locale.ROOT)) {
+        "argentina" -> "AR"
+        "brasil", "brazil" -> "BR"
+        "bolivia" -> "BO"
+        "chile" -> "CL"
+        "colombia" -> "CO"
+        "perú", "peru" -> "PE"
+        "ecuador" -> "EC"
+        "paraguay" -> "PY"
+        "uruguay" -> "UY"
+        "venezuela" -> "VE"
+        "guyana" -> "GY"
+        "suriname" -> "SR"
+        else -> ""
+    }
+
+    /** Best-effort cancel of an unpaid intent when PaymentSheet is abandoned. */
+    suspend fun cancelPayment(context: Context, paymentIntentId: String) {
+        withContext(Dispatchers.IO) {
+            try {
+                post(context, "Presupuesto/CancelPayment",
+                    mapOf("paymentIntentId" to paymentIntentId))
+            } catch (_: Exception) {
+                // Abandoned intents expire on Stripe's side; never block the UI.
+            }
+        }
     }
 
     private fun priceInfo(json: JsonObject?): PriceInfo? {
