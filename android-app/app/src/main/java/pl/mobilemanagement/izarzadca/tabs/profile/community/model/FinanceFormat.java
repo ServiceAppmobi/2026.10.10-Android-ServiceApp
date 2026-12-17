@@ -244,6 +244,21 @@ public final class FinanceFormat {
         if (rawDate == null || rawDate.trim().isEmpty()) {
             return "-";
         }
+        Date date = parseDate(rawDate);
+        return date != null
+                ? new SimpleDateFormat(DISPLAY_FORMAT, Locale.US).format(date)
+                : rawDate.trim();
+    }
+
+    /**
+     * Server date string as a Date, or null when missing or in no
+     * known format. Used by the monthly Finances chart to bucket
+     * advance payments/payments by calendar month.
+     */
+    public static Date parseDate(String rawDate) {
+        if (rawDate == null || rawDate.trim().isEmpty()) {
+            return null;
+        }
         String text = rawDate.trim();
         // Newtonsoft can send up to 7 fractional digits; SSS reads
         // the whole number as milliseconds, so keep only 3.
@@ -254,12 +269,12 @@ public final class FinanceFormat {
             try {
                 Date date = parser.parse(normalized);
                 if (date != null) {
-                    return new SimpleDateFormat(DISPLAY_FORMAT, Locale.US).format(date);
+                    return date;
                 }
             } catch (ParseException ignored) {
                 // try the next known server format
             }
         }
-        return text;
+        return null;
     }
 }
