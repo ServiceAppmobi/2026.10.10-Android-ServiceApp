@@ -266,8 +266,8 @@ class HomeTabFragment : TabFragment() {
                 if (mainActivityViewModel.selectedApartment.value?.isTenant == true)
                     viewModel.setOptionByIndex(HomeTabViewModel.Balance.BALANCE.ordinal)
 
-                binding.paymentHistory.isVisible = it.payments.isNotEmpty()
-                binding.viewAll.isVisible = it.payments.isNotEmpty()
+                binding.paymentHistory.isVisible = it.payments.orEmpty().isNotEmpty()
+                binding.viewAll.isVisible = it.payments.orEmpty().isNotEmpty()
             }
         }
         viewModel.selectedOption.observe(viewLifecycleOwner) {

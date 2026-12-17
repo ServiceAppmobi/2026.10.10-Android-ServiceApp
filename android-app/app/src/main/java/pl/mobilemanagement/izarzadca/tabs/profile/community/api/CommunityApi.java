@@ -13,6 +13,7 @@ import pl.mobilemanagement.izarzadca.tabs.profile.community.model.GetRents;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.model.RegisterFailureReport;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.model.RentBalance;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.model.GetEmails;
+import pl.mobilemanagement.izarzadca.tabs.profile.community.model.Finances;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
 import retrofit2.http.POST;
@@ -41,6 +42,11 @@ public interface CommunityApi {
 
     @GET("finance/GetPaidRents")
     public Observable<List<GetPaidRents>> getPaidRents();
+
+    // Balance + advance payments + apartment payments in one payload
+    // for the Finances Balance/Payments tabs.
+    @GET("Finance/GetFinances")
+    public Observable<Finances> getFinances();
 
 
     @GET("community/GetAnnouncements")

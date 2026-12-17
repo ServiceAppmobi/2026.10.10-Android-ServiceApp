@@ -27,9 +27,13 @@ public final class DateUtil {
     }
 
     public static Date getDateFromServerFormat(String dateString) {
+        if (dateString == null || dateString.trim().isEmpty())
+            return new Date();
         SimpleDateFormat simpleDateFormat = new SimpleDateFormat(SERVER_FORMAT, Locale.getDefault());
         try {
-            return simpleDateFormat.parse(dateString);
+            Date parsed = simpleDateFormat.parse(dateString);
+            if (parsed != null)
+                return parsed;
         } catch (ParseException e) {
             e.printStackTrace();
         }

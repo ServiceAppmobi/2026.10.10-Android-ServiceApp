@@ -1,0 +1,106 @@
+package pl.mobilemanagement.izarzadca.tabs.profile.community.model;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+
+import org.junit.Test;
+
+import java.util.TimeZone;
+
+/**
+ * Finance/GetFinances parsing/formatting: ISO dates must survive
+ * the app Gson date format ("dd-MM-yyyy HH:mm:ss") because the
+ * model keeps them as strings, and missing values must not crash.
+ */
+public class FinancesTest {
+
+    // Same date format ApplicationModule gives the app Gson.
+    private final Gson gson = new GsonBuilder()
+            .setDateFormat("dd-MM-yyyy' 'HH:mm:ss")
+            .create();
+
+    @Test
+    public void parsesGetFinancesPayload() {
+        String json = "{"
+                + "\"apartmentId\":\"abc\","
+                + "\"apartmentName\":\"A1\","
+                + "\"balanceAmount\":-123.4,"
+                + "\"currency\":\"PLN\","
+                + "\"balance\":\"-123.40 PLN\","
+                + "\"lastRent\":{\"amount\":\"500.00 PLN\","
+                + "\"createDate\":\"2026-11-01T00:00:00\","
+                + "\"paymentDate\":\"2026-11-15T00:00:00\"},"
+                + "\"advancePayments\":[{"
+                + "\"amount\":500,\"currency\":\"PLN\","
+                + "\"paymentDate\":\"2026-11-15T00:00:00\","
+                + "\"issuedDate\":\"2026-11-01T00:00:00\","
+                + "\"dueDate\":null,\"paymentDays\":14,\"status\":\"Issued\"}],"
+                + "\"payments\":[{"
+                + "\"amount\":250.5,\"currency\":\"PLN\","
+                + "\"date\":\"2026-11-10T12:30:00\","
+                + "\"payerName\":\"Jan Kowalski\",\"paymentType\":\"Transfer\"}]"
+                + "}";
+
+        Finances finances = gson.fromJson(json, Finances.class);
+
+        assertEquals("-123.40 PLN", FinanceFormat.formattedBalance(finances));
+        assertEquals("500.00 PLN", finances.lastRent.amount);
+        assertEquals(1, finances.advancePayments.size());
+        assertEquals("500.00 PLN", FinanceFormat.formatAmount(
+                finances.advancePayments.get(0).amount,
+                finances.advancePayments.get(0).currency));
+        assertNull(finances.advancePayments.get(0).dueDate);
+        assertEquals(1, finances.payments.size());
+        assertEquals("Jan Kowalski", finances.payments.get(0).payerName);
+        assertEquals("250.50 PLN", FinanceFormat.formatAmount(
+                finances.payments.get(0).amount,
+                finances.payments.get(0).currency));
+    }
+
+    @Test
+    public void formatsIsoAndLegacyDates() {
+        assertEquals("2026-11-15 00:00:00",
+                FinanceFormat.formatDate("2026-11-15T00:00:00"));
+        assertEquals("2026-11-15 00:00:00",
+                FinanceFormat.formatDate("2026-11-15"));
+        assertEquals("2026-11-15 10:20:30",
+                FinanceFormat.formatDate("15-11-2026 10:20:30"));
+        // 7 fractional digits must not overflow into the seconds.
+        assertEquals("2026-11-15 10:20:30",
+                FinanceFormat.formatDate("2026-11-15T10:20:30.1234567"));
+    }
+
+    @Test
+    public void formatsOffsetDatesInLocalTime() {
+        TimeZone original = TimeZone.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Europe/Warsaw"));
+            assertEquals("2026-11-15 01:00:00",
+                    FinanceFormat.formatDate("2026-11-15T00:00:00Z"));
+        } finally {
+            TimeZone.setDefault(original);
+        }
+    }
+
+    @Test
+    public void missingValuesDoNotCrash() {
+        assertEquals("-", FinanceFormat.formatDate(null));
+        assertEquals("-", FinanceFormat.formatDate(""));
+        assertEquals("not-a-date", FinanceFormat.formatDate("not-a-date"));
+        assertEquals("-", FinanceFormat.formatAmount(null, "PLN"));
+        assertEquals("10.00", FinanceFormat.formatAmount(10.0, null));
+        assertEquals("-", FinanceFormat.formattedBalance(null));
+
+        Finances finances = gson.fromJson(
+                "{\"balanceAmount\":null,\"balance\":\"7.00 PLN\","
+                        + "\"advancePayments\":null,\"payments\":null}",
+                Finances.class);
+        assertEquals("7.00 PLN", FinanceFormat.formattedBalance(finances));
+        assertTrue(finances.advancePayments == null);
+        assertTrue(finances.payments == null);
+    }
+}

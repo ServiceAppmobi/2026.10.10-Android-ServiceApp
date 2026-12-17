@@ -2,12 +2,18 @@
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     style="@style/orderRowStyle"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:background="?android:attr/selectableItemBackground"
     android:orientation="vertical">
 
+    <!-- Scrollable so the advance payments list below the existing
+         cards stays reachable; the cards themselves are unchanged. -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
 
     <LinearLayout
+        android:id="@+id/bills_summary_content"
         android:orientation="vertical"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -142,5 +148,7 @@
         </LinearLayout>
 
     </LinearLayout>
+
+    </ScrollView>
 
 </RelativeLayout>

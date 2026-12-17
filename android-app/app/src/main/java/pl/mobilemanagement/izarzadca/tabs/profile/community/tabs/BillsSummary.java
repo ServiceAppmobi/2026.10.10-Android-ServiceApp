@@ -5,15 +5,20 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TableLayout;
+import android.widget.TableRow;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 
 import org.jetbrains.annotations.NotNull;
 
-import java.text.Format;
-import java.text.SimpleDateFormat;
+import java.util.Collections;
+import java.util.List;
 
 import javax.inject.Inject;
 
@@ -25,13 +30,17 @@ import pl.mobilemanagement.izarzadca.databinding.BillsSummaryFrameBinding;
 import pl.mobilemanagement.izarzadca.tabs.myorders.tabs.accepted.view.CloseOrderClickListener;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.api.CommunityApi;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.di.DaggerMyCommunityComponent;
-import pl.mobilemanagement.izarzadca.tabs.profile.community.model.RentBalance;
+import pl.mobilemanagement.izarzadca.tabs.profile.community.model.FinanceFormat;
+import pl.mobilemanagement.izarzadca.tabs.profile.community.model.Finances;
 import rx.Observable;
 import rx.Subscription;
 import rx.schedulers.Schedulers;
 
 /**
  * Created by katak on 10.01.2017.
+ *
+ * Balance tab: apartment balance, last advance payment and the
+ * advance payments list, all from Finance/GetFinances.
  */
 
 public class BillsSummary extends TitledTabFragment implements CloseOrderClickListener {
@@ -44,6 +53,8 @@ public class BillsSummary extends TitledTabFragment implements CloseOrderClickLi
     TextView TcreateDate;
     TextView TpaymentDate;
     TextView TserviceDetailsB;
+    LinearLayout billsSummaryContent;
+    TableLayout advancePaymentsTable;
 
     private Subscription fetchSubscription;
 
@@ -70,54 +81,131 @@ public class BillsSummary extends TitledTabFragment implements CloseOrderClickLi
     public void onResume() {
         Log.i("BillsSummary", "onResume");
         super.onResume();
-        fetchSubscription = getRentBalance().subscribe();
+        fetchSubscription = getFinances().subscribe();
     }
 
-    public Observable<RentBalance> getRentBalance() {
-        return communityApi.getRentBalance()
+    @Override
+    public void onPause() {
+        if (fetchSubscription != null && !fetchSubscription.isUnsubscribed()) {
+            fetchSubscription.unsubscribe();
+        }
+        super.onPause();
+    }
+
+    public Observable<Finances> getFinances() {
+        return communityApi.getFinances()
                 .doOnNext(this::setData)
                 .doOnError(this::showConnectionError)
                 .onErrorResumeNext(throwable -> Observable.empty())
                 .subscribeOn(Schedulers.io());
     }
 
-    private void setData(RentBalance rentBalance) {
+    private void setData(Finances finances) {
         Log.i("BillsSummary", "setData");
-        Log.i("BillsSummary", String.valueOf(rentBalance.balance));
 
         Handler txtsettext = new Handler(Looper.getMainLooper());
         txtsettext.post(() -> {
-
-            serviceDetailsPay.setText(rentBalance.balance);
-
-            if (rentBalance.balance.toLowerCase().contains("-"))
-                serviceDetailsPay.setTextColor(Color.RED);
-
-            Format formatter = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
-
-            if (rentBalance.lastRent != null) {
-                String createDate = "-";
-                String paymentDate = "-";
-                if (rentBalance.lastRent.createDate != null) {
-                    createDate = formatter.format(rentBalance.lastRent.createDate);
-                }
-                if (rentBalance.lastRent.paymentDate != null) {
-                    paymentDate = formatter.format(rentBalance.lastRent.paymentDate);
-                }
-                TcreateDate.setText(createDate);
-                TpaymentDate.setText(paymentDate);
-
-                TserviceDetailsB.setText(rentBalance.lastRent.amount);
+            if (serviceDetailsPay == null || TcreateDate == null
+                    || TpaymentDate == null || TserviceDetailsB == null) {
+                return;
             }
+
+            serviceDetailsPay.setText(FinanceFormat.formattedBalance(finances));
+            boolean negative = finances != null && finances.balanceAmount != null
+                    && finances.balanceAmount < 0;
+            serviceDetailsPay.setTextColor(negative
+                    ? Color.RED
+                    : ContextCompat.getColor(serviceDetailsPay.getContext(), R.color.light_blue));
+
+            List<Finances.AdvancePayment> advancePayments = finances != null
+                    && finances.advancePayments != null
+                    ? finances.advancePayments
+                    : Collections.emptyList();
+
+            // The last-payment card keeps showing the last advance;
+            // without a lastRent summary it falls back to the newest
+            // advance payment (the list is newest first).
+            if (finances != null && finances.lastRent != null) {
+                TcreateDate.setText(FinanceFormat.formatDate(finances.lastRent.createDate));
+                TpaymentDate.setText(FinanceFormat.formatDate(finances.lastRent.paymentDate));
+                TserviceDetailsB.setText(finances.lastRent.amount != null
+                        && !finances.lastRent.amount.trim().isEmpty()
+                        ? finances.lastRent.amount.trim()
+                        : "-");
+            } else if (!advancePayments.isEmpty() && advancePayments.get(0) != null) {
+                Finances.AdvancePayment lastAdvance = advancePayments.get(0);
+                TcreateDate.setText(FinanceFormat.formatDate(lastAdvance.issuedDate));
+                TpaymentDate.setText(FinanceFormat.formatDate(lastAdvance.paymentDate));
+                TserviceDetailsB.setText(FinanceFormat.formatAmount(
+                        lastAdvance.amount,
+                        lastAdvance.currency != null ? lastAdvance.currency : finances.currency));
+            } else {
+                TcreateDate.setText("-");
+                TpaymentDate.setText("-");
+                TserviceDetailsB.setText("-");
+            }
+
+            setAdvancePayments(advancePayments,
+                    finances != null ? finances.currency : null);
         });
+    }
+
+    // Every advance payment as a row under the existing cards, in
+    // the table_row styling the Payments tab already uses: payment
+    // date on the left, amount with currency on the right.
+    private void setAdvancePayments(List<Finances.AdvancePayment> advancePayments,
+                                    String apartmentCurrency) {
+        if (billsSummaryContent == null) {
+            return;
+        }
+        if (advancePaymentsTable != null) {
+            billsSummaryContent.removeView(advancePaymentsTable);
+            advancePaymentsTable = null;
+        }
+        if (advancePayments.isEmpty()) {
+            return;
+        }
+
+        TableLayout table = new TableLayout(billsSummaryContent.getContext());
+        float density = billsSummaryContent.getResources().getDisplayMetrics().density;
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                (int) (300 * density), LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.gravity = Gravity.CENTER_HORIZONTAL;
+        params.topMargin = (int) (16 * density);
+        table.setLayoutParams(params);
+
+        for (Finances.AdvancePayment advancePayment : advancePayments) {
+            if (advancePayment == null) {
+                continue;
+            }
+            TableRow row = (TableRow) View.inflate(billsSummaryContent.getContext(), R.layout.table_row, null);
+            TextView rowOne = row.findViewById(R.id.row_one);
+            TextView rowTwo = row.findViewById(R.id.row_two);
+            if (rowOne != null) {
+                rowOne.setText(FinanceFormat.formatDate(advancePayment.paymentDate));
+            }
+            if (rowTwo != null) {
+                rowTwo.setText(FinanceFormat.formatAmount(
+                        advancePayment.amount,
+                        advancePayment.currency != null
+                                ? advancePayment.currency : apartmentCurrency));
+            }
+            table.addView(row);
+        }
+
+        advancePaymentsTable = table;
+        billsSummaryContent.addView(table);
     }
 
 
     public void showConnectionError(Throwable message) {
-        serviceDetailsPay.setText("Wystąpił błąd połączenia");
         Log.e("BillsSummary", "showConnectionError");
         Log.e("BillsSummary", String.valueOf(message));
-
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (serviceDetailsPay != null) {
+                serviceDetailsPay.setText("Wystąpił błąd połączenia");
+            }
+        });
     }
 
     @Override
@@ -130,6 +218,7 @@ public class BillsSummary extends TitledTabFragment implements CloseOrderClickLi
         TcreateDate = binding.biillsSummary1;
         TpaymentDate = binding.biillsSummary2;
         TserviceDetailsB = binding.serviceDetailsB;
+        billsSummaryContent = binding.billsSummaryContent;
     }
 
 
