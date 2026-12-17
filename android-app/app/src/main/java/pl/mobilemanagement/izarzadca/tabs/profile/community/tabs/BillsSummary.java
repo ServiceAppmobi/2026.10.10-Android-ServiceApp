@@ -128,17 +128,16 @@ public class BillsSummary extends TitledTabFragment implements CloseOrderClickLi
             if (finances != null && finances.lastRent != null) {
                 TcreateDate.setText(FinanceFormat.formatDate(finances.lastRent.createDate));
                 TpaymentDate.setText(FinanceFormat.formatDate(finances.lastRent.paymentDate));
-                TserviceDetailsB.setText(finances.lastRent.amount != null
-                        && !finances.lastRent.amount.trim().isEmpty()
-                        ? finances.lastRent.amount.trim()
-                        : "-");
+                TserviceDetailsB.setText(FinanceFormat.formatPreformattedAmount(
+                        finances.lastRent.amount,
+                        finances.currency, finances.country));
             } else if (!advancePayments.isEmpty() && advancePayments.get(0) != null) {
                 Finances.AdvancePayment lastAdvance = advancePayments.get(0);
                 TcreateDate.setText(FinanceFormat.formatDate(lastAdvance.issuedDate));
                 TpaymentDate.setText(FinanceFormat.formatDate(lastAdvance.paymentDate));
-                TserviceDetailsB.setText(FinanceFormat.formatAmount(
-                        lastAdvance.amount,
-                        lastAdvance.currency != null ? lastAdvance.currency : finances.currency));
+                TserviceDetailsB.setText(FinanceFormat.formatApartmentAmount(
+                        lastAdvance.amount, lastAdvance.currency,
+                        finances.currency, finances.country));
             } else {
                 TcreateDate.setText("-");
                 TpaymentDate.setText("-");
@@ -146,24 +145,25 @@ public class BillsSummary extends TitledTabFragment implements CloseOrderClickLi
             }
 
             setAdvancePayments(advancePayments,
-                    finances != null ? finances.currency : null);
+                    finances != null ? finances.currency : null,
+                    finances != null ? finances.country : null);
         });
     }
 
-    // Every advance payment as a row under the existing cards, in
-    // the table_row styling the Payments tab already uses: payment
-    // date on the left, amount with currency on the right.
+    // Generated Advance Pay for the apartment: every advance
+    // payment as a row below the balance cards, in the table_row
+    // styling the Payments tab already uses. Left cell: payment
+    // date, issued date and status; right cell: amount in the
+    // apartment currency. An empty list shows an empty-state row
+    // under the same header instead of disappearing.
     private void setAdvancePayments(List<Finances.AdvancePayment> advancePayments,
-                                    String apartmentCurrency) {
+                                    String apartmentCurrency, String country) {
         if (billsSummaryContent == null) {
             return;
         }
         if (advancePaymentsTable != null) {
             billsSummaryContent.removeView(advancePaymentsTable);
             advancePaymentsTable = null;
-        }
-        if (advancePayments.isEmpty()) {
-            return;
         }
 
         TableLayout table = new TableLayout(billsSummaryContent.getContext());
@@ -174,29 +174,50 @@ public class BillsSummary extends TitledTabFragment implements CloseOrderClickLi
         params.topMargin = (int) (16 * density);
         table.setLayoutParams(params);
 
+        table.addView(advanceRow(
+                billsSummaryContent.getContext()
+                        .getString(R.string.bills_advance_payments), ""));
+
+        boolean hasAdvancePayment = false;
         for (Finances.AdvancePayment advancePayment : advancePayments) {
             if (advancePayment == null) {
                 continue;
             }
-            TableRow row = (TableRow) View.inflate(billsSummaryContent.getContext(), R.layout.table_row, null);
-            TextView rowOne = row.findViewById(R.id.row_one);
-            TextView rowTwo = row.findViewById(R.id.row_two);
-            if (rowOne != null) {
-                rowOne.setText(FinanceFormat.formatDate(advancePayment.paymentDate));
-            }
-            if (rowTwo != null) {
-                rowTwo.setText(FinanceFormat.formatAmount(
-                        advancePayment.amount,
-                        advancePayment.currency != null
-                                ? advancePayment.currency : apartmentCurrency));
-            }
-            table.addView(row);
+            hasAdvancePayment = true;
+            table.addView(advanceRow(
+                    FinanceFormat.formatAdvanceRowText(advancePayment,
+                            billsSummaryContent.getContext()
+                                    .getString(R.string.bills_advance_issued),
+                            billsSummaryContent.getContext()
+                                    .getString(R.string.bills_advance_status)),
+                    FinanceFormat.formatApartmentAmount(
+                            advancePayment.amount, advancePayment.currency,
+                            apartmentCurrency, country)));
+        }
+        if (!hasAdvancePayment) {
+            table.addView(advanceRow(
+                    billsSummaryContent.getContext()
+                            .getString(R.string.bills_advance_empty), ""));
         }
 
         advancePaymentsTable = table;
         billsSummaryContent.addView(table);
     }
 
+
+    private TableRow advanceRow(String leftText, String rightText) {
+        TableRow row = (TableRow) View.inflate(
+                billsSummaryContent.getContext(), R.layout.table_row, null);
+        TextView rowOne = row.findViewById(R.id.row_one);
+        TextView rowTwo = row.findViewById(R.id.row_two);
+        if (rowOne != null) {
+            rowOne.setText(leftText);
+        }
+        if (rowTwo != null) {
+            rowTwo.setText(rightText);
+        }
+        return row;
+    }
 
     public void showConnectionError(Throwable message) {
         Log.e("BillsSummary", "showConnectionError");

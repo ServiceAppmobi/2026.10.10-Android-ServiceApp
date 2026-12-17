@@ -111,6 +111,7 @@ public class BillsHistory extends TitledTabFragment implements CloseOrderClickLi
                 ? finances.payments
                 : Collections.emptyList();
         String apartmentCurrency = finances != null ? finances.currency : null;
+        String apartmentCountry = finances != null ? finances.country : null;
         Handler txtsettext = new Handler(Looper.getMainLooper());
 
         txtsettext.post(new Runnable() {
@@ -191,10 +192,9 @@ public class BillsHistory extends TitledTabFragment implements CloseOrderClickLi
                         holder.row1.setText(dateAndPayer);
                     }
                     if (holder.row2 != null) {
-                        holder.row2.setText(FinanceFormat.formatAmount(
-                                payment.amount,
-                                payment.currency != null
-                                        ? payment.currency : apartmentCurrency));
+                        holder.row2.setText(FinanceFormat.formatApartmentAmount(
+                                payment.amount, payment.currency,
+                                apartmentCurrency, apartmentCountry));
                     }
 
                     inflate.setTag(holder);

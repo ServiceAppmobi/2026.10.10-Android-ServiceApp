@@ -243,6 +243,10 @@
     <string name="bills_history_added">Created</string>
     <string name="bills_history_amount">Amount</string>
     <string name="bills_last_payment">Last payment</string>
+    <string name="bills_advance_payments">Advance payments</string>
+    <string name="bills_advance_empty">No advance payments</string>
+    <string name="bills_advance_issued">Issued</string>
+    <string name="bills_advance_status">Status</string>
     <string name="button_add">Report</string>
     <string name="category">Category</string>
     <string name="commulity_address">Address</string>

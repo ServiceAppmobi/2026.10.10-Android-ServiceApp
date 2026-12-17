@@ -15,7 +15,8 @@ import java.util.List;
  * sends ISO date-times, so Date fields would fail to parse.
  * FinanceFormat parses the strings safely for display.
  * Amounts are JSON numbers; only lastRent.amount is a preformatted
- * string ("123.45 PLN") with no currency field of its own.
+ * string with no currency field of its own, so FinanceFormat
+ * reformats it into the apartment currency/country above.
  */
 public class Finances implements Serializable {
     @SerializedName("apartmentId")
@@ -29,6 +30,11 @@ public class Finances implements Serializable {
 
     @SerializedName("currency")
     public String currency;
+
+    // Property country (e.g. "IE", "BR"); decides the currency
+    // when the currency code is missing or invalid.
+    @SerializedName(value = "country", alternate = {"countryCode"})
+    public String country;
 
     @SerializedName("balance")
     public String balance;
