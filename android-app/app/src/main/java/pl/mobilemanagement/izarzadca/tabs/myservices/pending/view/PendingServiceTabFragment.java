@@ -18,6 +18,7 @@ import javax.inject.Inject;
 
 import pl.mobilemanagement.izarzadca.App;
 import pl.mobilemanagement.izarzadca.R;
+import pl.mobilemanagement.izarzadca.common.model.api.BeginPaymentRequest;
 import pl.mobilemanagement.izarzadca.common.model.api.OrderId;
 import pl.mobilemanagement.izarzadca.common.user.profile.OrderAcceptCost;
 import pl.mobilemanagement.izarzadca.databinding.RecyclerViewFrameBinding;
@@ -321,7 +322,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     }
 
     private void getStripePaymentInformation() {
-        loadStripeInformationSubscriber = providerOrdersApi.getStripePaymentInformation()
+        loadStripeInformationSubscriber = providerOrdersApi.getStripePaymentInformation(new BeginPaymentRequest(selectedOrderId))
                 .compose(Rx.applySchedulers())
                 .doOnSubscribe(() -> earthlyDialog = ProgressHelper.showEarthly(getChildFragmentManager()))
                 .doOnUnsubscribe(() -> ProgressHelper.safeDismiss(earthlyDialog))
