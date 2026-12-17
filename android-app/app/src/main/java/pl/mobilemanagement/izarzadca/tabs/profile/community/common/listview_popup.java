@@ -159,12 +159,34 @@ public class listview_popup extends ArrayAdapter<listview_item> {
         if (weather.message != "FALSE" && weather.message != "MAGIA") {
             holder.pupupItem.setOnClickListener(v -> {
 
-                AlertDialog alertDialog = new AlertDialog.Builder(getContext()).create(); //Read Update
-                alertDialog.setTitle(weather.title);
-                //alertDialog.setMessage(weather.message);
-                WebView wv = new WebView(getContext());
+                // Received email message detail, restyled to the app
+                // style (grey-blue surface, white rounded card, bold
+                // navy wrapping title, blue gradient CLOSE button).
+                // Same title/body data and dismiss behaviour as before;
+                // only the presentation changed. This branch also
+                // renders announcement and failure-report bodies.
+                AlertDialog alertDialog = new AlertDialog.Builder(getContext()).create();
+                View dialogView = LayoutInflater.from(getContext())
+                        .inflate(R.layout.dialog_email_message, null);
+
+                TextView titleView = dialogView.findViewById(R.id.email_message_title);
+                titleView.setText(weather.title);
+
+                WebView wv = dialogView.findViewById(R.id.email_message_body);
+                // App sans font and navy text for the letter body,
+                // overriding serif fonts embedded in the email HTML;
+                // the message content itself is unchanged.
                 String webData =  "<!DOCTYPE html><head><meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\">"+
-                        "<title></title></head><body>"+
+                        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"+
+                        "<style>"+
+                        "@font-face{font-family:'Poppins';src:url('file:///android_res/font/poppins_regular.ttf');}"+
+                        "@font-face{font-family:'Poppins';font-weight:bold;src:url('file:///android_res/font/poppins_bold.ttf');}"+
+                        "html,body{margin:0;padding:0;background:#FFFFFF;box-sizing:border-box;}"+
+                        "body{font-family:'Poppins',sans-serif;color:#3C3C60;font-size:16px;line-height:1.5;padding:20px;word-wrap:break-word;}"+
+                        "body *{font-family:'Poppins',sans-serif !important;max-width:100%;}"+
+                        "img{max-width:100%;height:auto;}"+
+                        "a{color:#3F9CFF;}"+
+                        "</style><title></title></head><body>"+
                         weather.message+"</body></html>";
 
                 wv.loadData(webData, "text/html; charset=utf-8", "UTF-8");
@@ -177,13 +199,15 @@ public class listview_popup extends ArrayAdapter<listview_item> {
                     }
                 });
 
-                alertDialog.setView(wv);
+                alertDialog.setView(dialogView);
 
-                alertDialog.setButton(AlertDialog.BUTTON_NEGATIVE, getContext().getResources().getString(R.string.tab_close), (dialog, which) -> {
-                    dialog.dismiss();
-                });
+                dialogView.findViewById(R.id.email_message_close)
+                        .setOnClickListener(closeView -> alertDialog.dismiss());
 
-                alertDialog.show();  //<-- See This!
+                alertDialog.show();
+                if (alertDialog.getWindow() != null) {
+                    alertDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+                }
 
             });
         } else if (weather.message == "MAGIA") {
