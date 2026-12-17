@@ -112,6 +112,30 @@ public class FinancesTest {
     }
 
     @Test
+    public void countryWinsOverFallbackCurrency() {
+        // Backend sends its global fallback currency (CAD) plus the
+        // property country when it cannot map the country: the
+        // balance belongs to the property's country, not the
+        // fallback. The API sends country and countryCode together.
+        Finances ie = gson.fromJson(
+                "{\"balanceAmount\":123.4,\"currency\":\"CAD\","
+                        + "\"country\":\"Irlandia\",\"countryCode\":\"IE\"}",
+                Finances.class);
+        assertEquals("Irlandia", ie.country);
+        assertEquals("IE", ie.countryCode);
+        assertEquals("123.40 \u20AC", FinanceFormat.formattedBalance(ie));
+
+        // Same with the country name only, in Polish or Portuguese.
+        assertEquals("10.00 \u20AC",
+                FinanceFormat.formatAmount(10.0, "CAD", "Irlandia"));
+        assertEquals("10.00 R$",
+                FinanceFormat.formatAmount(10.0, "CAD", "Brasil"));
+        // No country sent: the API currency still decides.
+        assertEquals("10.00 CA$",
+                FinanceFormat.formatAmount(10.0, "CAD", null));
+    }
+
+    @Test
     public void missingOrInvalidCurrencyDegradesGracefully() {
         // Invalid code with no country: raw code text, no crash.
         assertEquals("10.00 EURO", FinanceFormat.formatAmount(10.0, "EURO", null));

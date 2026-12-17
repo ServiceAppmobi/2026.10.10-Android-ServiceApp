@@ -31,10 +31,23 @@ public class Finances implements Serializable {
     @SerializedName("currency")
     public String currency;
 
-    // Property country (e.g. "IE", "BR"); decides the currency
-    // when the currency code is missing or invalid.
-    @SerializedName(value = "country", alternate = {"countryCode"})
+    // Property country name as sent by the API (e.g. "Ireland",
+    // "Irlandia"); decides the currency together with countryCode.
+    // Kept separate from countryCode: the API sends both fields, and
+    // merging them into one field made the value depend on JSON
+    // field order.
+    @SerializedName("country")
     public String country;
+
+    // ISO country code of the property (e.g. "IE", "BR").
+    @SerializedName("countryCode")
+    public String countryCode;
+
+    /** Country code when sent, else the country name. */
+    public String effectiveCountry() {
+        return countryCode != null && !countryCode.trim().isEmpty()
+                ? countryCode : country;
+    }
 
     @SerializedName("balance")
     public String balance;

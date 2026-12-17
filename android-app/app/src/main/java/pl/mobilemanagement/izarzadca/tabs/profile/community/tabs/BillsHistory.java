@@ -111,7 +111,7 @@ public class BillsHistory extends TitledTabFragment implements CloseOrderClickLi
                 ? finances.payments
                 : Collections.emptyList();
         String apartmentCurrency = finances != null ? finances.currency : null;
-        String apartmentCountry = finances != null ? finances.country : null;
+        String apartmentCountry = finances != null ? finances.effectiveCountry() : null;
         Handler txtsettext = new Handler(Looper.getMainLooper());
 
         txtsettext.post(new Runnable() {
