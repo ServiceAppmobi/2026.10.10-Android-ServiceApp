@@ -247,6 +247,12 @@
     <string name="bills_advance_empty">No advance payments</string>
     <string name="bills_advance_issued">Issued</string>
     <string name="bills_advance_status">Status</string>
+    <string name="bills_chart_title">Finances chart</string>
+    <string name="bills_chart_months">%1$d MO</string>
+    <string name="bills_chart_advance">Advance</string>
+    <string name="bills_chart_tap_hint">Tap a bar to see the month details.</string>
+    <string name="bills_chart_tap_again">Tap the bar again to hide.</string>
+    <string name="bills_chart_empty">No data for this period</string>
     <string name="button_add">Report</string>
     <string name="category">Category</string>
     <string name="commulity_address">Address</string>
