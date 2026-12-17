@@ -79,7 +79,21 @@ class MainActivityViewModel @Inject constructor(
                     else UserType.APP_USER_WITH_PROPERTY
 
                 _userType.postValue(userType)
-            } catch(e: HttpException) {
+
+                // Load the first apartment's data right away: only
+                // posting it as selected left apartmentData empty
+                // until the user re-selected an apartment, so Home
+                // showed no balance/payments on first open. Skip the
+                // result if the user already picked another apartment.
+                if(apartmentList.isNotEmpty()) {
+                    val firstApartment = apartmentList[0]
+                    val apartmentData = homeApi.getHomeScreenData(firstApartment.id)
+                    val selectedId = _selectedApartment.value?.id
+                    if(selectedId == null || selectedId == firstApartment.id) {
+                        _apartmentData.postValue(apartmentData)
+                    }
+                }
+            } catch(e: Exception) {
                 e.printStackTrace()
             } finally {
                 _loading.postValue(false)
@@ -98,7 +112,7 @@ class MainActivityViewModel @Inject constructor(
                 _loading.postValue(true)
                 val apartmentData = homeApi.getHomeScreenData(apartment.id)
                 _apartmentData.postValue(apartmentData)
-            } catch(e: HttpException) {
+            } catch(e: Exception) {
                 e.printStackTrace()
             } finally {
                 _loading.postValue(false)

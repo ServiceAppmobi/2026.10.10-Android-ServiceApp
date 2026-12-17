@@ -25,9 +25,8 @@ import com.github.mikephil.charting.interfaces.datasets.IBarDataSet;
 
 import org.jetbrains.annotations.NotNull;
 
-import java.text.Format;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import javax.inject.Inject;
@@ -39,13 +38,17 @@ import pl.mobilemanagement.izarzadca.common.viewpager.TitledTabFragment;
 import pl.mobilemanagement.izarzadca.tabs.myorders.tabs.accepted.view.CloseOrderClickListener;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.api.CommunityApi;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.di.DaggerMyCommunityComponent;
-import pl.mobilemanagement.izarzadca.tabs.profile.community.model.GetPaidRents;
+import pl.mobilemanagement.izarzadca.tabs.profile.community.model.FinanceFormat;
+import pl.mobilemanagement.izarzadca.tabs.profile.community.model.Finances;
 import rx.Observable;
 import rx.Subscription;
 import rx.schedulers.Schedulers;
 
 /**
  * Created by katak on 10.01.2017.
+ *
+ * Payments tab: all payments for the apartment (amount with
+ * currency, date, payer) from Finance/GetFinances.
  */
 
 public class BillsHistory extends TitledTabFragment implements CloseOrderClickListener {
@@ -86,19 +89,35 @@ public class BillsHistory extends TitledTabFragment implements CloseOrderClickLi
         fetchSubscription = getCommunityInformation().subscribe();
     }
 
-    public Observable<List<GetPaidRents>> getCommunityInformation() {
-        return communityApi.getPaidRents()
+    @Override
+    public void onPause() {
+        if (fetchSubscription != null && !fetchSubscription.isUnsubscribed()) {
+            fetchSubscription.unsubscribe();
+        }
+        super.onPause();
+    }
+
+    public Observable<Finances> getCommunityInformation() {
+        return communityApi.getFinances()
                 .doOnNext(this::setData)
                 .doOnError(this::showConnectionError)
                 .onErrorResumeNext(throwable -> Observable.empty())
                 .subscribeOn(Schedulers.io());
     }
 
-    private void setData(List<GetPaidRents> getPaidRents) {
+    private void setData(Finances finances) {
+        List<Finances.ApartmentPayment> payments = finances != null
+                && finances.payments != null
+                ? finances.payments
+                : Collections.emptyList();
+        String apartmentCurrency = finances != null ? finances.currency : null;
         Handler txtsettext = new Handler(Looper.getMainLooper());
 
         txtsettext.post(new Runnable() {
             public void run() {
+                if (barChart == null || tblAddLayout == null || getContext() == null) {
+                    return;
+                }
                 barChart.setDrawBarShadow(false);
                 //barChart.setDrawValueAboveBar(true);
                 Description assad = new Description();
@@ -148,40 +167,42 @@ public class BillsHistory extends TitledTabFragment implements CloseOrderClickLi
                 List<BarEntry> yVals1 = new ArrayList<BarEntry>();
 
                 Listview_2 holder = new Listview_2();
-                ;
                 int i = 0;
-                Format formatter = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
-                ArrayList<BarEntry> entries = new ArrayList<>();
-                ArrayList<String> labels = new ArrayList<String>();
+                // onResume refetches; start from an empty table so
+                // rows are not duplicated on every visit.
+                tblAddLayout.removeAllViews();
 
-                for (GetPaidRents aaaa : getPaidRents) {
+                for (Finances.ApartmentPayment payment : payments) {
+                    if (payment == null) {
+                        continue;
+                    }
 
                     TableRow inflate = (TableRow) View.inflate(getContext(), R.layout.table_row, null);
 
                     holder.row1 = inflate.findViewById(R.id.row_one);
                     holder.row2 = inflate.findViewById(R.id.row_two);
-                    // holder.row3 = (TextView) inflate.findViewById(R.id.row_three);
-
-                    String createDate = "-";
-                    if (aaaa.createDate != null) {
-                        createDate = formatter.format(aaaa.createDate);
-                    }
 
                     if (holder.row1 != null) {
-                        holder.row1.setText(createDate);
+                        String dateAndPayer = FinanceFormat.formatDate(payment.date);
+                        if (payment.payerName != null && !payment.payerName.trim().isEmpty()) {
+                            dateAndPayer += "\n" + payment.payerName.trim();
+                        }
+                        holder.row1.setText(dateAndPayer);
                     }
                     if (holder.row2 != null) {
-                        holder.row2.setText(String.format("%.2f", Float.parseFloat(aaaa.amount)) + " PLN");
+                        holder.row2.setText(FinanceFormat.formatAmount(
+                                payment.amount,
+                                payment.currency != null
+                                        ? payment.currency : apartmentCurrency));
                     }
 
                     inflate.setTag(holder);
                     tblAddLayout.addView(inflate);
 
-                    yVals1.add(new BarEntry(i++, Float.parseFloat(aaaa.amount), aaaa.createDate));
-
-            /*        entries.add(new BarEntry(Float.parseFloat(aaaa.amount), i++));
-                    labels.add(aaaa.createDate+"D");*/
+                    if (payment.amount != null) {
+                        yVals1.add(new BarEntry(i++, payment.amount.floatValue(), payment.date));
+                    }
                 }
 
 
@@ -227,7 +248,7 @@ public class BillsHistory extends TitledTabFragment implements CloseOrderClickLi
         });
 
         Log.i("BillsHistory", "setData");
-        Log.i("BillsHistory", String.valueOf(getPaidRents));
+        Log.i("BillsHistory", String.valueOf(payments.size()));
     }
 
     public void showConnectionError(Throwable message) {
