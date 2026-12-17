@@ -155,7 +155,7 @@ object PresupuestoApi {
                 status.equals("paid", ignoreCase = true),
             status = status,
             transactionId = json.str("transactionId") ?: json.str("paymentIntentId") ?: paymentIntentId,
-            documentSent = json.bool("documentSent") || json.bool("sent"),
+            documentSent = json.bool("documentSent") || json.bool("emailSent") || json.bool("sent"),
             message = json.str("message")
         )
     }
@@ -172,10 +172,11 @@ object PresupuestoApi {
         document: Map<String, Any?>
     ): Map<String, Any?> = mapOf(
         "package" to packageName,
-        "plan" to packageName.uppercase(Locale.ROOT),
-        "tier" to packageName.uppercase(Locale.ROOT),
+        "plan" to packageName.lowercase(Locale.ROOT),
+        "tier" to packageName.lowercase(Locale.ROOT),
         "documentCount" to if (packageName.equals("completo", true)) 3 else 1,
         "country" to country,
+        "countryCode" to countryCode(country),
         "emailCompany" to emailCompany,
         "companyEmail" to emailCompany,
         "emailClient" to emailClient,
@@ -183,7 +184,25 @@ object PresupuestoApi {
         "documentNumber" to document["docNumber"],
         "trade" to document["trade"],
         "document" to document
-    )
+    ) + document
+
+
+    /** ISO code for the Presupuesto countries (iOS contract countryCode). */
+    private fun countryCode(country: String): String = when (country.trim().lowercase(Locale.ROOT)) {
+        "argentina" -> "AR"
+        "brasil", "brazil" -> "BR"
+        "bolivia" -> "BO"
+        "chile" -> "CL"
+        "colombia" -> "CO"
+        "perú", "peru" -> "PE"
+        "ecuador" -> "EC"
+        "paraguay" -> "PY"
+        "uruguay" -> "UY"
+        "venezuela" -> "VE"
+        "guyana" -> "GY"
+        "suriname" -> "SR"
+        else -> ""
+    }
 
     /** Best-effort cancel of an unpaid intent when PaymentSheet is abandoned. */
     suspend fun cancelPayment(context: Context, paymentIntentId: String) {
