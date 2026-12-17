@@ -45,6 +45,11 @@
             android:visible="false" />
 
         <item
+            android:id="@+id/meters"
+            android:alphabeticShortcut="t"
+            android:title="@string/meters_title" />
+
+        <item
             android:id="@+id/privacy_policy"
             android:alphabeticShortcut="x"
             android:title="@string/privacy_policy" />
