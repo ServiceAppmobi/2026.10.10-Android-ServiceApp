@@ -5,6 +5,7 @@ import java.util.Map;
 
 import pl.mobilemanagement.izarzadca.common.model.api.BraintreeCheckoutRequest;
 import pl.mobilemanagement.izarzadca.common.model.api.BraintreeCheckoutResult;
+import pl.mobilemanagement.izarzadca.common.model.api.BeginPaymentRequest;
 import pl.mobilemanagement.izarzadca.common.model.api.BraintreeToken;
 import pl.mobilemanagement.izarzadca.common.model.api.OrderId;
 import pl.mobilemanagement.izarzadca.tabs.myservices.common.api.model.CompleteOrderDetailsApiModel;
@@ -57,7 +58,7 @@ public interface ProviderOrdersApi {
     Observable<StripePaymentAnswer> payUsingPaymentMethod(@Path("paymentIntentId") String paymentIntentId);
 
     @POST("Payment/create-payment-intent")
-    Observable<StripePaymentModel> getStripePaymentInformation();
+    Observable<StripePaymentModel> getStripePaymentInformation(@Body BeginPaymentRequest request);
 
     @POST("Provider/RejectOrder")
     Observable<Void> rejectOrder(@Body OrderId orderId);
