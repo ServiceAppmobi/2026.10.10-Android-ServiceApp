@@ -3,6 +3,7 @@ package pl.mobilemanagement.izarzadca.receptionist
 import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
@@ -105,5 +106,45 @@ class ReceptionistApiTest {
     fun productionBaseUrlIsHttps() {
         assertTrue(ReceptionistApi.PRODUCTION_BASE_URL.startsWith("https://"))
         assertFalse(ReceptionistApi.PRODUCTION_BASE_URL.endsWith("/"))
+    }
+
+    @Test
+    fun loginTokenNormalizationNeverDoublesBearerPrefix() {
+        assertEquals("abc123", ReceptionistApi.normalizeLoginToken("abc123"))
+        assertEquals("abc123", ReceptionistApi.normalizeLoginToken("Bearer abc123"))
+        assertEquals("abc123", ReceptionistApi.normalizeLoginToken("bearer Bearer abc123"))
+        assertEquals("abc123", ReceptionistApi.normalizeLoginToken("\"Bearer abc123\""))
+        assertNull(ReceptionistApi.normalizeLoginToken(null))
+        assertNull(ReceptionistApi.normalizeLoginToken("  "))
+        assertNull(ReceptionistApi.normalizeLoginToken("Bearer "))
+    }
+
+    @Test
+    fun friendlyHttpMessageNeverShowsRawErrorCode() {
+        val prev = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale("en", "US"))
+            val auth = ReceptionistApi.friendlyHttpMessage(
+                401, "tenant_recovery_requires_login", "sign_in",
+                "Your sign-in has expired."
+            )
+            assertTrue(auth.contains("sign in again"))
+            assertFalse(auth.contains("tenant_recovery_requires_login"))
+            val retry = ReceptionistApi.friendlyHttpMessage(
+                503, "receptionist_unavailable", "retry", null
+            )
+            assertTrue(retry.contains("retry"))
+            assertFalse(retry.contains("receptionist_unavailable"))
+            assertEquals(
+                "HTTP 500",
+                ReceptionistApi.friendlyHttpMessage(500, "some_code", null, "some_code")
+            )
+            assertEquals(
+                "HTTP 400: Bad country",
+                ReceptionistApi.friendlyHttpMessage(400, null, null, "Bad country")
+            )
+        } finally {
+            Locale.setDefault(prev)
+        }
     }
 }
