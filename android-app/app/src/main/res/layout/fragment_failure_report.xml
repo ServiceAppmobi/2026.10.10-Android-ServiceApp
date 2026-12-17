@@ -3,14 +3,19 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/white"
     android:padding="16dp"
-    android:clipToPadding="false">
+    android:clipToPadding="false"
+    android:theme="@style/HomeScreenTheme">
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/subject"
         style="@style/StandardTextFieldStyle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:hint="@string/subject"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:startIconDrawable="@drawable/ic_subject">
 
@@ -18,11 +23,14 @@
             android:id="@+id/etSubject"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="@string/subject"
+            android:fontFamily="@font/poppins"
             android:imeOptions="actionNext"
             android:inputType="text"
             android:lines="1"
-            android:maxLines="1" />
+            android:maxLines="1"
+            android:singleLine="true"
+            android:textColor="@color/text1"
+            android:textSize="16sp" />
 
     </com.google.android.material.textfield.TextInputLayout>
 
@@ -32,6 +40,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
+        android:hint="@string/category"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/subject"
         app:startIconDrawable="@drawable/ic_category">
 
@@ -39,11 +50,14 @@
             android:id="@+id/etCategory"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="@string/category"
+            android:fontFamily="@font/poppins"
             android:imeOptions="actionNext"
             android:inputType="none"
             android:lines="1"
-            android:maxLines="1" />
+            android:maxLines="1"
+            android:singleLine="true"
+            android:textColor="@color/text1"
+            android:textSize="16sp" />
 
     </com.google.android.material.textfield.TextInputLayout>
 
@@ -53,6 +67,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
+        android:hint="@string/form_desc"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/category"
         app:startIconDrawable="@drawable/ic_pen">
 
@@ -60,23 +77,57 @@
             android:id="@+id/etDescription"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:fontFamily="@font/poppins"
             android:gravity="start|top"
-            android:hint="@string/form_desc"
             android:imeOptions="actionDone"
             android:inputType="textMultiLine"
             android:maxLines="6"
-            android:minLines="6" />
+            android:minLines="6"
+            android:textColor="@color/text1"
+            android:textSize="16sp" />
 
     </com.google.android.material.textfield.TextInputLayout>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/post_failure"
-        style="@style/GradientButtonStyle"
+    <LinearLayout
+        android:id="@+id/report_actions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_login_btn"
-        android:paddingVertical="10dp"
-        android:text="@string/post_failure"
-        app:layout_constraintBottom_toBottomOf="parent" />
+        android:layout_marginTop="16dp"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/cancel_report"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:layout_weight="1"
+            android:fontFamily="@font/poppins"
+            android:paddingVertical="10dp"
+            android:text="@string/send_cancel"
+            android:textAllCaps="false"
+            android:textColor="@color/main"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            app:backgroundTint="@color/white"
+            app:cornerRadius="10dp"
+            app:strokeColor="@color/main"
+            app:strokeWidth="1dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/post_failure"
+            style="@style/GradientButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/bg_login_btn"
+            android:paddingVertical="10dp"
+            android:text="@string/post_failure"
+            app:cornerRadius="10dp" />
+
+    </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

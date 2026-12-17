@@ -107,6 +107,7 @@ public class FailureReport extends TabFragment implements AdapterView.OnItemClic
 
         binding.etCategory.setOnItemClickListener(this);
         binding.postFailure.setOnClickListener(this);
+        binding.cancelReport.setOnClickListener(this);
     }
 
     private Validator validateInput() {
@@ -125,7 +126,12 @@ public class FailureReport extends TabFragment implements AdapterView.OnItemClic
 
     @Override
     public void onClick(View v) {
-        if (v == binding.postFailure) {
+        if (v == binding.cancelReport) {
+            // Parity with iOS NewFailureReportViewController.cancelButton (dismiss):
+            // leave without sending. This fragment is added to the back stack
+            // (MainActivity.startFix), so close(false) pops back to the previous screen.
+            close(false);
+        } else if (v == binding.postFailure) {
             Validator validator = validateInput();
             if (!validator.isValid()) {
                 ValidationErrorDialogHelper.show(getContext(), validator);
