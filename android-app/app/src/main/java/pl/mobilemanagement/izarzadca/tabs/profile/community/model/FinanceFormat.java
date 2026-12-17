@@ -12,8 +12,12 @@ import java.util.regex.Pattern;
  * Null-safe display formatting for the Finance/GetFinances payload.
  * Pure Java so it can be unit tested without Android.
  *
- * Currency always comes from the API: the payload currency code
- * first, then the property country (IE -> EUR, BR -> BRL). Nothing
+ * Currency always comes from the API: the property country first
+ * (IE -> EUR, BR -> BRL), then the payload currency code. The
+ * country wins over a disagreeing code because the backend sends
+ * its globally configured fallback currency (e.g. CAD) when it
+ * cannot map the country, and that fallback must not relabel a
+ * balance belonging to a property in another country. Nothing
  * is hardcoded; a missing or invalid currency/country degrades to
  * the raw code text, or to the bare amount when there is none.
  */
@@ -48,11 +52,11 @@ public final class FinanceFormat {
     }
 
     /**
-     * Amount with the API currency as a java.util.Currency symbol
-     * (EUR -> €, BRL -> R$, PLN -> PLN). When the currency code is
-     * missing or invalid the property country decides instead; when
-     * neither resolves, the raw currency text is shown, and with no
-     * currency text at all just the amount.
+     * Amount with the apartment currency as a java.util.Currency
+     * symbol (EUR -> €, BRL -> R$, PLN -> PLN). The property
+     * country decides when sent; otherwise the API currency code
+     * does. When neither resolves, the raw currency text is shown,
+     * and with no currency text at all just the amount.
      */
     public static String formatAmount(Double amount, String currency, String country) {
         if (amount == null) {
@@ -89,14 +93,15 @@ public final class FinanceFormat {
     }
 
     /**
-     * Symbol/code label for an API currency, falling back to the
-     * property country's currency, then to the raw currency text.
-     * Empty when neither currency nor country is usable.
+     * Symbol/code label for the apartment currency: the property
+     * country's currency when the country is known, else the API
+     * currency code, then the raw currency text. Empty when
+     * neither currency nor country is usable.
      */
     public static String currencyLabel(String currency, String country) {
-        Currency resolved = currencyForCode(currency);
+        Currency resolved = currencyForCountry(country);
         if (resolved == null) {
-            resolved = currencyForCountry(country);
+            resolved = currencyForCode(currency);
         }
         if (resolved != null) {
             // Locale.US keeps the label stable on every device:
@@ -135,8 +140,15 @@ public final class FinanceFormat {
         }
     }
 
-    // "IE"/"ie" as sent, or a full English country name ("Ireland",
-    // "Brazil") if the backend ever sends that instead of the code.
+    // "IE"/"ie" as sent, or a full country name if the backend
+    // sends that instead of the code. CRM country names are not
+    // necessarily English ("Irlandia", "Brasil"), so match the
+    // display name in the app's languages, not only English.
+    private static final Locale[] COUNTRY_NAME_LOCALES = {
+            Locale.US, new Locale("pl"), new Locale("pt"),
+            new Locale("es"), new Locale("de"), new Locale("fr")
+    };
+
     private static String countryCode(String country) {
         if (country == null || country.trim().isEmpty()) {
             return null;
@@ -146,9 +158,11 @@ public final class FinanceFormat {
             return text.toUpperCase(Locale.US);
         }
         for (String isoCountry : Locale.getISOCountries()) {
-            if (new Locale("", isoCountry)
-                    .getDisplayCountry(Locale.US).equalsIgnoreCase(text)) {
-                return isoCountry;
+            for (Locale locale : COUNTRY_NAME_LOCALES) {
+                if (new Locale("", isoCountry)
+                        .getDisplayCountry(locale).equalsIgnoreCase(text)) {
+                    return isoCountry;
+                }
             }
         }
         return null;
@@ -165,11 +179,11 @@ public final class FinanceFormat {
         }
         if (finances.balanceAmount != null) {
             return formatAmount(finances.balanceAmount,
-                    finances.currency, finances.country);
+                    finances.currency, finances.effectiveCountry());
         }
         if (finances.balance != null && !finances.balance.trim().isEmpty()) {
             return formatPreformattedAmount(finances.balance,
-                    finances.currency, finances.country);
+                    finances.currency, finances.effectiveCountry());
         }
         return "-";
     }

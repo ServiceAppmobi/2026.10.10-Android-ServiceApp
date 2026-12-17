@@ -146,14 +146,14 @@ public class BillsSummary extends TitledTabFragment implements CloseOrderClickLi
                 TpaymentDate.setText(FinanceFormat.formatDate(finances.lastRent.paymentDate));
                 TserviceDetailsB.setText(FinanceFormat.formatPreformattedAmount(
                         finances.lastRent.amount,
-                        finances.currency, finances.country));
+                        finances.currency, finances.effectiveCountry()));
             } else if (!advancePayments.isEmpty() && advancePayments.get(0) != null) {
                 Finances.AdvancePayment lastAdvance = advancePayments.get(0);
                 TcreateDate.setText(FinanceFormat.formatDate(lastAdvance.issuedDate));
                 TpaymentDate.setText(FinanceFormat.formatDate(lastAdvance.paymentDate));
                 TserviceDetailsB.setText(FinanceFormat.formatApartmentAmount(
                         lastAdvance.amount, lastAdvance.currency,
-                        finances.currency, finances.country));
+                        finances.currency, finances.effectiveCountry()));
             } else {
                 TcreateDate.setText("-");
                 TpaymentDate.setText("-");
@@ -164,7 +164,7 @@ public class BillsSummary extends TitledTabFragment implements CloseOrderClickLi
             setChart();
             setAdvancePayments(advancePayments,
                     finances != null ? finances.currency : null,
-                    finances != null ? finances.country : null);
+                    finances != null ? finances.effectiveCountry() : null);
         });
     }
 
@@ -186,7 +186,7 @@ public class BillsSummary extends TitledTabFragment implements CloseOrderClickLi
 
         android.content.Context context = billsSummaryContent.getContext();
         String currency = lastFinances != null ? lastFinances.currency : null;
-        String country = lastFinances != null ? lastFinances.country : null;
+        String country = lastFinances != null ? lastFinances.effectiveCountry() : null;
         List<FinanceChart.Month> months =
                 FinanceChart.monthly(lastFinances, chartAdvance, chartMonths);
         if (chartSelectedBar >= months.size()) {
@@ -382,7 +382,7 @@ public class BillsSummary extends TitledTabFragment implements CloseOrderClickLi
                         ? lastFinances.advancePayments
                         : Collections.emptyList(),
                 lastFinances != null ? lastFinances.currency : null,
-                lastFinances != null ? lastFinances.country : null);
+                lastFinances != null ? lastFinances.effectiveCountry() : null);
     }
 
     private int dp(int value) {
