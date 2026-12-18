@@ -34,7 +34,7 @@
             android:id="@+id/email_message_body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="120dp" />
+            android:minHeight="120dp" /> <!-- Keep the WebView element self-closing for valid Android layout XML. -->
 
     </androidx.cardview.widget.CardView>
 
