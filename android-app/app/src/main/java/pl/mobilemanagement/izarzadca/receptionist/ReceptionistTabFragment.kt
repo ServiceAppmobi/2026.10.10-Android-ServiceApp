@@ -200,7 +200,7 @@ class ReceptionistTabFragment : TabFragment() {
         titleRow.addView(makeBadge(statusText, if (mode == "manual") "#B45309" else "#047857", if (mode == "manual") "#FEF3C7" else "#D1FAE5"))
         headerCard.addView(titleRow)
 
-        val fwdNum = ReceptionistApi.getForwardingNumber(ctx) ?: "+19546338254"
+        val fwdNum = ReceptionistApi.getForwardingNumber(ctx)?.takeIf { it.isNotBlank() } ?: "Not configured"
         headerCard.addView(makeLabel("Voice: $voice • Twilio: $fwdNum", 12f, false, "#6B7280").apply {
             setPadding(0, dp(6), 0, dp(10))
         })
