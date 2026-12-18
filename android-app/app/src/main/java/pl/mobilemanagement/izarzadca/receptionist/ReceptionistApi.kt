@@ -15,6 +15,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.net.URI
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 
@@ -549,8 +550,15 @@ object ReceptionistApi {
 
     fun getTenantId(context: Context): String? = prefs(context).getString(KEY_TENANT_ID, null)
     fun getApiKey(context: Context): String? = prefs(context).getString(KEY_API_KEY, null)
-    fun getBaseUrl(context: Context): String =
-        prefs(context).getString(KEY_BASE_URL, PRODUCTION_BASE_URL) ?: PRODUCTION_BASE_URL
+    fun getBaseUrl(context: Context): String {
+        // Receptionist billing and the main ServiceApp payment APIs share the
+        // EU production backend. Migrate any persisted standalone/legacy host.
+        val stored = prefs(context).getString(KEY_BASE_URL, null)
+        if (stored != PRODUCTION_BASE_URL) {
+            prefs(context).edit().putString(KEY_BASE_URL, PRODUCTION_BASE_URL).apply()
+        }
+        return PRODUCTION_BASE_URL
+    }
 
     fun getVoiceName(context: Context): String =
         prefs(context).getString(KEY_VOICE_NAME, "Aoede") ?: "Aoede"
@@ -688,7 +696,7 @@ object ReceptionistApi {
         editor
             .putString(KEY_TENANT_ID, tenantId)
             .putString(KEY_API_KEY, apiKey)
-            .putString(KEY_BASE_URL, baseUrl.trimEnd('/'))
+            .putString(KEY_BASE_URL, PRODUCTION_BASE_URL)
             .apply()
     }
 
@@ -1030,6 +1038,30 @@ object ReceptionistApi {
             } else {
                 obj["url"] as? String ?: throw IOException("Missing checkout url")
             }
+        }
+    }
+
+    /** Brazil-only recurring PIX mandate through the same ServiceApp API. */
+    suspend fun pixAutomaticoCheckoutUrl(context: Context, plan: Plan): String = withContext(Dispatchers.IO) {
+        if (!deviceCountry().equals("BR", ignoreCase = true)) {
+            throw IOException("Pix Automático is available only in Brazil")
+        }
+        val body = mapOf(
+            "plan" to plan.id,
+            "country" to "BR"
+        )
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/billing/pix-automatico")
+                .post(jsonBody(gson.toJson(body))).build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
+            val obj = gson.fromJson(resp.body?.string(), Map::class.java)
+            val url = obj["url"] as? String ?: throw IOException("Missing Pix Automático checkout URL")
+            val parsed = URI(url)
+            if (parsed.scheme != "https" || parsed.host != "checkout.stripe.com") {
+                throw IOException("Invalid Stripe checkout URL")
+            }
+            url
         }
     }
 
