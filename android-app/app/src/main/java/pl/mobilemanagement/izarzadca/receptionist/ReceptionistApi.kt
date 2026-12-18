@@ -15,6 +15,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.net.URI
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 
@@ -1056,7 +1057,7 @@ object ReceptionistApi {
             if (!resp.isSuccessful) throw httpError(resp)
             val obj = gson.fromJson(resp.body?.string(), Map::class.java)
             val url = obj["url"] as? String ?: throw IOException("Missing Pix Automático checkout URL")
-            val parsed = Uri.parse(url)
+            val parsed = URI(url)
             if (parsed.scheme != "https" || parsed.host != "checkout.stripe.com") {
                 throw IOException("Invalid Stripe checkout URL")
             }
