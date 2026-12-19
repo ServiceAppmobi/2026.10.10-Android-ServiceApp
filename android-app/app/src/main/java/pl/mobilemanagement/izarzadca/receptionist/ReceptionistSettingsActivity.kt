@@ -50,9 +50,29 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         title = "Ustawienia AI Recepcjonistki"
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        if (intent?.data?.scheme == "serviceapp" && intent.data?.host == "calendar-connected") {
-            ReceptionistApi.setGoogleCalendarConnected(this, true)
-            Toast.makeText(this, "Google Calendar połączony.", Toast.LENGTH_LONG).show()
+        if (intent?.data?.scheme == "serviceapp") {
+            when (intent.data?.host) {
+                "calendar-connected" -> {
+                    ReceptionistApi.setGoogleCalendarConnected(this, true)
+                    Toast.makeText(this, "Google Calendar połączony.", Toast.LENGTH_LONG).show()
+                }
+                "billing-success" -> {
+                    Toast.makeText(this, "Weryfikuję płatność Stripe…", Toast.LENGTH_LONG).show()
+                    scope.launch {
+                        try {
+                            val usage = ReceptionistApi.getUsage(this@ReceptionistSettingsActivity)
+                            val active = usage.hasPaidPlan
+                            Toast.makeText(
+                                this@ReceptionistSettingsActivity,
+                                if (active) "Subskrypcja AI Receptionist aktywna." else "Płatność oczekuje na potwierdzenie.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } catch (e: Exception) {
+                            Toast.makeText(this@ReceptionistSettingsActivity, "Nie udało się sprawdzić płatności: ${e.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
         }
 
         selectedVoice = ReceptionistApi.getVoiceName(this)
