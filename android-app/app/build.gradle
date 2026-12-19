@@ -181,6 +181,7 @@ dependencies {
 //    implementation "com.stripe:stripeterminal:1.0.17"
 //    implementation 'com.stripe:stripe-android:16.9.0'
     implementation("com.stripe:stripe-android:20.52.0")
+    implementation "com.google.zxing:core:3.5.3"
 
     configurations.all {
         c -> c.resolutionStrategy.eachDependency {
