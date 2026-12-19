@@ -749,16 +749,11 @@ class ReceptionistTabFragment : TabFragment() {
                     }
 
                 if (isBrazil) {
-                    builder.setNegativeButton("Pay with PIX Automático") { _, _ ->
-                        val plan = plans.getOrNull(selected) ?: return@setNegativeButton
-                        scope?.launch {
-                            try {
-                                val url = ReceptionistApi.pixAutomaticoCheckoutUrl(ctx, plan)
-                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                            } catch (e: Exception) {
-                                Toast.makeText(ctx, "PIX Automático failed: ${e.message}", Toast.LENGTH_LONG).show()
-                            }
-                        }
+                    // The current EU WebService supports one-time PIX payments,
+                    // not recurring Pix Automático mandates. Route users through the
+                    // supported PIX QR flow instead of a nonexistent backend endpoint.
+                    builder.setNegativeButton("Pay with PIX") { _, _ ->
+                        showPixQrPlansDialog()
                     }
                     if (canCancel) {
                         builder.setNeutralButton(ReceptionistStrings.tr(
