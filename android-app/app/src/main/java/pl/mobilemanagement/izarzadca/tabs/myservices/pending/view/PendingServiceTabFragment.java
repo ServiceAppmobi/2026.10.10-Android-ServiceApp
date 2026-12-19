@@ -81,6 +81,8 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
 
     public Subscription checkoutSubscription;
 
+    private Subscription verifyAcceptanceSubscriber;
+
     public Subscription rejectSubscription;
 
     private PaymentSheet paymentSheet;
@@ -176,6 +178,11 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
 
     @Override
     public void onDestroyView() {
+        Rx.safeUnsubscribe(verifyAcceptanceSubscriber);
+        verifyAcceptanceSubscriber = null;
+        verifyingPix = false;
+        verifyingOrderId = null;
+        verifyingAcceptanceId = null;
         pixHandler.removeCallbacks(pixPollRunnable);
         if (pixDialog != null && pixDialog.isShowing()) pixDialog.dismiss();
         pixDialog = null;
@@ -616,7 +623,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                 .setView(content)
                 .setPositiveButton("Kopiuj kod", null)
                 .setNeutralButton("Sprawdź płatność", null)
-                .setNegativeButton("Zamknij", (dialog, which) -> cancelAcceptancePayment())
+                .setNegativeButton("Zamknij", null)
                 .create();
         pixDialog.setOnShowListener(dialog -> {
             pixDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
@@ -638,7 +645,8 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
         verifyingPix = true;
         verifyingOrderId = orderId;
         verifyingAcceptanceId = acceptanceId;
-        providerOrdersApi.verifyAcceptance(new ProviderOrdersApi.AcceptanceVerifyRequest(orderId, acceptanceId))
+        Rx.safeUnsubscribe(verifyAcceptanceSubscriber);
+        verifyAcceptanceSubscriber = providerOrdersApi.verifyAcceptance(new ProviderOrdersApi.AcceptanceVerifyRequest(orderId, acceptanceId))
                 .compose(Rx.applySchedulers())
                 .subscribe(result -> {
                     // Ignore a late response before touching the active checkout's guard.
@@ -651,7 +659,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                     if (Boolean.TRUE.equals(result.paid) || Boolean.TRUE.equals(result.accepted) ||
                             status.equals("paid") || status.equals("succeeded") || status.equals("active") ||
                             status.equals("accepted") || status.equals("completed")) {
-                        completeAcceptance(orderId, acceptanceId);
+                        if (isAdded() && getView() != null) completeAcceptance(orderId, acceptanceId);
                     } else if (showPendingMessage && isAdded()) {
                         Toast.makeText(requireContext(), "Płatność PIX nie została jeszcze potwierdzona.", Toast.LENGTH_SHORT).show();
                     }
@@ -669,7 +677,9 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
         pixHandler.removeCallbacks(pixPollRunnable);
         providerOrdersApi.cancelAcceptance(new ProviderOrdersApi.AcceptanceVerifyRequest(selectedOrderId, selectedAcceptanceId))
                 .compose(Rx.applySchedulers())
-                .subscribe(ignored -> fetchPendingService(), error -> Timber.e(error, "Cancel acceptance failed"));
+                .subscribe(ignored -> {
+                    if (isAdded() && getView() != null) fetchPendingService();
+                }, error -> Timber.e(error, "Cancel acceptance failed"));
     }
 
     private void completeAcceptance() {
