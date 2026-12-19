@@ -21,6 +21,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.stripe.android.PaymentConfiguration
+import com.stripe.android.paymentsheet.PaymentSheet
+import com.stripe.android.paymentsheet.PaymentSheetResult
+import pl.mobilemanagement.izarzadca.BuildConfig
 import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,10 +55,18 @@ class ReceptionistTabFragment : TabFragment() {
     private var demoPlayer: MediaPlayer? = null
     private var demoPlayingScenario: Int? = null
     private var demoScenario: Int = 0
+    private var receptionistPaymentSheet: PaymentSheet? = null
+    private var pendingSubscriptionPlan: ReceptionistApi.Plan? = null
+    private var pendingNativeSubscription: ReceptionistApi.NativeSubscription? = null
 
     override fun getIconResource(): Int = R.drawable.ic_receptionist
     override fun getTitleResource(): Int = R.string.receptionist_tab_title
     override fun getLayout(): Int = R.layout.fragment_receptionist
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        receptionistPaymentSheet = PaymentSheet(this, this::onNativePaymentSheetResult)
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -625,23 +637,7 @@ class ReceptionistTabFragment : TabFragment() {
                     .setSingleChoiceItems(labels, selected) { _, which -> selected = which }
                     .setPositiveButton(if (isBrazil) "Pay with card" else "Pay with Stripe") { _, _ ->
                         val plan = plans.getOrNull(selected) ?: return@setPositiveButton
-                        scope?.launch {
-                            try {
-                                // Card subscriptions use the shared ServiceApp API.
-                                val url = ReceptionistApi.checkoutUrl(ctx, plan)
-                                if (url == null) {
-                                    Toast.makeText(ctx, ReceptionistStrings.tr(
-                                        "Subscription updated", "Subskrypcja zaktualizowana",
-                                        "Assinatura atualizada", "Suscripción actualizada"),
-                                        Toast.LENGTH_LONG).show()
-                                    loadRealData()
-                                } else {
-                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                }
-                            } catch (e: Exception) {
-                                Toast.makeText(ctx, "Stripe checkout failed: ${e.message}", Toast.LENGTH_LONG).show()
-                            }
-                        }
+                        startNativeCardCheckout(plan)
                     }
 
                 if (isBrazil) {
@@ -681,6 +677,79 @@ class ReceptionistTabFragment : TabFragment() {
                 builder.show()
             } catch (e: Exception) {
                 Toast.makeText(ctx, "Błąd pobierania planów: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /** Native Stripe PaymentSheet subscription, matching iOS (no browser checkout). */
+    private fun startNativeCardCheckout(plan: ReceptionistApi.Plan) {
+        val ctx = context ?: return
+        scope?.launch {
+            try {
+                val subscription = ReceptionistApi.createNativeSubscription(ctx, plan)
+                val status = subscription.status.orEmpty()
+                if (status.equals("active", true) || status.equals("trialing", true)) {
+                    val verified = ReceptionistApi.verifyReceptionistPayment(ctx, null, subscription.subscriptionId, plan)
+                    if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
+                        Toast.makeText(ctx, "Subskrypcja aktywowana.", Toast.LENGTH_LONG).show()
+                        loadRealData()
+                    } else {
+                        Toast.makeText(ctx, "Status subskrypcji: ${verified.status}", Toast.LENGTH_LONG).show()
+                    }
+                    return@launch
+                }
+                val secret = subscription.paymentIntentClientSecret
+                    ?: throw IllegalStateException("Stripe did not return a PaymentIntent client secret.")
+                if (subscription.customerId.isBlank() || subscription.ephemeralKeySecret.isNullOrBlank()) {
+                    throw IllegalStateException("Stripe customer details are incomplete.")
+                }
+                PaymentConfiguration.init(ctx, BuildConfig.STRIPE_PUBLISHABLE_KEY)
+                pendingSubscriptionPlan = plan
+                pendingNativeSubscription = subscription
+                receptionistPaymentSheet?.presentWithPaymentIntent(
+                    secret,
+                    PaymentSheet.Configuration(
+                        "ServiceApp",
+                        PaymentSheet.CustomerConfiguration(subscription.customerId, subscription.ephemeralKeySecret)
+                    )
+                ) ?: throw IllegalStateException("Stripe PaymentSheet is not ready.")
+            } catch (e: Exception) {
+                Toast.makeText(ctx, "Stripe checkout failed: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun onNativePaymentSheetResult(result: PaymentSheetResult) {
+        val ctx = context ?: return
+        val plan = pendingSubscriptionPlan ?: return
+        val subscription = pendingNativeSubscription ?: return
+        when (result) {
+            is PaymentSheetResult.Completed -> {
+                scope?.launch {
+                    try {
+                        val verified = ReceptionistApi.verifyReceptionistPayment(ctx, null, subscription.subscriptionId, plan)
+                        if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
+                            Toast.makeText(ctx, "Płatność potwierdzona — pakiet aktywny.", Toast.LENGTH_LONG).show()
+                            pendingSubscriptionPlan = null
+                            pendingNativeSubscription = null
+                            loadRealData()
+                        } else {
+                            Toast.makeText(ctx, "Płatność oczekuje na potwierdzenie: ${verified.status}", Toast.LENGTH_LONG).show()
+                        }
+                    } catch (e: Exception) {
+                        Toast.makeText(ctx, "Nie udało się potwierdzić płatności: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            is PaymentSheetResult.Canceled -> {
+                pendingSubscriptionPlan = null
+                pendingNativeSubscription = null
+                Toast.makeText(ctx, "Płatność anulowana.", Toast.LENGTH_LONG).show()
+            }
+            is PaymentSheetResult.Failed -> {
+                pendingSubscriptionPlan = null
+                pendingNativeSubscription = null
+                Toast.makeText(ctx, "Płatność nie powiodła się: ${result.error.message}", Toast.LENGTH_LONG).show()
             }
         }
     }
