@@ -1068,10 +1068,37 @@ object ReceptionistApi {
         @SerializedName("expiresAt") val expiresAt: Long? = null
     )
 
+    data class NativeSubscription(
+        val customerId: String,
+        val ephemeralKeySecret: String? = null,
+        val paymentIntentClientSecret: String? = null,
+        val subscriptionId: String,
+        val status: String? = null
+    )
+
     data class VerifyPaymentResult(
         val status: String,
         val plan: String? = null
     )
+
+    /** Native Stripe PaymentSheet subscription, matching iOS subscribeNative(). */
+    suspend fun createNativeSubscription(
+        context: Context, plan: Plan, email: String? = null
+    ): NativeSubscription = withContext(Dispatchers.IO) {
+        val body = mapOf(
+            "plan" to plan.id,
+            "email" to (email ?: ""),
+            "country" to deviceCountry()
+        )
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/billing/subscribe-native")
+                .post(jsonBody(gson.toJson(body))).build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
+            gson.fromJson(resp.body?.string(), NativeSubscription::class.java)
+                ?: throw IOException("Missing native subscription response")
+        }
+    }
 
     /** One-time Brazilian PIX QR payment, matching the current iOS ReceptionistAPI. */
     suspend fun createReceptionistPix(
