@@ -53,6 +53,7 @@ object ReceptionistApi {
     private const val KEY_GOOGLE_CALENDAR_CONNECTED = "google_calendar_connected"
     private const val KEY_FCM_EPOCH_PREFIX = "fcm_registration_epoch_"
     private const val KEY_FCM_LOGOUT_PENDING_PREFIX = "fcm_logout_pending_"
+    private const val KEY_SESSION_GENERATION = "auth_session_generation"
 
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
@@ -60,6 +61,7 @@ object ReceptionistApi {
     private val gson = Gson()
     private val tenantPushTokenMutex = Mutex()
     private val pushTokenEpochLock = Any()
+    private val sessionLifecycleLock = Any()
     private val jsonMediaType: MediaType = "application/json; charset=utf-8".toMediaType()
     private fun jsonBody(json: String): RequestBody = json.toRequestBody(jsonMediaType)
     private val httpClient = OkHttpClient.Builder()
@@ -585,19 +587,26 @@ object ReceptionistApi {
      * on this device never inherits the previous account's tenant/billing.
      */
     fun clearOnLogout(context: Context) {
-        val preferences = prefs(context)
-        val pushLifecycleState = preferences.all.filterKeys {
-            it.startsWith(KEY_FCM_EPOCH_PREFIX) || it.startsWith(KEY_FCM_LOGOUT_PENDING_PREFIX)
-        }
-        val editor = preferences.edit().clear()
-        pushLifecycleState.forEach { (key, value) ->
-            when (value) {
-                is Long -> editor.putLong(key, value)
-                is Boolean -> editor.putBoolean(key, value)
+        synchronized(sessionLifecycleLock) {
+            val preferences = prefs(context)
+            val nextSessionGeneration = preferences.getLong(KEY_SESSION_GENERATION, 0L) + 1L
+            val pushLifecycleState = preferences.all.filterKeys {
+                it.startsWith(KEY_FCM_EPOCH_PREFIX) || it.startsWith(KEY_FCM_LOGOUT_PENDING_PREFIX)
             }
+            val editor = preferences.edit().clear()
+                .putLong(KEY_SESSION_GENERATION, nextSessionGeneration)
+            pushLifecycleState.forEach { (key, value) ->
+                when (value) {
+                    is Long -> editor.putLong(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                }
+            }
+            editor.apply()
         }
-        editor.apply()
     }
+
+    private fun currentSessionGeneration(context: Context): Long =
+        prefs(context).getLong(KEY_SESSION_GENERATION, 0L)
 
     /** Last usage the backend returned; lets a paying user stay paid offline. */
     fun getCachedUsage(context: Context): Usage? {
@@ -901,6 +910,7 @@ object ReceptionistApi {
         ownerName: String?,
         phone: String?
     ): TenantInfo {
+        val expectedSessionGeneration = currentSessionGeneration(context)
         val token = loginToken(context)
         val storedTenantId = getTenantId(context)?.takeIf { it.isNotBlank() }
         val storedApiKey = getApiKey(context)?.takeIf { it.isNotBlank() }
@@ -918,7 +928,8 @@ object ReceptionistApi {
             return executeProvision(
                 context, body, token = null,
                 includeAppApiKey = true,
-                tenantApiKey = storedApiKey
+                tenantApiKey = storedApiKey,
+                expectedSessionGeneration = expectedSessionGeneration
             )
         }
         val deviceId = deviceOwnerId(context)
@@ -930,7 +941,8 @@ object ReceptionistApi {
             return executeProvision(
                 context, body, token,
                 includeAppApiKey = false,
-                tenantApiKey = storedApiKey
+                tenantApiKey = storedApiKey,
+                expectedSessionGeneration = expectedSessionGeneration
             )
         } catch (e: HttpException) {
             if (e.code != 401 || e.errorCode != "tenant_recovery_requires_login") throw e
@@ -946,14 +958,16 @@ object ReceptionistApi {
                 executeProvision(
                     context, retryBody, token,
                     includeAppApiKey = false,
-                    tenantApiKey = storedApiKey
+                    tenantApiKey = storedApiKey,
+                    expectedSessionGeneration = expectedSessionGeneration
                 )
             } catch (retryError: HttpException) {
                 if (retryError.code != 400) throw retryError
                 executeProvision(
                     context, baseBody, token,
                     includeAppApiKey = false,
-                    tenantApiKey = storedApiKey
+                    tenantApiKey = storedApiKey,
+                    expectedSessionGeneration = expectedSessionGeneration
                 )
             }
         }
@@ -972,7 +986,8 @@ object ReceptionistApi {
         bodyMap: Map<String, Any>,
         token: String?,
         includeAppApiKey: Boolean,
-        tenantApiKey: String?
+        tenantApiKey: String?,
+        expectedSessionGeneration: Long
     ): TenantInfo {
         val reqBuilder = Request.Builder()
             .url("${getBaseUrl(context)}/api/tenants/provision")
@@ -985,15 +1000,20 @@ object ReceptionistApi {
             if (!resp.isSuccessful) throw httpError(resp)
             val bodyStr = resp.body?.string() ?: throw IOException("Empty response")
             val info = gson.fromJson(bodyStr, TenantInfo::class.java)
-            if (!info.apiKey.isNullOrBlank()) {
-                link(context, info.id, info.apiKey, getBaseUrl(context))
-            }
-            info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
-                prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
-            }
-            info.config?.let {
-                prefs(context).edit().putString(KEY_CACHED_CONFIG, gson.toJson(it)).apply()
-                applyRemoteConfig(context, it)
+            synchronized(sessionLifecycleLock) {
+                if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                    throw IllegalStateException("Login session ended during tenant provisioning.")
+                }
+                if (!info.apiKey.isNullOrBlank()) {
+                    link(context, info.id, info.apiKey, getBaseUrl(context))
+                }
+                info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
+                    prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
+                }
+                info.config?.let {
+                    prefs(context).edit().putString(KEY_CACHED_CONFIG, gson.toJson(it)).apply()
+                    applyRemoteConfig(context, it)
+                }
             }
             return info
         }
