@@ -6,6 +6,7 @@ on:
     paths:
       - 'android-app/app/src/main/java/pl/mobilemanagement/izarzadca/receptionist/ReceptionistApi.kt'
       - 'android-app/app/src/main/java/pl/mobilemanagement/izarzadca/receptionist/ReceptionistTabFragment.kt'
+      - 'android-app/app/build.gradle'
       - '.github/workflows/android-payment-validation.yml'
 jobs:
   build:
@@ -21,3 +22,9 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleProductionDebug testProductionDebugUnitTest --no-daemon
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ServiceApp-Android-production-debug-validation
+          path: android-app/app/build/outputs/apk/production/debug/*.apk
+          if-no-files-found: error
