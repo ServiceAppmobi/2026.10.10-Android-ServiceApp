@@ -3,7 +3,7 @@ package pl.mobilemanagement.izarzadca.common.user;
 import android.content.Context;
 
 import pl.mobilemanagement.izarzadca.common.user.profile.UserProfileDataSource;
-import pl.mobilemanagement.izarzadca.receptionist.ReceptionistApi;
+import pl.mobilemanagement.izarzadca.receptionist.ReceptionistApi;\nimport pl.mobilemanagement.izarzadca.arrival.ArrivalConsentStore;
 import pl.mobilemanagement.izarzadca.common.user.token.TokenDataSource;
 import rx.Completable;
 
@@ -24,7 +24,7 @@ public class LogoutService {
         ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context);
         tokenDataSource.clear();
         userDataSource.clear();
-        ReceptionistApi.INSTANCE.clearOnLogout(context);
+        ReceptionistApi.INSTANCE.clearOnLogout(context);\n        ArrivalConsentStore.clearOnLogout(context);
     }
 
     public Completable logoutRemovePushKey() {
