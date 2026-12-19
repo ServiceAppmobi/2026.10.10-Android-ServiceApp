@@ -298,6 +298,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         saveSettingsButton.isEnabled = false
         saveSettingsButton.alpha = 0.55f
         root.addView(saveSettingsButton)
+        setInteractiveControlsEnabled(root, false)
 
         // Load existing business profile only after every field and the save control exist.
         scope.launch {
@@ -319,10 +320,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     }
                 }
                 businessProfileLoaded = true
-                businessNameInput.isEnabled = true
-                receptionistNameInput.isEnabled = true
-                servicesInput.isEnabled = true
-                pricingInput.isEnabled = true
+                setInteractiveControlsEnabled(root, true)
                 saveSettingsButton.isEnabled = true
                 saveSettingsButton.alpha = 1f
             } catch (e: Exception) {
@@ -398,6 +396,15 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             } finally {
                 previewBtn.isEnabled = true
                 previewBtn.text = "🔊 Odsłuchaj naturalny głos Gemini"
+            }
+        }
+    }
+
+    private fun setInteractiveControlsEnabled(view: View, enabled: Boolean) {
+        if (view.isClickable || view.isFocusable) view.isEnabled = enabled
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                setInteractiveControlsEnabled(view.getChildAt(index), enabled)
             }
         }
     }
