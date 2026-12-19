@@ -63,6 +63,9 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     private data class WorkingDay(var enabled: Boolean, var startHour: Int, var startMinute: Int, var endHour: Int, var endMinute: Int)
     private val dayNames = listOf("Pon", "Wt", "Śr", "Czw", "Pt", "Sob", "Niedz")
     private val weeklySchedule = mutableListOf<WorkingDay>()
+    // If server hours use a format the weekly editor cannot safely parse,
+    // keep the server text intact and require direct text editing instead.
+    private var weeklyScheduleNeedsManualReview = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -362,6 +365,9 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     receptionistNameInput.setText(cfg.receptionistName)
                     servicesInput.setText(cfg.servicesText.orEmpty())
                     pricingInput.setText(cfg.pricingText.orEmpty())
+                    // The weekly editor must reflect the current tenant's server
+                    // hours, not stale device-local defaults from another account.
+                    loadWeeklySchedule(cfg.hoursText)
                     val remoteLanguages = cfg.acceptedLanguages.orEmpty()
                         .split(",", ";").map { it.trim().lowercase() }.filter { it.isNotBlank() }
                     if (remoteLanguages.isNotEmpty()) {
@@ -437,8 +443,22 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         mediaPlayer = null
     }
 
-    private fun loadWeeklySchedule() {
+    private fun loadWeeklySchedule(serverHours: String? = null) {
         weeklySchedule.clear()
+        weeklyScheduleNeedsManualReview = false
+
+        // Prefer the current tenant's server value. Never let a local schedule
+        // from a previous tenant silently replace the server's business hours.
+        if (!serverHours.isNullOrBlank()) {
+            if (parseServerWeeklySchedule(serverHours)) {
+                persistWeeklySchedule()
+                return
+            }
+            weeklyScheduleNeedsManualReview = true
+            repeat(7) { weeklySchedule.add(WorkingDay(false, 9, 0, 18, 0)) }
+            return
+        }
+
         val raw = getSharedPreferences("serviceapp_receptionist_prefs", MODE_PRIVATE)
             .getString("working_schedule_json", null)
         if (!raw.isNullOrBlank()) {
@@ -468,6 +488,68 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun parseServerWeeklySchedule(raw: String): Boolean {
+        val normalized = raw.trim()
+        if (normalized.equals("Closed all week", ignoreCase = true) ||
+            normalized.equals("closed", ignoreCase = true)) {
+            repeat(7) { weeklySchedule.add(WorkingDay(false, 9, 0, 18, 0)) }
+            return true
+        }
+
+        val parsed = MutableList(7) { WorkingDay(false, 9, 0, 18, 0) }
+        val dayIndexes = mapOf(
+            "mon" to 0, "pon" to 0, "monday" to 0,
+            "tue" to 1, "wt" to 1, "tuesday" to 1,
+            "wed" to 2, "śr" to 2, "sr" to 2, "wednesday" to 2,
+            "thu" to 3, "czw" to 3, "thursday" to 3,
+            "fri" to 4, "pt" to 4, "friday" to 4,
+            "sat" to 5, "sob" to 5, "saturday" to 5,
+            "sun" to 6, "niedz" to 6, "sunday" to 6
+        )
+        val pattern = Regex(
+            "(?i)(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Pon|Wt|Śr|Sr|Czw|Pt|Sob|Niedz)" +
+                "(?:\\s*-\\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Pon|Wt|Śr|Sr|Czw|Pt|Sob|Niedz))?" +
+                "\\s+(\\d{1,2}):(\\d{2})-(\\d{1,2}):(\\d{2})"
+        )
+        val matches = pattern.findAll(normalized).toList()
+        if (matches.isEmpty()) return false
+
+        for (match in matches) {
+            val first = dayIndexes[match.groupValues[1].lowercase(java.util.Locale.ROOT)] ?: return false
+            val lastToken = match.groupValues[2]
+            val last = if (lastToken.isBlank()) first
+                else dayIndexes[lastToken.lowercase(java.util.Locale.ROOT)] ?: return false
+            val startHour = match.groupValues[3].toIntOrNull()?.takeIf { it in 0..23 } ?: return false
+            val startMinute = match.groupValues[4].toIntOrNull()?.takeIf { it in 0..59 } ?: return false
+            val endHour = match.groupValues[5].toIntOrNull()?.takeIf { it in 0..23 } ?: return false
+            val endMinute = match.groupValues[6].toIntOrNull()?.takeIf { it in 0..59 } ?: return false
+            if (endHour * 60 + endMinute <= startHour * 60 + startMinute) return false
+            var day = first
+            while (true) {
+                parsed[day] = WorkingDay(true, startHour, startMinute, endHour, endMinute)
+                if (day == last) break
+                day = (day + 1) % 7
+            }
+        }
+        weeklySchedule.addAll(parsed)
+        return true
+    }
+
+    private fun persistWeeklySchedule() {
+        val json = JSONArray()
+        weeklySchedule.forEach { day ->
+            json.put(JSONObject().apply {
+                put("enabled", day.enabled)
+                put("startHour", day.startHour)
+                put("startMinute", day.startMinute)
+                put("endHour", day.endHour)
+                put("endMinute", day.endMinute)
+            })
+        }
+        getSharedPreferences("serviceapp_receptionist_prefs", MODE_PRIVATE)
+            .edit().putString("working_schedule_json", json.toString()).apply()
+    }
+
     private fun formatWeeklySchedule(): String {
         val open = weeklySchedule.mapIndexedNotNull { index, day ->
             if (day.enabled) Triple(index, day.startHour * 60 + day.startMinute, day.endHour * 60 + day.endMinute) else null
@@ -488,6 +570,14 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     }
 
     private fun showWeeklyScheduleDialog() {
+        if (weeklyScheduleNeedsManualReview) {
+            Toast.makeText(
+                this,
+                "Serwer ma niestandardowy zapis godzin pracy. Edytuj pole „Godziny pracy” bezpośrednio, aby nie nadpisać grafiku.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -554,18 +644,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                         return@setOnClickListener
                     }
                 }
-                val json = JSONArray()
-                weeklySchedule.forEach { day ->
-                    json.put(JSONObject().apply {
-                        put("enabled", day.enabled)
-                        put("startHour", day.startHour)
-                        put("startMinute", day.startMinute)
-                        put("endHour", day.endHour)
-                        put("endMinute", day.endMinute)
-                    })
-                }
-                getSharedPreferences("serviceapp_receptionist_prefs", MODE_PRIVATE)
-                    .edit().putString("working_schedule_json", json.toString()).apply()
+                persistWeeklySchedule()
                 hoursInput.setText(formatWeeklySchedule())
                 dialog.dismiss()
             }
