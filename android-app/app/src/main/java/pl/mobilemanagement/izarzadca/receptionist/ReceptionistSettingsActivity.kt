@@ -280,7 +280,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         calendarCard.addView(automaticBooking)
         calendarCard.addView(makeLabel(
             if (ReceptionistApi.isGoogleCalendarConnected(this)) "Status: połączono z Google Calendar" else "Status: kalendarz niepołączony",
-            12f, false, if (ReceptionistApi.isGoogleCalendarConnected(this)) "#047857" else "#6B7280"
+            12f, false, if (ReceptionistApi.isGoogleCalendarConnected(this)) "#1D4ED8" else "#6B7280"
         ))
         calendarCard.addView(makeButton("Connect Google Calendar", "#EFF6FF", "#1D4ED8") {
             scope.launch {
@@ -374,7 +374,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     textSize = 12f
                     setTextColor(if (isSel) Color.WHITE else Color.parseColor("#374151"))
                     background = GradientDrawable().apply {
-                        setColor(Color.parseColor(if (isSel) "#2563EB" else "#F3F4F6"))
+                        setColor(Color.parseColor(if (isSel) "#2563EB" else "#EFF6FF"))
                         cornerRadius = dp(10).toFloat()
                     }
                     setOnClickListener {
