@@ -24,6 +24,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.google.gson.Gson
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import com.stripe.android.PaymentConfiguration
@@ -49,6 +50,9 @@ import pl.mobilemanagement.izarzadca.tabs.TabFragment
 class ReceptionistTabFragment : TabFragment() {
 
     private var scope: CoroutineScope? = null
+    // Keep Stripe verification alive while PaymentSheet pauses this fragment.
+    private val paymentScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val paymentStateGson = Gson()
     private lateinit var rootContainer: LinearLayout
     private var realCalls: List<ReceptionistApi.CallRecord> = emptyList()
     private var realBookings: List<ReceptionistApi.BookingRecord> = emptyList()
@@ -84,6 +88,24 @@ class ReceptionistTabFragment : TabFragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         receptionistPaymentSheet = PaymentSheet(this, this::onNativePaymentSheetResult)
+        savedInstanceState?.getString("receptionist_pending_plan")?.let { json ->
+            runCatching { paymentStateGson.fromJson(json, ReceptionistApi.Plan::class.java) }
+                .getOrNull()?.let { pendingSubscriptionPlan = it }
+        }
+        savedInstanceState?.getString("receptionist_pending_subscription")?.let { json ->
+            runCatching { paymentStateGson.fromJson(json, ReceptionistApi.NativeSubscription::class.java) }
+                .getOrNull()?.let { pendingNativeSubscription = it }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        pendingSubscriptionPlan?.let {
+            outState.putString("receptionist_pending_plan", paymentStateGson.toJson(it))
+        }
+        pendingNativeSubscription?.let {
+            outState.putString("receptionist_pending_subscription", paymentStateGson.toJson(it))
+        }
+        super.onSaveInstanceState(outState)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -114,6 +136,11 @@ class ReceptionistTabFragment : TabFragment() {
         receptionistPixPlan = null
         receptionistPixSession = null
         super.onDestroyView()
+    }
+
+    override fun onDestroy() {
+        paymentScope.cancel()
+        super.onDestroy()
     }
 
     private fun loadRealData() {
@@ -803,7 +830,7 @@ class ReceptionistTabFragment : TabFragment() {
         val subscription = pendingNativeSubscription ?: return
         when (result) {
             is PaymentSheetResult.Completed -> {
-                scope?.launch {
+                paymentScope.launch {
                     try {
                         val verified = ReceptionistApi.verifyReceptionistPayment(ctx, null, subscription.subscriptionId, plan)
                         if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
@@ -842,6 +869,8 @@ class ReceptionistTabFragment : TabFragment() {
         activeScope.launch {
             try {
                 val result = ReceptionistApi.verifyReceptionistPayment(ctx, session.paymentIntentId, null, plan)
+                // Ignore a late response if the user has replaced this PIX checkout.
+                if (receptionistPixSession !== session || receptionistPixPlan?.id != plan.id) return@launch
                 if (result.status.equals("active", true) || result.status.equals("paid", true) || result.status.equals("succeeded", true)) {
                     receptionistPixHandler.removeCallbacks(receptionistPixPoll)
                     receptionistPixDialog?.dismiss()
