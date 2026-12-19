@@ -1,6 +1,8 @@
 package pl.mobilemanagement.izarzadca.receptionist
 
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -13,6 +15,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -388,6 +392,109 @@ class ReceptionistTabFragment : TabFragment() {
         }
     }
 
+    private fun showPixPaymentForm(plan: ReceptionistApi.Plan) {
+        val ctx = context ?: return
+        val form = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 8, 24, 0)
+        }
+        fun field(hint: String, inputType: Int): EditText =
+            EditText(ctx).apply {
+                this.hint = hint
+                this.inputType = inputType
+                maxLines = 1
+                setPadding(12, 12, 12, 12)
+            }
+        val name = field("Payer full name", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS)
+        val email = field("Payer email", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        val taxId = field("CPF", android.text.InputType.TYPE_CLASS_NUMBER)
+        form.addView(name)
+        form.addView(email)
+        form.addView(taxId)
+        AlertDialog.Builder(ctx)
+            .setTitle("Brazil PIX payment")
+            .setMessage("Enter the payer details to create a one-time PIX QR code.")
+            .setView(form)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create PIX") { _, _ ->
+                val payerName = name.text.toString().trim()
+                val payerEmail = email.text.toString().trim()
+                val cpf = taxId.text.toString().filter { it.isDigit() }
+                if (payerName.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(payerEmail).matches() || cpf.length != 11) {
+                    Toast.makeText(ctx, "Enter a name, valid email and 11-digit CPF.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                scope?.launch {
+                    try {
+                        val session = ReceptionistApi.createReceptionistPix(ctx, plan, payerName, payerEmail, cpf)
+                        showPixPaymentSession(plan, session)
+                    } catch (e: Exception) {
+                        Toast.makeText(ctx, "PIX payment failed: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun showPixPaymentSession(plan: ReceptionistApi.Plan, session: ReceptionistApi.PixSession) {
+        val ctx = context ?: return
+        val content = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(24, 12, 24, 12)
+        }
+        val qr = ImageView(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                (240 * resources.displayMetrics.density).toInt(),
+                (240 * resources.displayMetrics.density).toInt()
+            )
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        content.addView(qr)
+        session.qrImageUrl?.takeIf { it.startsWith("https://") }?.let {
+            com.bumptech.glide.Glide.with(this).load(it).into(qr)
+        }
+        val code = TextView(ctx).apply {
+            text = session.pixCode
+            textSize = 12f
+            setTextIsSelectable(true)
+            setPadding(0, 12, 0, 12)
+        }
+        content.addView(code)
+        val dialog = AlertDialog.Builder(ctx)
+            .setTitle("PIX — ${plan.name}")
+            .setMessage("Scan the QR code or copy the PIX code. After paying, check the payment status.")
+            .setView(ScrollView(ctx).apply { addView(content) })
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Copy PIX code", null)
+            .setNeutralButton("Check payment", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp PIX", session.pixCode))
+                Toast.makeText(ctx, "PIX code copied", Toast.LENGTH_SHORT).show()
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                scope?.launch {
+                    try {
+                        val result = ReceptionistApi.verifyReceptionistPayment(ctx, session.paymentIntentId, null, plan)
+                        if (result.status.equals("active", true) || result.status.equals("paid", true) || result.status.equals("succeeded", true)) {
+                            Toast.makeText(ctx, "Payment confirmed — plan activated.", Toast.LENGTH_LONG).show()
+                            dialog.dismiss()
+                            loadRealData()
+                        } else {
+                            Toast.makeText(ctx, "Payment status: ${result.status}. Try again after payment.", Toast.LENGTH_LONG).show()
+                        }
+                    } catch (e: Exception) {
+                        Toast.makeText(ctx, "Could not verify PIX payment: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
     private fun showPlansDialog() {
         val ctx = context ?: return
         scope?.launch {
@@ -460,15 +567,8 @@ class ReceptionistTabFragment : TabFragment() {
                             }
                         }
                     }
-                    if (canCancel) {
-                        builder.setNeutralButton(ReceptionistStrings.tr(
-                            "Cancel subscription", "Anuluj subskrypcję",
-                            "Cancelar assinatura", "Cancelar suscripción")) { _, _ ->
-                            confirmCancelSubscription()
-                        }
-                    } else {
-                        builder.setNeutralButton(ReceptionistStrings.tr(
-                            "Close", "Zamknij", "Fechar", "Cerrar"), null)
+                    builder.setNeutralButton("PIX QR (one-time)") { _, _ ->
+                        showPixPaymentForm(plans.getOrNull(selected) ?: return@setNeutralButton)
                     }
                 } else if (canCancel) {
                     builder.setNegativeButton(ReceptionistStrings.tr(
