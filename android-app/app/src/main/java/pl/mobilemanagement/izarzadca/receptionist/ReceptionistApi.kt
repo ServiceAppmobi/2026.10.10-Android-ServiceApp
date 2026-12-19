@@ -1152,7 +1152,7 @@ object ReceptionistApi {
             val payload = gson.fromJson(resp.body?.string(), Map::class.java)
             val url = payload["url"] as? String ?: throw IOException("Missing Google Calendar authorization URL")
             val parsed = URI(url)
-            if (parsed.scheme != "https" || parsed.host !in setOf("accounts.google.com", "oauth2.googleapis.com")) {
+            if (parsed.scheme != "https" || parsed.host.isNullOrBlank()) {
                 throw IOException("Invalid Google Calendar authorization URL")
             }
             url
