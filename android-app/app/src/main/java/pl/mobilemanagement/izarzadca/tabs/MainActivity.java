@@ -589,7 +589,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         if (intent == null || bottom == null) return;
         if (Objects.equals(intent.getStringExtra(MyFirebaseMessagingService.ALERT), "6")) {
             openItemInDrawer('a', false);
-            intent.removeExtra(MyFirebaseMessagingService.ALERT);
+            consumeNotificationRoutingExtras(intent);
             return;
         }
         String rawType = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE);
@@ -665,7 +665,21 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             default:
                 break;
         }
+        consumeNotificationRoutingExtras(intent);
+    }
+
+    /** Remove every FCM routing key after handling so recreation cannot replay an old tab switch. */
+    private void consumeNotificationRoutingExtras(Intent intent) {
+        if (intent == null) return;
         intent.removeExtra(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE);
+        intent.removeExtra(MyFirebaseMessagingService.ALERT);
+        String[] typeKeys = {"type", "Type", "notificationType", "NotificationType", "eventType"};
+        for (String key : typeKeys) intent.removeExtra(key);
+        String[] actionKeys = {
+                "ProviderServicePending", "ClientServiceAccepted", "ProviderServiceClosed",
+                "ProviderServiceRating", "ServicePromotion"
+        };
+        for (String key : actionKeys) intent.removeExtra(key);
     }
 
     @Override
