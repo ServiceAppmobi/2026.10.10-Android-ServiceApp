@@ -253,7 +253,20 @@ class ReceptionistTabFragment : TabFragment() {
         statsCard.addView(statsRow)
         rootContainer.addView(statsCard)
 
-        // 3. Action Buttons Card
+        // 3. Upcoming bookings — Android previously counted bookings but did not show them.
+        val bookingsCard = makeCard()
+        bookingsCard.addView(makeLabel("Nadchodzące rezerwacje", 16f, true, "#111827"))
+        bookingsCard.addView(spacer(8))
+        if (realBookings.isEmpty()) {
+            bookingsCard.addView(makeLabel("Brak rezerwacji. Potwierdzone wizyty pojawią się tutaj.", 13f, false, "#6B7280"))
+        } else {
+            realBookings.sortedBy { it.startsAt }.take(10).forEach { booking ->
+                bookingsCard.addView(makeBookingRow(booking))
+            }
+        }
+        rootContainer.addView(bookingsCard)
+
+        // 4. Action Buttons Card
         val actionsCard = makeCard()
         // Paid/live: no demo test call, real data only.
         if (!ReceptionistApi.isDemoPurged(ctx)) {
@@ -298,6 +311,73 @@ class ReceptionistTabFragment : TabFragment() {
             }
         }
         rootContainer.addView(callsCard)
+    }
+
+    private fun makeBookingRow(booking: ReceptionistApi.BookingRecord): View {
+        val ctx = requireContext()
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = dp(10)
+            setPadding(p, p, p, p)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#F9FAFB"))
+                cornerRadius = dp(10).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        row.addView(makeLabel(booking.callerName.ifBlank { "Klient" }, 14f, true, "#111827"))
+        row.addView(makeLabel(
+            "${booking.startsAt} • ${booking.status}",
+            12f, false, "#6B7280"
+        ))
+        booking.callerPhone.takeIf { it.isNotBlank() }?.let {
+            row.addView(makeLabel(it, 12f, false, "#374151"))
+        }
+        val addCalendar = makeActionButton("Dodaj do kalendarza", "#EFF6FF", "#1D4ED8") {
+            val start = parseBookingTime(booking.startsAt)
+            if (start == null) {
+                Toast.makeText(ctx, "Nieprawidłowa data rezerwacji.", Toast.LENGTH_LONG).show()
+            } else {
+                val duration = ReceptionistApi.getVisitDuration(ctx).coerceAtLeast(15)
+                val intent = Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI)
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, start + duration * 60_000L)
+                    .putExtra(android.provider.CalendarContract.Events.TITLE, "ServiceApp — ${booking.callerName}")
+                    .putExtra(android.provider.CalendarContract.Events.DESCRIPTION,
+                        listOfNotNull(booking.callerPhone.takeIf { it.isNotBlank() }, booking.callerEmail, booking.notes)
+                            .joinToString("\n"))
+                try {
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(ctx, "Brak aplikacji kalendarza.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        row.addView(addCalendar)
+        return row
+    }
+
+    private fun parseBookingTime(raw: String): Long? {
+        val value = raw.trim()
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX"
+        )
+        for (pattern in patterns) {
+            try {
+                val parser = java.text.SimpleDateFormat(pattern, java.util.Locale.US).apply {
+                    isLenient = false
+                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                }
+                parser.parse(value)?.let { return it.time }
+            } catch (_: Exception) {}
+        }
+        return null
     }
 
     private fun makeCallRow(call: ReceptionistApi.CallRecord): View {
