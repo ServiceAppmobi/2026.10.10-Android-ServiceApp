@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="light_blue">#59c9f7</color>
-    <color name="dark_blue">#01b3eb</color>
+    <color name="light_blue">#00C6FF</color>
+    <color name="dark_blue">#2F80FF</color>
     <color name="light_silver">#babfc5</color>
     <color name="gray">#e2e2e2</color>
     <color name="line_color">#e2e2e2</color>
@@ -15,6 +15,15 @@
 
 
     <color name="transparent">#00000000</color>
+
+    <!-- ServiceApp Premium Blue palette aligned with iOS DesignKit.swift -->
+    <color name="serviceapp_blue">#2F80FF</color>
+    <color name="serviceapp_cyan">#00C6FF</color>
+    <color name="serviceapp_text">#334155</color>
+    <color name="serviceapp_muted">#64748B</color>
+    <color name="serviceapp_line">#E2E8F0</color>
+    <color name="serviceapp_tile">#F1F5F9</color>
+    <color name="serviceapp_blue_soft">#EFF6FF</color>
 <!--table_main-->
 
     <color name="active_dot_color">@color/light_blue</color>
@@ -23,18 +32,18 @@
     <color name="actionBarTextColor">#fff</color>
 
     <color name="bt_error_red">#dd5555</color>
-    <color name="bt_text_blue">#199ddc</color>
+    <color name="bt_text_blue">#2F80FF</color>
 
     <color name="grey1">#939CB0</color>
     <color name="text1">#3C3C60</color>
-    <color name="main">#3F9CFF</color>
-    <color name="main_tr50">#803F9CFF</color>
+    <color name="main">#2F80FF</color>
+    <color name="main_tr50">#802F80FF</color>
 
-    <color name="bg_dropdown">#639CF2</color>
+    <color name="bg_dropdown">#2F80FF</color>
 
     <color name="stroke">#BCBCBC</color>
 
-    <color name="blue_bg">#E6F0FE</color>
+    <color name="blue_bg">#EFF6FF</color>
 
     <color name="red">#EB4335</color>
     <color name="red_bg">#F3D1CF</color>
