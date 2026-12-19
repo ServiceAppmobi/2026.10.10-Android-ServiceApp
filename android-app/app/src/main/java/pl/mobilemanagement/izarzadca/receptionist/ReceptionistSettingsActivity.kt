@@ -71,8 +71,14 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         if (intent?.data?.scheme == "serviceapp") {
             when (intent.data?.host) {
                 "calendar-connected" -> {
-                    ReceptionistApi.setGoogleCalendarConnected(this, true)
-                    Toast.makeText(this, "Google Calendar połączony.", Toast.LENGTH_LONG).show()
+                    // A custom URI can be launched by any installed app. Never
+                    // treat it as proof that Google's OAuth flow completed.
+                    ReceptionistApi.setGoogleCalendarConnected(this, false)
+                    Toast.makeText(
+                        this,
+                        "Otrzymano powrót z Google, ale serwer nie potwierdził jeszcze połączenia. Status pozostaje nieaktywny.",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
                 "billing-success" -> {
                     Toast.makeText(this, "Weryfikuję płatność Stripe…", Toast.LENGTH_LONG).show()
