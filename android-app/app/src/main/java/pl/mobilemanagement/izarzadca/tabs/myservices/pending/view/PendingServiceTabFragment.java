@@ -385,17 +385,29 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
 
     /** Mirrors iOS PaymentHelper.startAcceptancePayment against the shared EU WebService. */
     private void startAcceptanceCheckout(String orderId) {
+        // A fast second tap must replace the first request. Otherwise its late
+        // response can pair order A's acceptance ID with order B's selected ID.
+        Rx.safeUnsubscribe(checkoutSubscription);
+        pixHandler.removeCallbacks(pixPollRunnable);
+        if (pixDialog != null && pixDialog.isShowing()) pixDialog.dismiss();
+        pixDialog = null;
+        currentPixCode = null;
+        currentAcceptanceCheckout = null;
+        verifyingPix = false;
         selectedOrderId = orderId;
         selectedAcceptanceId = null;
-        checkoutSubscription = providerOrdersApi.acceptanceCheckout(new OrderId(orderId))
+        final String requestedOrderId = orderId;
+        checkoutSubscription = providerOrdersApi.acceptanceCheckout(new OrderId(requestedOrderId))
                 .compose(Rx.applySchedulers())
                 .doOnSubscribe(() -> earthlyDialog = ProgressHelper.showEarthly(getChildFragmentManager()))
                 .doOnUnsubscribe(() -> ProgressHelper.safeDismiss(earthlyDialog))
                 .subscribe(checkout -> {
+                    // Ignore any response already queued when another order was selected.
+                    if (!requestedOrderId.equals(selectedOrderId)) return;
                     String status = checkout.status == null ? "" : checkout.status.toLowerCase(Locale.US);
                     if (Boolean.FALSE.equals(checkout.paymentRequired) ||
                             status.equals("accepted") || status.equals("paid") || status.equals("succeeded")) {
-                        completeAcceptance();
+                        completeAcceptance(requestedOrderId, null);
                         return;
                     }
                     currentAcceptanceCheckout = checkout;
@@ -409,7 +421,9 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                     } else {
                         presentAcceptanceCard(checkout);
                     }
-                }, onErrorAction);
+                }, throwable -> {
+                    if (requestedOrderId.equals(selectedOrderId)) onErrorAction.call(throwable);
+                });
     }
 
     private void showPixOrCardChoice(ProviderOrdersApi.AcceptanceCheckoutResponse checkout) {
