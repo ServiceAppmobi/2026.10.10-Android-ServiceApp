@@ -298,6 +298,10 @@ class ReceptionistTabFragment : TabFragment() {
         actionsCard.addView(makeActionButton(ReceptionistStrings.btnPlans, "#F3F4F6", "#111827") {
             showPlansDialog()
         })
+        actionsCard.addView(spacer(8))
+        actionsCard.addView(makeActionButton("Zapłać jednorazowo PIX QR", "#EFF6FF", "#1D4ED8") {
+            showPixQrPlansDialog()
+        })
         rootContainer.addView(actionsCard)
 
         // 4. Languages & Demo Recordings Card
@@ -594,6 +598,31 @@ class ReceptionistTabFragment : TabFragment() {
             }
         }
         dialog.show()
+    }
+
+    private fun showPixQrPlansDialog() {
+        val ctx = context ?: return
+        scope?.launch {
+            try {
+                val plans = ReceptionistApi.listPlans(ctx).sortedBy { it.minutes }
+                if (plans.isEmpty()) {
+                    Toast.makeText(ctx, "Brak dostępnych pakietów PIX dla tego kraju.", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                var selected = 0
+                val labels = plans.map { "${it.name} — ${it.minutes} min" }.toTypedArray()
+                AlertDialog.Builder(ctx)
+                    .setTitle("Wybierz pakiet do płatności PIX")
+                    .setSingleChoiceItems(labels, selected) { _, which -> selected = which }
+                    .setPositiveButton("Kontynuuj") { _, _ ->
+                        plans.getOrNull(selected)?.let { showPixPaymentForm(it) }
+                    }
+                    .setNegativeButton("Anuluj", null)
+                    .show()
+            } catch (e: Exception) {
+                Toast.makeText(ctx, "Nie udało się pobrać pakietów: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun showPlansDialog() {
