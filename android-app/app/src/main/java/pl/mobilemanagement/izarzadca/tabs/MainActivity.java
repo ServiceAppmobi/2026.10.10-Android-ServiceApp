@@ -564,6 +564,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         Bundle extras = intent.getExtras();
         return extras.containsKey(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE)
                 || extras.containsKey(MyFirebaseMessagingService.ALERT)
+                || extras.containsKey("type")
+                || extras.containsKey("Type")
+                || extras.containsKey("notificationType")
+                || extras.containsKey("NotificationType")
+                || extras.containsKey("eventType")
                 || extras.containsKey("ProviderServicePending")
                 || extras.containsKey("ClientServiceAccepted")
                 || extras.containsKey("ProviderServiceClosed")
@@ -589,16 +594,26 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         }
         String rawType = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE);
         if (rawType == null || rawType.trim().isEmpty()) {
-            // FCM's system tray path forwards data keys directly to the launch intent
-            // when the app is backgrounded; mirror the legacy backend action keys.
+            // Android's system tray path forwards the original FCM data bundle
+            // to the launcher. Normalize both modern type fields and legacy action keys.
+            String[] typeKeys = {"type", "Type", "notificationType", "NotificationType", "eventType"};
+            for (String typeKey : typeKeys) {
+                String candidate = intent.getStringExtra(typeKey);
+                if (candidate != null && !candidate.trim().isEmpty()) {
+                    rawType = candidate;
+                    break;
+                }
+            }
             String[] actionKeys = {
                     "ProviderServicePending", "ClientServiceAccepted", "ProviderServiceClosed",
                     "ProviderServiceRating", "ServicePromotion"
             };
-            for (String actionKey : actionKeys) {
-                if (intent.hasExtra(actionKey)) {
-                    rawType = actionKey;
-                    break;
+            if (rawType == null || rawType.trim().isEmpty()) {
+                for (String actionKey : actionKeys) {
+                    if (intent.hasExtra(actionKey)) {
+                        rawType = actionKey;
+                        break;
+                    }
                 }
             }
         }
