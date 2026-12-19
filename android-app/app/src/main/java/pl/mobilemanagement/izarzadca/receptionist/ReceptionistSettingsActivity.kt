@@ -477,7 +477,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         return open.joinToString(", ") { item ->
             val start = "%02d:%02d".format(item.second / 60, item.second % 60)
             val end = "%02d:%02d".format(item.third / 60, item.third % 60)
-            "\${dayNames[item.first]} $start-$end"
+            "${dayNames[item.first]} $start-$end"
         }
     }
 
@@ -501,20 +501,22 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
             }
+            var startButton: Button? = null
+            var endButton: Button? = null
             val start = makeButton("%02d:%02d".format(day.startHour, day.startMinute), "#EFF6FF", "#1D4ED8") {
                 TimePickerDialog(this@ReceptionistSettingsActivity, { _, hour, minute ->
                     day.startHour = hour
                     day.startMinute = minute
-                    start.text = "%02d:%02d".format(hour, minute)
+                    startButton?.text = "%02d:%02d".format(hour, minute)
                 }, day.startHour, day.startMinute, true).show()
-            }
+            }.also { startButton = it }
             val end = makeButton("%02d:%02d".format(day.endHour, day.endMinute), "#EFF6FF", "#1D4ED8") {
                 TimePickerDialog(this@ReceptionistSettingsActivity, { _, hour, minute ->
                     day.endHour = hour
                     day.endMinute = minute
-                    end.text = "%02d:%02d".format(hour, minute)
+                    endButton?.text = "%02d:%02d".format(hour, minute)
                 }, day.endHour, day.endMinute, true).show()
-            }
+            }.also { endButton = it }
             fun updateEnabled() {
                 day.enabled = enabled.isChecked
                 times.isEnabled = day.enabled
