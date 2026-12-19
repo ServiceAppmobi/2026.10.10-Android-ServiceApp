@@ -157,6 +157,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
         if (savedInstanceState != null) {
             selectedOrderId = savedInstanceState.getString("acceptance_payment_order_id");
             selectedAcceptanceId = savedInstanceState.getString("acceptance_payment_acceptance_id");
+            currentPixCode = savedInstanceState.getString("acceptance_payment_pix_code");
         }
         paymentSheet = new PaymentSheet(this, this::onPaymentSheetResult);
     }
@@ -165,6 +166,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     public void onSaveInstanceState(@NonNull Bundle outState) {
         if (selectedOrderId != null) outState.putString("acceptance_payment_order_id", selectedOrderId);
         if (selectedAcceptanceId != null) outState.putString("acceptance_payment_acceptance_id", selectedAcceptanceId);
+        if (currentPixCode != null) outState.putString("acceptance_payment_pix_code", currentPixCode);
         super.onSaveInstanceState(outState);
     }
 
@@ -174,6 +176,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
         initRecyclerView();
         fetchPendingService();
         binding.btnRefresh.setOnClickListener(this);
+        restorePixCheckoutIfNeeded();
     }
 
     @Override
@@ -588,6 +591,18 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                         onErrorAction.call(error);
                     }
                 });
+    }
+
+    /**
+     * Rebuild the PIX QR after activity/fragment recreation. The backend
+     * acceptance IDs and copy-and-paste code are saved together, then polling
+     * resumes against that exact order/acceptance pair.
+     */
+    private void restorePixCheckoutIfNeeded() {
+        if (currentPixCode == null || currentPixCode.isEmpty() ||
+                selectedOrderId == null || selectedAcceptanceId == null) return;
+        showPixQr(currentPixCode);
+        verifyAcceptancePayment(false);
     }
 
     private void showPixQr(String pixCode) {
