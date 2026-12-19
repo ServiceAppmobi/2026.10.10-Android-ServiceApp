@@ -92,8 +92,13 @@ object ReceptionistApi {
      */
     internal fun normalizeLoginToken(raw: String?): String? {
         var token = raw?.trim()?.trim('"')?.trim() ?: return null
-        while (token.startsWith("Bearer ", ignoreCase = true)) {
+        while (token.startsWith("Bearer", ignoreCase = true)) {
+            // Reject a bare "Bearer" or "Bearer " instead of accidentally
+            // treating the scheme itself as the access token.
+            if (token.length == 6) return null
+            if (!token.regionMatches(0, "Bearer ", 0, 7, ignoreCase = true)) break
             token = token.substring(7).trim().trim('"').trim()
+            if (token.isBlank()) return null
         }
         return token.takeIf { it.isNotBlank() }
     }
