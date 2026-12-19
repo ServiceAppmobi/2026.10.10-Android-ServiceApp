@@ -3,6 +3,9 @@ package pl.mobilemanagement.izarzadca.receptionist
 import android.content.Context
 import android.content.SharedPreferences
 import com.google.gson.Gson
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
@@ -801,7 +804,9 @@ object ReceptionistApi {
     ): TenantInfo = withContext(Dispatchers.IO) {
         if (isLinked(context)) {
             try {
-                return@withContext getTenantInfoInternal(context)
+                val existing = getTenantInfoInternal(context)
+                registerCurrentFcmToken(context)
+                return@withContext existing
             } catch (e: HttpException) {
                 // Only HTTP 401 means the stored tenant credentials no
                 // longer authorize. Offline/timeout/5xx must keep the
@@ -812,7 +817,9 @@ object ReceptionistApi {
                 if (e.code != 401) throw e
             }
         }
-        provisionInternal(context, userId, businessName, ownerName, phone)
+        val provisioned = provisionInternal(context, userId, businessName, ownerName, phone)
+        registerCurrentFcmToken(context)
+        provisioned
     }
 
     /**
@@ -1263,6 +1270,30 @@ object ReceptionistApi {
                 resp.body?.bytes() ?: throw IOException("Empty WAV response")
             }
         }
+
+    /**
+     * Keep the AI Receptionist tenant push subscription in sync with FCM.
+     * The app-wide notification registration is separate from this tenant-scoped
+     * endpoint, so both must receive the current device token.
+     */
+    fun registerCurrentFcmToken(context: Context) {
+        if (!isLinked(context)) return
+        try {
+            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                if (task.isSuccessful) {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        try {
+                            registerFcmToken(context.applicationContext, task.result)
+                        } catch (_: Exception) {
+                            // A later provisioning/settings refresh or token rotation retries.
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // FCM may be unavailable on this device; don't block provisioning.
+        }
+    }
 
     suspend fun registerFcmToken(context: Context, fcmToken: String) = withContext(Dispatchers.IO) {
         if (getTenantId(context) == null) return@withContext
