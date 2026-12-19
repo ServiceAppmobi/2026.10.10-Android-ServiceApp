@@ -66,7 +66,8 @@ android {
 
     productFlavors {
         staging {
-            // Inherit the shared EU WebService URL from defaultConfig.
+            // Keep the legacy isolated test environment; never route test Stripe keys to production.
+            buildConfigField 'String', 'BASE_URL', "\"http://propertiesplatformmobile-test.ca-central-1.elasticbeanstalk.com/api/\""
             buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_test_51RaEuqR4EpCnJRTWAap0lUZdnMrXcp3J9WvlrKOdPEaTe16r6cduoSQOmBo7FKtDVnNdLhXW1Gr24vscZGuYyaHF00vVrbBnvj\""
         }
 
