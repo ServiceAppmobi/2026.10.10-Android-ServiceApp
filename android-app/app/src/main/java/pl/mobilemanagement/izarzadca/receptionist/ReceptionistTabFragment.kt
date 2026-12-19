@@ -729,6 +729,9 @@ class ReceptionistTabFragment : TabFragment() {
                         append("\n")
                     }
                     append("Country: ${ReceptionistApi.deviceCountry()} • Region: $region")
+                    if (isBrazil) {
+                        append("\nCard: recurring monthly subscription. PIX: one-time payment for one month; renew manually.")
+                    }
                     append("\nLanguages: ${ReceptionistApi.getAcceptedLanguages(ctx)}")
                 }
                 val canCancel = activeUsage == null ||
