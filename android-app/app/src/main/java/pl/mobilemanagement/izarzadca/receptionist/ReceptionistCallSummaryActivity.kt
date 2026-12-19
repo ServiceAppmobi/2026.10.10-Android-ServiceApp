@@ -32,8 +32,10 @@ class ReceptionistCallSummaryActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         title = ReceptionistStrings.tr("Call summary", "Podsumowanie połączenia", "Resumo da chamada", "Resumen de llamada")
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        val restoredCallJson = savedInstanceState?.getString(STATE_CALL_JSON)
+            ?: intent.getStringExtra(EXTRA_CALL_JSON)
         call = runCatching {
-            Gson().fromJson(intent.getStringExtra(EXTRA_CALL_JSON), ReceptionistApi.CallRecord::class.java)
+            Gson().fromJson(restoredCallJson, ReceptionistApi.CallRecord::class.java)
         }.getOrNull()
         val record = call
         if (record == null) {
@@ -212,6 +214,11 @@ class ReceptionistCallSummaryActivity : AppCompatActivity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        call?.let { outState.putString(STATE_CALL_JSON, Gson().toJson(it)) }
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onSupportNavigateUp(): Boolean {
         finish()
         return true
@@ -226,5 +233,6 @@ class ReceptionistCallSummaryActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_CALL_JSON = "receptionist_call_json"
+        private const val STATE_CALL_JSON = "receptionist_call_state_json"
     }
 }
