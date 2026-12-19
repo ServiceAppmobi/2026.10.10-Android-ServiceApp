@@ -562,6 +562,20 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     private void routeNotificationIntent(Intent intent) {
         if (intent == null || bottom == null) return;
         String rawType = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE);
+        if (rawType == null || rawType.trim().isEmpty()) {
+            // FCM's system tray path forwards data keys directly to the launch intent
+            // when the app is backgrounded; mirror the legacy backend action keys.
+            String[] actionKeys = {
+                    "ProviderServicePending", "ClientServiceAccepted", "ProviderServiceClosed",
+                    "ProviderServiceRating", "ServicePromotion"
+            };
+            for (String actionKey : actionKeys) {
+                if (intent.hasExtra(actionKey)) {
+                    rawType = actionKey;
+                    break;
+                }
+            }
+        }
         if (rawType == null || rawType.trim().isEmpty()) return;
         String type = rawType.trim().toLowerCase(java.util.Locale.US);
         switch (type) {
