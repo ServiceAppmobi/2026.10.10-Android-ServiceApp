@@ -1218,7 +1218,7 @@ object ReceptionistApi {
     /** Load the backend-curated Gemini voice catalog used by iOS. */
     suspend fun listVoices(context: Context): List<VoiceOption> = withContext(Dispatchers.IO) {
         authedExecute(context) { tid ->
-            authedRequestBuilder(context, "api/tenants/$"+"tid/voices").get().build()
+            authedRequestBuilder(context, "api/tenants/$tid/voices").get().build()
         }.use { resp ->
             if (!resp.isSuccessful) throw httpError(resp)
             val type = object : TypeToken<List<VoiceOption>>() {}.type
