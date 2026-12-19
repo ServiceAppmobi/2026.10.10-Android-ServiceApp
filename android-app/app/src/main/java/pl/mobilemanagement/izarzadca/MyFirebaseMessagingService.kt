@@ -81,8 +81,17 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        // The existing NotificationRegisterService performs authenticated registration
-        // when MainActivity starts/resumes; retain this callback for token refreshes.
+        // FCM can rotate tokens while the app is in the background. Re-register
+        // immediately for an authenticated user instead of waiting for MainActivity.
+        try {
+            val component = App.component
+            if (component != null && component.provideTokenDataSource().hasToken()) {
+                component.provideNotificationRegisterService().register(true, null)
+            }
+        } catch (error: Exception) {
+            // A later authenticated app start will retry registration.
+            android.util.Log.e("ServiceAppFCM", "Unable to register refreshed FCM token", error)
+        }
     }
 
     private fun channelFor(type: String): String {
