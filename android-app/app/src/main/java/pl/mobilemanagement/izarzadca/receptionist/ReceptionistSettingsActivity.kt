@@ -178,6 +178,43 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             "Connect the calendar used for AI Receptionist appointment booking.",
             12f, false, "#6B7280"
         ).apply { setPadding(0, dp(4), 0, dp(8)) })
+        var updatingCalendarMode = false
+        val automaticBooking = Switch(this).apply {
+            text = "Automatyczna rezerwacja wizyt"
+            isChecked = ReceptionistApi.getMode(this@ReceptionistSettingsActivity) == "calendar"
+            setPadding(0, dp(8), 0, dp(8))
+            setOnCheckedChangeListener { control, enabled ->
+                if (updatingCalendarMode) return@setOnCheckedChangeListener
+                control.isEnabled = false
+                scope.launch {
+                    try {
+                        if (enabled) {
+                            val usage = ReceptionistApi.getUsage(this@ReceptionistSettingsActivity)
+                            if (!usage.allowed || usage.plan.isNullOrBlank() || usage.plan == "free") {
+                                updatingCalendarMode = true
+                                control.isChecked = false
+                                updatingCalendarMode = false
+                                Toast.makeText(this@ReceptionistSettingsActivity, "Wymagana aktywna płatna subskrypcja AI Receptionist.", Toast.LENGTH_LONG).show()
+                                return@launch
+                            }
+                        }
+                        ReceptionistApi.setMode(this@ReceptionistSettingsActivity, if (enabled) "calendar" else "auto")
+                        ReceptionistApi.saveConfig(
+                            this@ReceptionistSettingsActivity,
+                            ReceptionistApi.buildConfigFromPrefs(this@ReceptionistSettingsActivity)
+                        )
+                    } catch (e: Exception) {
+                        updatingCalendarMode = true
+                        control.isChecked = !enabled
+                        updatingCalendarMode = false
+                        Toast.makeText(this@ReceptionistSettingsActivity, "Kalendarz: ${e.message}", Toast.LENGTH_LONG).show()
+                    } finally {
+                        control.isEnabled = true
+                    }
+                }
+            }
+        }
+        calendarCard.addView(automaticBooking)
         calendarCard.addView(makeButton("Connect Google Calendar", "#EFF6FF", "#1D4ED8") {
             scope.launch {
                 try {
