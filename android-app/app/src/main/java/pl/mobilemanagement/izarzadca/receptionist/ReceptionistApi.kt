@@ -10,6 +10,8 @@ import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -49,11 +51,14 @@ object ReceptionistApi {
     private const val KEY_CACHED_USAGE = "cached_usage_json"
     private const val KEY_CACHED_CONFIG = "cached_config_json"
     private const val KEY_GOOGLE_CALENDAR_CONNECTED = "google_calendar_connected"
+    private const val KEY_FCM_EPOCH_PREFIX = "fcm_registration_epoch_"
 
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
 
     private val gson = Gson()
+    private val tenantPushTokenMutex = Mutex()
+    private val pushTokenEpochLock = Any()
     private val jsonMediaType: MediaType = "application/json; charset=utf-8".toMediaType()
     private fun jsonBody(json: String): RequestBody = json.toRequestBody(jsonMediaType)
     private val httpClient = OkHttpClient.Builder()
@@ -579,7 +584,13 @@ object ReceptionistApi {
      * on this device never inherits the previous account's tenant/billing.
      */
     fun clearOnLogout(context: Context) {
-        prefs(context).edit().clear().apply()
+        val preferences = prefs(context)
+        val epochs = preferences.all
+            .filterKeys { it.startsWith(KEY_FCM_EPOCH_PREFIX) }
+            .mapValues { (it.value as? Number)?.toLong() ?: 0L }
+        val editor = preferences.edit().clear()
+        epochs.forEach { (key, value) -> editor.putLong(key, value) }
+        editor.apply()
     }
 
     /** Last usage the backend returned; lets a paying user stay paid offline. */
@@ -1291,17 +1302,21 @@ object ReceptionistApi {
 
     /**
      * Keep the AI Receptionist tenant push subscription in sync with FCM.
-     * The app-wide notification registration is separate from this tenant-scoped
-     * endpoint, so both must receive the current device token.
+     * Each request is tied to a per-tenant generation. Logout increments that
+     * generation before fetching the token, invalidating callbacks not yet sent.
+     * Registration and removal share one mutex so a POST already in flight
+     * always completes before the matching logout DELETE.
      */
     fun registerCurrentFcmToken(context: Context) {
-        if (!isLinked(context)) return
+        val appContext = context.applicationContext
+        val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
+        val epoch = bumpPushTokenEpoch(appContext, tenantId)
         try {
             FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
                 if (task.isSuccessful) {
                     CoroutineScope(Dispatchers.IO).launch {
                         try {
-                            registerFcmToken(context.applicationContext, task.result)
+                            registerFcmTokenForSession(appContext, tenantId, epoch, task.result)
                         } catch (_: Exception) {
                             // A later provisioning/settings refresh or token rotation retries.
                         }
@@ -1313,42 +1328,69 @@ object ReceptionistApi {
         }
     }
 
-    suspend fun registerFcmToken(context: Context, fcmToken: String) = withContext(Dispatchers.IO) {
-        if (getTenantId(context) == null) return@withContext
-        val body = gson.toJson(mapOf("token" to fcmToken, "platform" to "android"))
-        authedExecute(context) { tid ->
-            authedRequestBuilder(context, "api/tenants/$tid/push-token")
-                .post(jsonBody(body)).build()
-        }.close()
+    private fun currentPushTokenEpoch(context: Context, tenantId: String): Long =
+        prefs(context).getLong(KEY_FCM_EPOCH_PREFIX + tenantId, 0L)
+
+    private fun bumpPushTokenEpoch(context: Context, tenantId: String): Long =
+        synchronized(pushTokenEpochLock) {
+            val preferences = prefs(context)
+            val key = KEY_FCM_EPOCH_PREFIX + tenantId
+            val next = preferences.getLong(key, 0L) + 1L
+            preferences.edit().putLong(key, next).apply()
+            next
+        }
+
+    private suspend fun registerFcmTokenForSession(
+        context: Context,
+        tenantId: String,
+        epoch: Long,
+        fcmToken: String
+    ) = withContext(Dispatchers.IO) {
+        tenantPushTokenMutex.withLock {
+            if (getTenantId(context) != tenantId || currentPushTokenEpoch(context, tenantId) != epoch) {
+                return@withLock
+            }
+            val body = gson.toJson(mapOf("token" to fcmToken, "platform" to "android"))
+            authedExecute(context) { tid ->
+                if (tid != tenantId) throw IllegalStateException("Receptionist tenant changed during token registration.")
+                authedRequestBuilder(context, "api/tenants/$tid/push-token")
+                    .post(jsonBody(body)).build()
+            }.close()
+        }
     }
 
     /**
-     * Fire-and-forget tenant token cleanup. Tenant credentials are captured
-     * before local logout clears them; the request is then sent independently
-     * so all logout entry points can remain synchronous and safe.
+     * Fire-and-forget tenant token cleanup. The tenant credentials and token
+     * generation are captured before local logout clears them. A newer login
+     * for the same tenant advances the generation and safely supersedes this
+     * old cleanup instead of deleting the new session's registration.
      */
     fun unregisterCurrentFcmToken(context: Context) {
         val appContext = context.applicationContext
         val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
         val tenantKey = getApiKey(appContext)?.takeIf { it.isNotBlank() } ?: return
         val bearer = loginToken(appContext)
+        val epoch = bumpPushTokenEpoch(appContext, tenantId)
         try {
             FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
                 val token = if (task.isSuccessful) task.result else null
                 if (token.isNullOrBlank()) return@addOnCompleteListener
-                val body = gson.toJson(mapOf("token" to token, "platform" to "android"))
-                val request = Request.Builder()
-                    .url("$PRODUCTION_BASE_URL/api/tenants/$tenantId/push-token")
-                    .header("Api-Key", APP_API_KEY)
-                    .header("x-api-key", tenantKey)
-                    .apply { bearer?.let { header("Authorization", "Bearer $"+it) } }
-                    .delete(jsonBody(body))
-                    .build()
                 CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        httpClient.newCall(request).execute().use { /* best-effort logout cleanup */ }
-                    } catch (_: Exception) {
-                        // Logout is never blocked by an unavailable network.
+                    tenantPushTokenMutex.withLock {
+                        if (currentPushTokenEpoch(appContext, tenantId) != epoch) return@withLock
+                        val body = gson.toJson(mapOf("token" to token, "platform" to "android"))
+                        val request = Request.Builder()
+                            .url("$PRODUCTION_BASE_URL/api/tenants/$tenantId/push-token")
+                            .header("Api-Key", APP_API_KEY)
+                            .header("x-api-key", tenantKey)
+                            .apply { bearer?.let { header("Authorization", "Bearer $it") } }
+                            .delete(jsonBody(body))
+                            .build()
+                        try {
+                            httpClient.newCall(request).execute().use { /* best-effort logout cleanup */ }
+                        } catch (_: Exception) {
+                            // Logout is never blocked by an unavailable network.
+                        }
                     }
                 }
             }
@@ -1356,4 +1398,5 @@ object ReceptionistApi {
             // FCM may be unavailable; continue local logout.
         }
     }
+
 }
