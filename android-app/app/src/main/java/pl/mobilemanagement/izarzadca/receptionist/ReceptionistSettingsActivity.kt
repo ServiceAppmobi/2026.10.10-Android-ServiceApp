@@ -1,6 +1,7 @@
 package pl.mobilemanagement.izarzadca.receptionist
 
 import android.Manifest
+import android.app.TimePickerDialog
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -8,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
 import android.os.Bundle
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -25,6 +27,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Android Settings screen for AI Receptionist: natural Gemini 4 Live voice picker + real WAV preview,
@@ -56,6 +60,9 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     private var syncingLanguages = false
     private var deviceCalendarSwitch: Switch? = null
     private val deviceCalendarPermissionRequest = 7304
+    private data class WorkingDay(var enabled: Boolean, var startHour: Int, var startMinute: Int, var endHour: Int, var endMinute: Int)
+    private val dayNames = listOf("Pon", "Wt", "Śr", "Czw", "Pt", "Sob", "Niedz")
+    private val weeklySchedule = mutableListOf<WorkingDay>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,6 +94,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         }
 
         selectedVoice = ReceptionistApi.getVoiceName(this)
+        loadWeeklySchedule()
         selectedLanguages.clear()
         selectedLanguages.addAll(ReceptionistApi.getAcceptedLanguageCodes(this))
 
@@ -128,6 +136,9 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         cfgCard.addView(makeLabel("Godziny pracy", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         hoursInput = makeInput(ReceptionistApi.getWorkHours(this), 1)
         cfgCard.addView(hoursInput)
+        cfgCard.addView(makeButton("Edytuj tygodniowy grafik", "#EFF6FF", "#1D4ED8") {
+            showWeeklyScheduleDialog()
+        })
 
         cfgCard.addView(makeLabel("Numer przekierowania (Twój telefon)", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         transferInput = makeInput(ReceptionistApi.getTransferPhone(this), 1)
@@ -418,6 +429,140 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         scope.cancel()
         try { mediaPlayer?.release() } catch (_: Exception) {}
         mediaPlayer = null
+    }
+
+    private fun loadWeeklySchedule() {
+        weeklySchedule.clear()
+        val raw = getSharedPreferences("serviceapp_receptionist_prefs", MODE_PRIVATE)
+            .getString("working_schedule_json", null)
+        if (!raw.isNullOrBlank()) {
+            try {
+                val json = JSONArray(raw)
+                for (i in 0 until json.length()) {
+                    val day = json.getJSONObject(i)
+                    weeklySchedule.add(
+                        WorkingDay(
+                            day.optBoolean("enabled", i in 0..4),
+                            day.optInt("startHour", 9).coerceIn(0, 23),
+                            day.optInt("startMinute", 0).coerceIn(0, 59),
+                            day.optInt("endHour", 18).coerceIn(0, 23),
+                            day.optInt("endMinute", 0).coerceIn(0, 59)
+                        )
+                    )
+                }
+            } catch (_: Exception) {
+                weeklySchedule.clear()
+            }
+        }
+        if (weeklySchedule.size != 7) {
+            weeklySchedule.clear()
+            repeat(7) { index ->
+                weeklySchedule.add(WorkingDay(index in 0..4, 9, 0, 18, 0))
+            }
+        }
+    }
+
+    private fun formatWeeklySchedule(): String {
+        val open = weeklySchedule.mapIndexedNotNull { index, day ->
+            if (day.enabled) Triple(index, day.startHour * 60 + day.startMinute, day.endHour * 60 + day.endMinute) else null
+        }
+        if (open.isEmpty()) return "Closed all week"
+        val first = open.first()
+        val sameHours = open.all { it.second == first.second && it.third == first.third }
+        val time = "%02d:%02d-%02d:%02d".format(
+            first.second / 60, first.second % 60, first.third / 60, first.third % 60
+        )
+        if (sameHours && open.map { it.first } == listOf(0, 1, 2, 3, 4)) return "Mon-Fri $time"
+        if (sameHours) return open.joinToString(", ") { dayNames[it.first] } + " $time"
+        return open.joinToString(", ") { item ->
+            val start = "%02d:%02d".format(item.second / 60, item.second % 60)
+            val end = "%02d:%02d".format(item.third / 60, item.third % 60)
+            "\${dayNames[item.first]} $start-$end"
+        }
+    }
+
+    private fun showWeeklyScheduleDialog() {
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        scroll.addView(content)
+        weeklySchedule.forEachIndexed { index, day ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(8), 0, dp(8))
+            }
+            val enabled = CheckBox(this).apply {
+                text = dayNames[index]
+                isChecked = day.enabled
+            }
+            val times = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            val start = makeButton("%02d:%02d".format(day.startHour, day.startMinute), "#EFF6FF", "#1D4ED8") {
+                TimePickerDialog(this@ReceptionistSettingsActivity, { _, hour, minute ->
+                    day.startHour = hour
+                    day.startMinute = minute
+                    start.text = "%02d:%02d".format(hour, minute)
+                }, day.startHour, day.startMinute, true).show()
+            }
+            val end = makeButton("%02d:%02d".format(day.endHour, day.endMinute), "#EFF6FF", "#1D4ED8") {
+                TimePickerDialog(this@ReceptionistSettingsActivity, { _, hour, minute ->
+                    day.endHour = hour
+                    day.endMinute = minute
+                    end.text = "%02d:%02d".format(hour, minute)
+                }, day.endHour, day.endMinute, true).show()
+            }
+            fun updateEnabled() {
+                day.enabled = enabled.isChecked
+                times.isEnabled = day.enabled
+                start.isEnabled = day.enabled
+                end.isEnabled = day.enabled
+                start.alpha = if (day.enabled) 1f else 0.45f
+                end.alpha = if (day.enabled) 1f else 0.45f
+            }
+            enabled.setOnCheckedChangeListener { _, _ -> updateEnabled() }
+            times.addView(start, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(8) })
+            times.addView(end, LinearLayout.LayoutParams(0, dp(44), 1f))
+            row.addView(enabled)
+            row.addView(times)
+            content.addView(row)
+            updateEnabled()
+        }
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Godziny pracy — tydzień")
+            .setMessage("Wybierz dni pracy i ustaw godziny rozpoczęcia oraz zakończenia.")
+            .setView(scroll)
+            .setNegativeButton("Anuluj", null)
+            .setPositiveButton("Zapisz", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                weeklySchedule.forEach { day ->
+                    if (day.enabled && day.endHour * 60 + day.endMinute <= day.startHour * 60 + day.startMinute) {
+                        Toast.makeText(this, "Godzina zakończenia musi być późniejsza niż rozpoczęcia.", Toast.LENGTH_LONG).show()
+                        return@setOnClickListener
+                    }
+                }
+                val json = JSONArray()
+                weeklySchedule.forEach { day ->
+                    json.put(JSONObject().apply {
+                        put("enabled", day.enabled)
+                        put("startHour", day.startHour)
+                        put("startMinute", day.startMinute)
+                        put("endHour", day.endHour)
+                        put("endMinute", day.endMinute)
+                    })
+                }
+                getSharedPreferences("serviceapp_receptionist_prefs", MODE_PRIVATE)
+                    .edit().putString("working_schedule_json", json.toString()).apply()
+                hoursInput.setText(formatWeeklySchedule())
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
 
     private fun rebuildVoiceButtons() {
