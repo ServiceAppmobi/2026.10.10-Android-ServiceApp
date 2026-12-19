@@ -1186,30 +1186,6 @@ object ReceptionistApi {
         }
     }
 
-    /** Brazil-only recurring PIX mandate through the same ServiceApp API. */
-    suspend fun pixAutomaticoCheckoutUrl(context: Context, plan: Plan): String = withContext(Dispatchers.IO) {
-        if (!deviceCountry().equals("BR", ignoreCase = true)) {
-            throw IOException("Pix Automático is available only in Brazil")
-        }
-        val body = mapOf(
-            "plan" to plan.id,
-            "country" to "BR"
-        )
-        authedExecute(context) { tid ->
-            authedRequestBuilder(context, "api/tenants/$tid/billing/pix-automatico")
-                .post(jsonBody(gson.toJson(body))).build()
-        }.use { resp ->
-            if (!resp.isSuccessful) throw httpError(resp)
-            val obj = gson.fromJson(resp.body?.string(), Map::class.java)
-            val url = obj["url"] as? String ?: throw IOException("Missing Pix Automático checkout URL")
-            val parsed = URI(url)
-            if (parsed.scheme != "https" || parsed.host != "checkout.stripe.com") {
-                throw IOException("Invalid Stripe checkout URL")
-            }
-            url
-        }
-    }
-
     /** Cancel at period end via the backend (access continues until paid-until). */
     suspend fun cancelSubscription(context: Context): Boolean = withContext(Dispatchers.IO) {
         authedExecute(context) { tid ->
