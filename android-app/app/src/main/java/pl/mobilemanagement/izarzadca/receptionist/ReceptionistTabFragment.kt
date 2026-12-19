@@ -532,7 +532,20 @@ class ReceptionistTabFragment : TabFragment() {
                 scope?.launch {
                     try {
                         val session = ReceptionistApi.createReceptionistPix(ctx, plan, payerName, payerEmail, normalizedTaxId)
-                        showPixPaymentSession(plan, session)
+                        val paymentStatus = session.status.lowercase()
+                        if (paymentStatus == "paid" || paymentStatus == "succeeded") {
+                            val verified = ReceptionistApi.verifyReceptionistPayment(ctx, session.paymentIntentId, null, plan)
+                            if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
+                                Toast.makeText(ctx, "Płatność PIX potwierdzona — pakiet aktywny.", Toast.LENGTH_LONG).show()
+                                loadRealData()
+                            } else {
+                                Toast.makeText(ctx, "Płatność PIX oczekuje na potwierdzenie.", Toast.LENGTH_LONG).show()
+                            }
+                        } else if (session.pixCode.isBlank()) {
+                            throw IllegalStateException("Serwer nie zwrócił kodu PIX QR.")
+                        } else {
+                            showPixPaymentSession(plan, session)
+                        }
                     } catch (e: Exception) {
                         Toast.makeText(ctx, "PIX payment failed: ${e.message}", Toast.LENGTH_LONG).show()
                     }
