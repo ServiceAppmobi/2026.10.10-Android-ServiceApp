@@ -589,17 +589,21 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     }
 
     private void verifyAcceptancePayment(boolean showPendingMessage) {
-        if (verifyingPix || selectedOrderId == null || selectedAcceptanceId == null) return;
+        final String orderId = selectedOrderId;
+        final String acceptanceId = selectedAcceptanceId;
+        if (verifyingPix || orderId == null || acceptanceId == null) return;
         verifyingPix = true;
-        providerOrdersApi.verifyAcceptance(new ProviderOrdersApi.AcceptanceVerifyRequest(selectedOrderId, selectedAcceptanceId))
+        providerOrdersApi.verifyAcceptance(new ProviderOrdersApi.AcceptanceVerifyRequest(orderId, acceptanceId))
                 .compose(Rx.applySchedulers())
                 .subscribe(result -> {
                     verifyingPix = false;
+                    // Ignore a late response from a checkout that has been replaced.
+                    if (!orderId.equals(selectedOrderId) || !acceptanceId.equals(selectedAcceptanceId)) return;
                     String status = result.status == null ? "" : result.status.toLowerCase(Locale.US);
                     if (Boolean.TRUE.equals(result.paid) || Boolean.TRUE.equals(result.accepted) ||
                             status.equals("paid") || status.equals("succeeded") || status.equals("active") ||
                             status.equals("accepted") || status.equals("completed")) {
-                        completeAcceptance();
+                        completeAcceptance(orderId, acceptanceId);
                     } else if (showPendingMessage && isAdded()) {
                         Toast.makeText(requireContext(), "Płatność PIX nie została jeszcze potwierdzona.", Toast.LENGTH_SHORT).show();
                     }
@@ -618,12 +622,18 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     }
 
     private void completeAcceptance() {
+        completeAcceptance(selectedOrderId, selectedAcceptanceId);
+    }
+
+    private void completeAcceptance(String orderId, String acceptanceId) {
+        if (orderId == null || acceptanceId == null ||
+                !orderId.equals(selectedOrderId) || !acceptanceId.equals(selectedAcceptanceId)) return;
         pixHandler.removeCallbacks(pixPollRunnable);
         verifyingPix = false;
         if (pixDialog != null && pixDialog.isShowing()) pixDialog.dismiss();
         if (isAdded()) {
             Toast.makeText(requireContext(), getString(R.string.payment_message_ok), Toast.LENGTH_LONG).show();
-            showDetailOrder(selectedOrderId);
+            showDetailOrder(orderId);
         }
     }
 
