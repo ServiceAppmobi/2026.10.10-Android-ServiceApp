@@ -4,9 +4,7 @@ on:
     branches:
       - fix/unified-serviceapp-payment-api
     paths:
-      - 'android-app/app/src/main/java/pl/mobilemanagement/izarzadca/receptionist/ReceptionistApi.kt'
-      - 'android-app/app/src/main/java/pl/mobilemanagement/izarzadca/receptionist/ReceptionistTabFragment.kt'
-      - 'android-app/app/build.gradle'
+      - 'android-app/**'
       - '.github/workflows/android-payment-validation.yml'
 jobs:
   build:
