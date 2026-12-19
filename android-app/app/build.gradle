@@ -67,7 +67,7 @@ android {
     productFlavors {
         staging {
             // Inherit the shared EU WebService URL from defaultConfig.
-            buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_test_51RaEuqR4EpCnJRTWAap0lUZdnMrXcp3J9WvlrKOdPEaTe16r6cduoSQOmBo7FKtDVnNdLhXW1Gr24vscZGuYyaHF00vVrbBnvj\""
+            buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_live_51RaEuhJfsGTuLiItehzBCpSwFQdwaoWEFfOnGPk3CpTU6kHYWvqjLy9e2K3rkqTYAroKWsQJ7dIwn2OfeAcZWdN800B3Lk9vDF\""
         }
 
         production {
