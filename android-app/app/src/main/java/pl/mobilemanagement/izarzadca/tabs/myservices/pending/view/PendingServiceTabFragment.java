@@ -626,8 +626,8 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     }
 
     private void completeAcceptance(String orderId, String acceptanceId) {
-        if (orderId == null || acceptanceId == null ||
-                !orderId.equals(selectedOrderId) || !acceptanceId.equals(selectedAcceptanceId)) return;
+        if (orderId == null || !orderId.equals(selectedOrderId) ||
+                (acceptanceId != null && !acceptanceId.equals(selectedAcceptanceId))) return;
         pixHandler.removeCallbacks(pixPollRunnable);
         verifyingPix = false;
         if (pixDialog != null && pixDialog.isShowing()) pixDialog.dismiss();
