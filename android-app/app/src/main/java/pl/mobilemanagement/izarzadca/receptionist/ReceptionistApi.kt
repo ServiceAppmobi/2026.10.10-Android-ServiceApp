@@ -620,6 +620,13 @@ object ReceptionistApi {
         prefs(context).edit().putBoolean(KEY_GOOGLE_CALENDAR_CONNECTED, connected).apply()
     }
 
+    fun isDeviceCalendarSyncEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("device_calendar_sync_enabled", false)
+
+    fun setDeviceCalendarSyncEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("device_calendar_sync_enabled", enabled).apply()
+    }
+
     fun getVoiceName(context: Context): String =
         prefs(context).getString(KEY_VOICE_NAME, "Aoede") ?: "Aoede"
 
