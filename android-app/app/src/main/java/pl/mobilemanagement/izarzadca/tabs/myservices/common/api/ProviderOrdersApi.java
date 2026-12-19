@@ -109,7 +109,8 @@ public interface ProviderOrdersApi {
         public String ephemeralKeySecret;
         public String ephemeralKey;
         public String customerEphemeralKeySecret;
-        public AcceptanceCustomer customer;
+        public String customerSessionClientSecret;
+        public Object customer;
 
         public String resolvedAcceptanceId() {
             return acceptanceId != null && !acceptanceId.isEmpty() ? acceptanceId : id;
@@ -120,22 +121,25 @@ public interface ProviderOrdersApi {
         }
 
         public String resolvedCustomerId() {
-            if (customer != null && customer.id != null) return customer.id;
+            if (customer instanceof Map) {
+                Object nestedId = ((Map<?, ?>) customer).get("id");
+                if (nestedId != null) return String.valueOf(nestedId);
+            } else if (customer instanceof String) {
+                return (String) customer;
+            }
             if (customerId != null) return customerId;
             return stripeCustomerId;
         }
 
         public String resolvedEphemeralKey() {
-            if (customer != null && customer.ephemeralKeySecret != null) return customer.ephemeralKeySecret;
+            if (customer instanceof Map) {
+                Object nestedKey = ((Map<?, ?>) customer).get("ephemeralKeySecret");
+                if (nestedKey != null) return String.valueOf(nestedKey);
+            }
             if (ephemeralKeySecret != null) return ephemeralKeySecret;
             if (ephemeralKey != null) return ephemeralKey;
             return customerEphemeralKeySecret;
         }
-    }
-
-    class AcceptanceCustomer {
-        public String id;
-        public String ephemeralKeySecret;
     }
 
     class AcceptanceVerifyRequest {
