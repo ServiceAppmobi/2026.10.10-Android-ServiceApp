@@ -11,6 +11,8 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -61,6 +63,19 @@ class ReceptionistTabFragment : TabFragment() {
     private var receptionistPaymentSheet: PaymentSheet? = null
     private var pendingSubscriptionPlan: ReceptionistApi.Plan? = null
     private var pendingNativeSubscription: ReceptionistApi.NativeSubscription? = null
+    private var receptionistPixDialog: AlertDialog? = null
+    private var receptionistPixPlan: ReceptionistApi.Plan? = null
+    private var receptionistPixSession: ReceptionistApi.PixSession? = null
+    private var verifyingReceptionistPix = false
+    private val receptionistPixHandler = Handler(Looper.getMainLooper())
+    private val receptionistPixPoll = object : Runnable {
+        override fun run() {
+            if (receptionistPixDialog?.isShowing == true) {
+                if (!verifyingReceptionistPix) verifyReceptionistPix(false)
+                receptionistPixHandler.postDelayed(this, 5000L)
+            }
+        }
+    }
 
     override fun getIconResource(): Int = R.drawable.ic_receptionist
     override fun getTitleResource(): Int = R.string.receptionist_tab_title
@@ -559,6 +574,8 @@ class ReceptionistTabFragment : TabFragment() {
 
     private fun showPixPaymentSession(plan: ReceptionistApi.Plan, session: ReceptionistApi.PixSession) {
         val ctx = context ?: return
+        receptionistPixPlan = plan
+        receptionistPixSession = session
         val content = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -596,12 +613,13 @@ class ReceptionistTabFragment : TabFragment() {
         content.addView(code)
         val dialog = AlertDialog.Builder(ctx)
             .setTitle("PIX — ${plan.name}")
-            .setMessage("Scan the QR code or copy the PIX code. After paying, check the payment status.")
+            .setMessage("Scan the QR code or copy the PIX code. Payment status is checked automatically.")
             .setView(ScrollView(ctx).apply { addView(content) })
             .setNegativeButton("Close", null)
             .setPositiveButton("Copy PIX code", null)
             .setNeutralButton("Check payment", null)
             .create()
+        receptionistPixDialog = dialog
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -609,23 +627,15 @@ class ReceptionistTabFragment : TabFragment() {
                 Toast.makeText(ctx, "PIX code copied", Toast.LENGTH_SHORT).show()
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                scope?.launch {
-                    try {
-                        val result = ReceptionistApi.verifyReceptionistPayment(ctx, session.paymentIntentId, null, plan)
-                        if (result.status.equals("active", true) || result.status.equals("paid", true) || result.status.equals("succeeded", true)) {
-                            Toast.makeText(ctx, "Payment confirmed — plan activated.", Toast.LENGTH_LONG).show()
-                            dialog.dismiss()
-                            loadRealData()
-                        } else {
-                            Toast.makeText(ctx, "Payment status: ${result.status}. Try again after payment.", Toast.LENGTH_LONG).show()
-                        }
-                    } catch (e: Exception) {
-                        Toast.makeText(ctx, "Could not verify PIX payment: ${e.message}", Toast.LENGTH_LONG).show()
-                    }
-                }
+                verifyReceptionistPix(true)
             }
         }
+        dialog.setOnDismissListener {
+            receptionistPixHandler.removeCallbacks(receptionistPixPoll)
+            receptionistPixDialog = null
+        }
         dialog.show()
+        receptionistPixHandler.postDelayed(receptionistPixPoll, 5000L)
     }
 
     private fun showPixQrPlansDialog() {
@@ -804,6 +814,34 @@ class ReceptionistTabFragment : TabFragment() {
                 pendingSubscriptionPlan = null
                 pendingNativeSubscription = null
                 Toast.makeText(ctx, "Płatność nie powiodła się: ${result.error.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun verifyReceptionistPix(showMessage: Boolean) {
+        val ctx = context ?: return
+        val plan = receptionistPixPlan ?: return
+        val session = receptionistPixSession ?: return
+        val activeScope = scope ?: return
+        if (verifyingReceptionistPix) return
+        verifyingReceptionistPix = true
+        activeScope.launch {
+            try {
+                val result = ReceptionistApi.verifyReceptionistPayment(ctx, session.paymentIntentId, null, plan)
+                if (result.status.equals("active", true) || result.status.equals("paid", true) || result.status.equals("succeeded", true)) {
+                    receptionistPixHandler.removeCallbacks(receptionistPixPoll)
+                    receptionistPixDialog?.dismiss()
+                    receptionistPixPlan = null
+                    receptionistPixSession = null
+                    Toast.makeText(ctx, "Payment confirmed — plan activated.", Toast.LENGTH_LONG).show()
+                    loadRealData()
+                } else if (showMessage) {
+                    Toast.makeText(ctx, "Payment status: ${result.status}. Try again after payment.", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                if (showMessage) Toast.makeText(ctx, "Could not verify PIX payment: ${e.message}", Toast.LENGTH_LONG).show()
+            } finally {
+                verifyingReceptionistPix = false
             }
         }
     }
