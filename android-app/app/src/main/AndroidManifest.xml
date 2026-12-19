@@ -270,6 +270,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="serviceapp" android:host="calendar-connected" />
+                <data android:scheme="serviceapp" android:host="billing-success" />
             </intent-filter>
         </activity>
 
