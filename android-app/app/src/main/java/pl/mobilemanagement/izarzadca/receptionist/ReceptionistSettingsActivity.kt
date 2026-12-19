@@ -152,10 +152,10 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         cfgCard.addView(makeLabel("Opóźnienie odbioru przez AI", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         val delayGroup = RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
-            listOf(10, 15, 20, 1).forEach { seconds ->
+            listOf(10, 15, 20, 30).forEach { seconds ->
                 val option = RadioButton(this@ReceptionistSettingsActivity).apply {
                     id = seconds
-                    text = if (seconds == 1) "Od razu" else "${seconds}s"
+                    text = "${seconds}s"
                     isChecked = ReceptionistApi.getRingDelay(this@ReceptionistSettingsActivity) == seconds
                     textSize = 12f
                 }
@@ -170,7 +170,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         cfgCard.addView(makeLabel("Czas trwania wizyty", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         val durationGroup = RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
-            listOf(30, 45, 60, 90).forEach { minutes ->
+            listOf(15, 30, 45, 60, 90).forEach { minutes ->
                 val option = RadioButton(this@ReceptionistSettingsActivity).apply {
                     id = minutes
                     text = "${minutes} min"
