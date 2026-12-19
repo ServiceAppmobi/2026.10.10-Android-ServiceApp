@@ -73,6 +73,12 @@
         </activity>
 
         <activity
+            android:name=".arrival.ArrivalConsentActivity"
+            android:exported="false"
+            android:label="Arrival location consent"
+            android:theme="@style/Theme.AppCompat.Light.DarkActionBar" />
+
+        <activity
             android:name=".tabs.MainActivity"
             android:exported="false"
             android:label="@string/gielda_uslug"
