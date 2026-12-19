@@ -507,9 +507,9 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             "sun" to 6, "niedz" to 6, "sunday" to 6
         )
         val dayToken = "(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Pon|Wt|Śr|Sr|Czw|Pt|Sob|Niedz)"
-        val dayExpression = "$dayToken(?:\\\\s*-\\\\s*$dayToken)?(?:\\\\s*,\\\\s*$dayToken(?:\\\\s*-\\\\s*$dayToken)?)*"
+        val dayExpression = "$dayToken(?:\\s*-\\s*$dayToken)?(?:\\s*,\\s*$dayToken(?:\\s*-\\s*$dayToken)?)*"
         val pattern = Regex(
-            "(?i)($dayExpression)\\\\s+(\\\\d{1,2}):(\\\\d{2})-(\\\\d{1,2}):(\\\\d{2})"
+            "(?i)($dayExpression)\\s+(\\\\d{1,2}):(\\\\d{2})-(\\\\d{1,2}):(\\\\d{2})"
         )
         val matches = pattern.findAll(normalized).toList()
         if (matches.isEmpty()) return false
@@ -523,7 +523,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
             val daySegments = match.groupValues[1].split(",")
             for (segment in daySegments) {
-                val range = segment.trim().split(Regex("\\\\s*-\\\\s*"))
+                val range = segment.trim().split(Regex("\\s*-\\s*"))
                 val first = dayIndexes[range.firstOrNull()?.lowercase(java.util.Locale.ROOT)] ?: return false
                 val last = if (range.size < 2) first
                     else dayIndexes[range[1].lowercase(java.util.Locale.ROOT)] ?: return false
