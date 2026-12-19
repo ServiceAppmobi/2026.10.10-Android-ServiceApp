@@ -19,12 +19,9 @@ public class LogoutService {
     }
 
     public void clearPersonalData() {
-        // Deregister the current tenant's device token while the tenant key and
-        // login credentials are still available; only then wipe account data.
-        ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context, this::clearLocalPersonalData);
-    }
-
-    public void clearLocalPersonalData() {
+        // Capture tenant credentials and start best-effort token removal before
+        // local credentials are wiped. The request runs independently of logout.
+        ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context);
         tokenDataSource.clear();
         userDataSource.clear();
         ReceptionistApi.INSTANCE.clearOnLogout(context);
