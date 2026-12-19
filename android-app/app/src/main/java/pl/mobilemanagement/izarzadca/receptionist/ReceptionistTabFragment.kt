@@ -579,9 +579,9 @@ class ReceptionistTabFragment : TabFragment() {
                         try {
                             val since = System.currentTimeMillis() - 15 * 60 * 1000L
                             var verified = false
-                            repeat(36) {
+                            for (attempt in 0 until 36) {
                                 verified = ReceptionistApi.verifyForwarding(ctx, since)
-                                if (verified) return@repeat
+                                if (verified) break
                                 kotlinx.coroutines.delay(5000L)
                             }
                             if (verified) {
