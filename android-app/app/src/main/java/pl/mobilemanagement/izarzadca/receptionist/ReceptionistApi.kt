@@ -45,6 +45,7 @@ object ReceptionistApi {
     private const val KEY_DEMO_PURGED = "demo_purged"
     private const val KEY_CACHED_USAGE = "cached_usage_json"
     private const val KEY_CACHED_CONFIG = "cached_config_json"
+    private const val KEY_GOOGLE_CALENDAR_CONNECTED = "google_calendar_connected"
 
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
@@ -564,6 +565,13 @@ object ReceptionistApi {
             prefs(context).edit().putString(KEY_BASE_URL, PRODUCTION_BASE_URL).apply()
         }
         return PRODUCTION_BASE_URL
+    }
+
+    fun isGoogleCalendarConnected(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_GOOGLE_CALENDAR_CONNECTED, false)
+
+    fun setGoogleCalendarConnected(context: Context, connected: Boolean) {
+        prefs(context).edit().putBoolean(KEY_GOOGLE_CALENDAR_CONNECTED, connected).apply()
     }
 
     fun getVoiceName(context: Context): String =
