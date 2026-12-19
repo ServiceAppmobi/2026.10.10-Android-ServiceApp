@@ -520,14 +520,14 @@ class ReceptionistTabFragment : TabFragment() {
             .setPositiveButton("Create PIX") { _, _ ->
                 val payerName = name.text.toString().trim()
                 val payerEmail = email.text.toString().trim()
-                val cpf = taxId.text.toString().filter { it.isDigit() }
-                if (payerName.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(payerEmail).matches() || cpf.length != 11) {
-                    Toast.makeText(ctx, "Enter a name, valid email and 11-digit CPF.", Toast.LENGTH_LONG).show()
+                val normalizedTaxId = ReceptionistApi.normalizeBrazilianTaxId(taxId.text.toString())
+                if (payerName.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(payerEmail).matches() || normalizedTaxId == null) {
+                    Toast.makeText(ctx, "Enter a name, valid email and valid CPF/CNPJ.", Toast.LENGTH_LONG).show()
                     return@setPositiveButton
                 }
                 scope?.launch {
                     try {
-                        val session = ReceptionistApi.createReceptionistPix(ctx, plan, payerName, payerEmail, cpf)
+                        val session = ReceptionistApi.createReceptionistPix(ctx, plan, payerName, payerEmail, normalizedTaxId)
                         showPixPaymentSession(plan, session)
                     } catch (e: Exception) {
                         Toast.makeText(ctx, "PIX payment failed: ${e.message}", Toast.LENGTH_LONG).show()
