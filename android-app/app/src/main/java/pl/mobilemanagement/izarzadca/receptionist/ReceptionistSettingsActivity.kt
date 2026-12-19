@@ -29,6 +29,10 @@ import java.io.File
 class ReceptionistSettingsActivity : AppCompatActivity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private lateinit var businessNameInput: EditText
+    private lateinit var receptionistNameInput: EditText
+    private lateinit var servicesInput: EditText
+    private lateinit var pricingInput: EditText
     private lateinit var greetingInput: EditText
     private lateinit var hoursInput: EditText
     private lateinit var transferInput: EditText
@@ -59,6 +63,20 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         }
         scroll.addView(root)
         setContentView(scroll)
+
+        scope.launch {
+            try {
+                val tenant = ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
+                tenant.config?.let { cfg ->
+                    businessNameInput.setText(cfg.businessName)
+                    receptionistNameInput.setText(cfg.receptionistName)
+                    servicesInput.setText(cfg.servicesText.orEmpty())
+                    pricingInput.setText(cfg.pricingText.orEmpty())
+                }
+            } catch (_: Exception) {
+                // Keep editable defaults while offline; save reports server errors below.
+            }
+        }
 
         // 1. Natural Gemini 4 Live Voice Card
         val voiceCard = makeCard()
@@ -93,6 +111,25 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         cfgCard.addView(makeLabel("Numer przekierowania (Twój telefon)", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         transferInput = makeInput(ReceptionistApi.getTransferPhone(this), 1)
         cfgCard.addView(transferInput)
+
+        val businessCard = makeCard()
+        businessCard.addView(makeLabel("Firma i usługi", 15f, true))
+        businessCard.addView(makeLabel("Te informacje pomagają AI odpowiadać na pytania klientów o ofertę i ceny.", 12f, false, "#6B7280"))
+        businessNameInput = makeInput("ServiceApp", 1).apply { hint = "Nazwa firmy" }
+        receptionistNameInput = makeInput("Sofia", 1).apply { hint = "Imię recepcjonistki" }
+        servicesInput = makeInput("", 3).apply {
+            hint = "Usługi, np. hydraulika, elektryka, sprzątanie"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        pricingInput = makeInput("", 3).apply {
+            hint = "Cennik, np. Hydraulika: R$100; Elektryka: R$150"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        businessCard.addView(businessNameInput)
+        businessCard.addView(receptionistNameInput)
+        businessCard.addView(servicesInput)
+        businessCard.addView(pricingInput)
+        root.addView(businessCard)
 
         cfgCard.addView(makeLabel("Opóźnienie odbioru przez AI", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         val delayGroup = RadioGroup(this).apply {
@@ -316,7 +353,12 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         scope.launch {
             try {
                 ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
-                val cfg = ReceptionistApi.buildConfigFromPrefs(this@ReceptionistSettingsActivity)
+                val cfg = ReceptionistApi.buildConfigFromPrefs(this@ReceptionistSettingsActivity).copy(
+                    businessName = businessNameInput.text.toString().trim().ifBlank { "ServiceApp" },
+                    receptionistName = receptionistNameInput.text.toString().trim().ifBlank { "Sofia" },
+                    servicesText = servicesInput.text.toString().trim().ifBlank { null },
+                    pricingText = pricingInput.text.toString().trim().ifBlank { null }
+                )
                 ReceptionistApi.saveConfig(this@ReceptionistSettingsActivity, cfg)
                 Toast.makeText(this@ReceptionistSettingsActivity, "Ustawienia zapisane na serwerze!", Toast.LENGTH_SHORT).show()
                 finish()
