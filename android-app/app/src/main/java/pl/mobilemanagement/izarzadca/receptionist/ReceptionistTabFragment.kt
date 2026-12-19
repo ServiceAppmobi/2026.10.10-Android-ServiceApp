@@ -107,6 +107,15 @@ class ReceptionistTabFragment : TabFragment() {
         scope = null
     }
 
+    override fun onDestroyView() {
+        receptionistPixHandler.removeCallbacks(receptionistPixPoll)
+        if (receptionistPixDialog?.isShowing == true) receptionistPixDialog?.dismiss()
+        receptionistPixDialog = null
+        receptionistPixPlan = null
+        receptionistPixSession = null
+        super.onDestroyView()
+    }
+
     private fun loadRealData() {
         val ctx = context ?: return
         isLoading = true
