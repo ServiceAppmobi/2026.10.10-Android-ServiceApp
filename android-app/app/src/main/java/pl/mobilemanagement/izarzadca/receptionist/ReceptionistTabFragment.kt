@@ -267,7 +267,7 @@ class ReceptionistTabFragment : TabFragment() {
             "calendar" -> ReceptionistStrings.modeCalendar
             else -> ReceptionistStrings.modeAuto
         }
-        titleRow.addView(makeBadge(statusText, if (mode == "manual") "#B45309" else "#047857", if (mode == "manual") "#FEF3C7" else "#D1FAE5"))
+        titleRow.addView(makeBadge(statusText, if (mode == "manual") "#1D4ED8" else "#1D4ED8", if (mode == "manual") "#EFF6FF" else "#EFF6FF"))
         headerCard.addView(titleRow)
 
         val fwdNum = ReceptionistApi.getForwardingNumber(ctx)
@@ -305,7 +305,7 @@ class ReceptionistTabFragment : TabFragment() {
                     "Brak połączenia — pokazuję ostatnie znane dane.",
                     "Sem conexão — mostrando os últimos dados conhecidos.",
                     "Sin conexión — mostrando los últimos datos conocidos."
-                ), 13f, false, "#B45309"))
+                ), 13f, false, "#1D4ED8"))
             rootContainer.addView(offlineCard)
         }
 
@@ -345,17 +345,26 @@ class ReceptionistTabFragment : TabFragment() {
             startActivity(Intent(ctx, ReceptionistSettingsActivity::class.java))
         })
         actionsCard.addView(spacer(8))
-        actionsCard.addView(makeActionButton(ReceptionistStrings.btnForwarding, "#F3F4F6", "#111827") {
+        actionsCard.addView(makeActionButton(ReceptionistStrings.btnForwarding, "#EFF6FF", "#111827") {
             showForwardingDialog()
         })
         actionsCard.addView(spacer(8))
-        actionsCard.addView(makeActionButton(ReceptionistStrings.btnPlans, "#F3F4F6", "#111827") {
+        actionsCard.addView(makeActionButton(ReceptionistStrings.btnPlans, "#EFF6FF", "#111827") {
             showPlansDialog()
         })
         actionsCard.addView(spacer(8))
-        actionsCard.addView(makeActionButton("Zapłać jednorazowo PIX QR", "#EFF6FF", "#1D4ED8") {
-            showPixQrPlansDialog()
-        })
+        if (ReceptionistApi.deviceCountry().equals("BR", ignoreCase = true)) {
+            actionsCard.addView(makeActionButton(
+                ReceptionistStrings.tr(
+                    "Pay once with PIX QR",
+                    "Zapłać jednorazowo przez PIX QR",
+                    "Pagar uma vez com PIX QR",
+                    "Pagar una vez con PIX QR"
+                ), "#EFF6FF", "#1D4ED8"
+            ) {
+                showPixQrPlansDialog()
+            })
+        }
         rootContainer.addView(actionsCard)
 
         // 4. Languages & Demo Recordings Card
@@ -472,9 +481,9 @@ class ReceptionistTabFragment : TabFragment() {
         top.addView(makeLabel(call.name.ifBlank { call.phone ?: "Caller" }, 14f, true, "#111827"),
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         val (bg, fg) = when (call.status) {
-            "missed" -> "#FEE2E2" to "#B91C1C"
-            "callback" -> "#FEF3C7" to "#B45309"
-            else -> "#D1FAE5" to "#047857"
+            "missed" -> "#EFF6FF" to "#1D4ED8"
+            "callback" -> "#EFF6FF" to "#1D4ED8"
+            else -> "#EFF6FF" to "#1D4ED8"
         }
         top.addView(makeBadge(call.status, fg, bg))
         row.addView(top)
@@ -730,7 +739,12 @@ class ReceptionistTabFragment : TabFragment() {
                     }
                     append("Country: ${ReceptionistApi.deviceCountry()} • Region: $region")
                     if (isBrazil) {
-                        append("\nCard: recurring monthly subscription. PIX: one-time payment for one month; renew manually.")
+                        append("\n" + ReceptionistStrings.tr(
+                            "Card: recurring monthly subscription. PIX: one-time payment for one month; renew manually.",
+                            "Karta: miesięczna subskrypcja odnawiana automatycznie. PIX: jednorazowa płatność za miesiąc; odnowienie ręczne.",
+                            "Cartão: assinatura mensal recorrente. PIX: pagamento único por um mês; renovação manual.",
+                            "Tarjeta: suscripción mensual recurrente. PIX: pago único por un mes; renovación manual."
+                        ))
                     }
                     append("\nLanguages: ${ReceptionistApi.getAcceptedLanguages(ctx)}")
                 }
@@ -1002,7 +1016,7 @@ class ReceptionistTabFragment : TabFragment() {
                 "de" -> "Demo-Aufnahmen in dieser Sprache sind verfügbar, sobald die Dateien hochgeladen sind."
                 "it" -> "Le registrazioni demo in questa lingua saranno disponibili dopo il caricamento dei file."
                 else -> "Demo-opnames in deze taal zijn beschikbaar zodra de bestanden zijn geüpload."
-            }, 12f, false, "#B45309").apply { setPadding(0, dp(4), 0, 0) })
+            }, 12f, false, "#1D4ED8").apply { setPadding(0, dp(4), 0, 0) })
         }
 
         val lines = demoTranscripts[primary]?.get(demoScenario).orEmpty()
@@ -1210,7 +1224,7 @@ class ReceptionistTabFragment : TabFragment() {
             textSize = 11f
             setTextColor(if (selected) Color.WHITE else Color.parseColor("#374151"))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor(if (selected) "#2563EB" else "#F3F4F6"))
+                setColor(Color.parseColor(if (selected) "#2563EB" else "#EFF6FF"))
                 cornerRadius = dp(10).toFloat()
             }
             setOnClickListener { onClick() }
