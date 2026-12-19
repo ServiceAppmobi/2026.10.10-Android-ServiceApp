@@ -162,6 +162,9 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
 
     @Override
     public void onDestroyView() {
+        pixHandler.removeCallbacks(pixPollRunnable);
+        if (pixDialog != null && pixDialog.isShowing()) pixDialog.dismiss();
+        pixDialog = null;
         super.onDestroyView();
         Rx.safeUnsubscribe(
                 loadListSubscriber,
