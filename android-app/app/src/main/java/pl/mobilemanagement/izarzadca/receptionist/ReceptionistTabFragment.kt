@@ -71,6 +71,7 @@ class ReceptionistTabFragment : TabFragment() {
     private var receptionistPixPlan: ReceptionistApi.Plan? = null
     private var receptionistPixSession: ReceptionistApi.PixSession? = null
     private var verifyingReceptionistPix = false
+    private var verifyingReceptionistPixIntentId: String? = null
     private var creatingReceptionistPix = false
     private var nativeSubscriptionCheckoutInProgress = false
     private val receptionistPixHandler = Handler(Looper.getMainLooper())
@@ -865,8 +866,8 @@ class ReceptionistTabFragment : TabFragment() {
                 val subscription = ReceptionistApi.createNativeSubscription(ctx, plan)
                 val status = subscription.status.orEmpty()
                 if (status.equals("active", true) || status.equals("trialing", true)) {
-                    nativeSubscriptionCheckoutInProgress = false
                     val verified = ReceptionistApi.verifyReceptionistPayment(ctx, null, subscription.subscriptionId, plan)
+                    nativeSubscriptionCheckoutInProgress = false
                     if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
                         Toast.makeText(ctx, "Subskrypcja aktywowana.", Toast.LENGTH_LONG).show()
                         loadRealData()
@@ -940,6 +941,7 @@ class ReceptionistTabFragment : TabFragment() {
         val activeScope = scope ?: return
         if (verifyingReceptionistPix) return
         verifyingReceptionistPix = true
+        verifyingReceptionistPixIntentId = session.paymentIntentId
         activeScope.launch {
             try {
                 val result = ReceptionistApi.verifyReceptionistPayment(ctx, session.paymentIntentId, null, plan)
@@ -958,7 +960,10 @@ class ReceptionistTabFragment : TabFragment() {
             } catch (e: Exception) {
                 if (showMessage) Toast.makeText(ctx, "Could not verify PIX payment: ${e.message}", Toast.LENGTH_LONG).show()
             } finally {
-                verifyingReceptionistPix = false
+                if (verifyingReceptionistPixIntentId == session.paymentIntentId) {
+                    verifyingReceptionistPix = false
+                    verifyingReceptionistPixIntentId = null
+                }
             }
         }
     }
