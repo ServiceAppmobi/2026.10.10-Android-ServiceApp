@@ -47,6 +47,8 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     private var mediaPlayer: MediaPlayer? = null
     private var selectedVoice: String = "Aoede"
     private val selectedLanguages = linkedSetOf<String>()
+    private val languageSwitches = linkedMapOf<String, Switch>()
+    private var syncingLanguages = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -217,9 +219,12 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 isChecked = selectedLanguages.contains(language.code)
                 setPadding(0, dp(4), 0, dp(4))
                 setOnCheckedChangeListener { _, checked ->
-                    if (checked) selectedLanguages.add(language.code) else selectedLanguages.remove(language.code)
+                    if (!syncingLanguages) {
+                        if (checked) selectedLanguages.add(language.code) else selectedLanguages.remove(language.code)
+                    }
                 }
             }
+            languageSwitches[language.code] = toggle
             languageCard.addView(toggle)
         }
         root.addView(languageCard)
@@ -303,6 +308,15 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     receptionistNameInput.setText(cfg.receptionistName)
                     servicesInput.setText(cfg.servicesText.orEmpty())
                     pricingInput.setText(cfg.pricingText.orEmpty())
+                    val remoteLanguages = cfg.acceptedLanguages.orEmpty()
+                        .split(",", ";").map { it.trim().lowercase() }.filter { it.isNotBlank() }
+                    if (remoteLanguages.isNotEmpty()) {
+                        selectedLanguages.clear()
+                        selectedLanguages.addAll(remoteLanguages)
+                        syncingLanguages = true
+                        languageSwitches.forEach { (code, toggle) -> toggle.isChecked = selectedLanguages.contains(code) }
+                        syncingLanguages = false
+                    }
                 }
                 businessProfileLoaded = true
                 businessNameInput.isEnabled = true
