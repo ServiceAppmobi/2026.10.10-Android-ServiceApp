@@ -120,6 +120,26 @@ class ReceptionistApiTest {
     }
 
     @Test
+    fun acceptanceCheckoutParsesStripeCustomerAsObjectOrString() {
+        val objectCustomer = gson.fromJson(
+            """{"paymentRequired":true,"acceptanceId":"acc_1","clientSecret":"pi_secret","currency":"BRL","customer":{"id":"cus_1","ephemeralKeySecret":"ek_1"}}""",
+            pl.mobilemanagement.izarzadca.tabs.myservices.common.api.ProviderOrdersApi.AcceptanceCheckoutResponse::class.java
+        )
+        assertEquals("acc_1", objectCustomer.resolvedAcceptanceId())
+        assertEquals("pi_secret", objectCustomer.resolvedClientSecret())
+        assertEquals("cus_1", objectCustomer.resolvedCustomerId())
+        assertEquals("ek_1", objectCustomer.resolvedEphemeralKey())
+
+        val stringCustomer = gson.fromJson(
+            """{"paymentRequired":true,"id":"acc_2","paymentIntentClientSecret":"pi_secret_2","customer":"cus_2","ephemeralKeySecret":"ek_2"}""",
+            pl.mobilemanagement.izarzadca.tabs.myservices.common.api.ProviderOrdersApi.AcceptanceCheckoutResponse::class.java
+        )
+        assertEquals("acc_2", stringCustomer.resolvedAcceptanceId())
+        assertEquals("cus_2", stringCustomer.resolvedCustomerId())
+        assertEquals("ek_2", stringCustomer.resolvedEphemeralKey())
+    }
+
+    @Test
     fun brazilianTaxIdValidationSupportsCpfAndCnpjChecksums() {
         assertEquals("52998224725", ReceptionistApi.normalizeBrazilianTaxId("529.982.247-25"))
         assertEquals("11222333000181", ReceptionistApi.normalizeBrazilianTaxId("11.222.333/0001-81"))
