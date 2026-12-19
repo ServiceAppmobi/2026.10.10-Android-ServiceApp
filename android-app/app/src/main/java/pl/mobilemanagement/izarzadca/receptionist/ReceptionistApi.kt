@@ -327,6 +327,16 @@ object ReceptionistApi {
         val notes: String? = null
     )
 
+    data class VoiceOption(
+        val id: String,
+        val name: String,
+        val gender: String,
+        val style: String,
+        val languages: List<String> = emptyList()
+    )
+
+    data class ForwardingVerification(val verified: Boolean = false)
+
     data class ForwardingPayload(
         @SerializedName("forwarding_number") val forwardingNumber: String = "",
         @SerializedName("code_when_no_answer") val codeWhenNoAnswer: String = "",
@@ -1195,6 +1205,32 @@ object ReceptionistApi {
             if (!resp.isSuccessful) throw httpError(resp)
             val obj = gson.fromJson(resp.body?.string(), Map::class.java)
             obj["cancelled"] as? Boolean ?: false
+        }
+    }
+
+    /** Load the backend-curated Gemini voice catalog used by iOS. */
+    suspend fun listVoices(context: Context): List<VoiceOption> = withContext(Dispatchers.IO) {
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$"+"tid/voices").get().build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
+            val type = object : TypeToken<List<VoiceOption>>() {}.type
+            gson.fromJson(resp.body?.string(), type) ?: emptyList()
+        }
+    }
+
+    /** Confirm that Twilio has received a forwarded test call since the supplied time. */
+    suspend fun verifyForwarding(context: Context, sinceMillis: Long): Boolean = withContext(Dispatchers.IO) {
+        val iso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }.format(java.util.Date(sinceMillis))
+        authedExecute(context) { tid ->
+            val url = "${getBaseUrl(context)}/api/tenants/$"+"tid/forwarding/verify?since=${android.net.Uri.encode(iso)}"
+            authedRequestBuilder(context, "api/tenants/$"+"tid/forwarding/verify?since=${android.net.Uri.encode(iso)}")
+                .get().build()
+        }.use { resp ->
+            if (!resp.isSuccessful) return@withContext false
+            gson.fromJson(resp.body?.string(), ForwardingVerification::class.java)?.verified == true
         }
     }
 
