@@ -725,7 +725,7 @@ object ReceptionistApi {
             mode = mode,
             ringDelaySeconds = getRingDelay(context),
             visitDurationMinutes = getVisitDuration(context),
-            acceptedLanguages = getAcceptedLanguages(context),
+            acceptedLanguages = if (hasExplicitLanguages(context)) getAcceptedLanguages(context) else (base.acceptedLanguages ?: getAcceptedLanguages(context)),
             smsConfirmation = isSmsEnabled(context),
             whatsappSummaries = isWhatsappEnabled(context),
             pushNotifications = isPushEnabled(context)
