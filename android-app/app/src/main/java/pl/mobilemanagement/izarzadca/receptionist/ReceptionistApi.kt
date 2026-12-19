@@ -1035,39 +1035,58 @@ object ReceptionistApi {
     }
 
     suspend fun getTenantInfo(context: Context): TenantInfo = withContext(Dispatchers.IO) {
+        val expectedSessionGeneration = currentSessionGeneration(context)
         authedExecute(context) { tid ->
             authedRequestBuilder(context, "api/tenants/$tid").get().build()
-        }.use { resp -> parseTenantInfo(context, resp) }
+        }.use { resp -> parseTenantInfo(context, resp, expectedSessionGeneration) }
     }
 
     /** getTenantInfo without the 401 recovery, for provision's linked check. */
     private fun getTenantInfoInternal(context: Context): TenantInfo {
+        val expectedSessionGeneration = currentSessionGeneration(context)
         val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
         val req = authedRequestBuilder(context, "api/tenants/$tid").get().build()
-        executeWithTimeoutRetryOnce(req).use { resp -> return parseTenantInfo(context, resp) }
+        executeWithTimeoutRetryOnce(req).use { resp ->
+            return parseTenantInfo(context, resp, expectedSessionGeneration)
+        }
     }
 
-    private fun parseTenantInfo(context: Context, resp: Response): TenantInfo {
+    private fun parseTenantInfo(
+        context: Context,
+        resp: Response,
+        expectedSessionGeneration: Long
+    ): TenantInfo {
         if (!resp.isSuccessful) throw httpError(resp)
         val info = gson.fromJson(resp.body?.string(), TenantInfo::class.java)
-        info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
-            prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
-        }
-        info.config?.let {
-            prefs(context).edit().putString(KEY_CACHED_CONFIG, gson.toJson(it)).apply()
-            applyRemoteConfig(context, it)
+        synchronized(sessionLifecycleLock) {
+            if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                throw IllegalStateException("Login session ended while loading Receptionist settings.")
+            }
+            info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
+                prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
+            }
+            info.config?.let {
+                prefs(context).edit().putString(KEY_CACHED_CONFIG, gson.toJson(it)).apply()
+                applyRemoteConfig(context, it)
+            }
         }
         return info
     }
 
     suspend fun saveConfig(context: Context, config: ReceptionistConfig) = withContext(Dispatchers.IO) {
+        val expectedSessionGeneration = currentSessionGeneration(context)
         authedExecute(context) { tid ->
             authedRequestBuilder(context, "api/tenants/$tid/config")
                 .put(jsonBody(gson.toJson(config))).build()
         }.use { resp ->
             if (!resp.isSuccessful) throw httpError(resp)
-            applyRemoteConfig(context, config)
-            prefs(context).edit().putString(KEY_CACHED_CONFIG, gson.toJson(config)).apply()
+            synchronized(sessionLifecycleLock) {
+                if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                    throw IllegalStateException("Login session ended while saving Receptionist settings.")
+                }
+                applyRemoteConfig(context, config)
+                prefs(context).edit().putString(KEY_CACHED_CONFIG, gson.toJson(config)).apply()
+            }
         }
     }
 
