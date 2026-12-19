@@ -104,8 +104,8 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     private final Handler pixHandler = new Handler(Looper.getMainLooper());
     private final Runnable pixPollRunnable = new Runnable() {
         @Override public void run() {
-            if (pixDialog != null && pixDialog.isShowing() && !verifyingPix) {
-                verifyAcceptancePayment(false);
+            if (pixDialog != null && pixDialog.isShowing()) {
+                if (!verifyingPix) verifyAcceptancePayment(false);
                 pixHandler.postDelayed(this, 5000L);
             }
         }
