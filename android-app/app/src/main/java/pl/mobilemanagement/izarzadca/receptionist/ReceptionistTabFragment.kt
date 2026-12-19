@@ -543,19 +543,23 @@ class ReceptionistTabFragment : TabFragment() {
         form.addView(name)
         form.addView(email)
         form.addView(taxId)
-        AlertDialog.Builder(ctx)
+        val dialog = AlertDialog.Builder(ctx)
             .setTitle("Brazil PIX payment")
             .setMessage("Enter the payer details to create a one-time PIX QR code.")
             .setView(form)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Create PIX") { _, _ ->
+            .setPositiveButton("Create PIX", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val payerName = name.text.toString().trim()
                 val payerEmail = email.text.toString().trim()
                 val normalizedTaxId = ReceptionistApi.normalizeBrazilianTaxId(taxId.text.toString())
                 if (payerName.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(payerEmail).matches() || normalizedTaxId == null) {
                     Toast.makeText(ctx, "Enter a name, valid email and valid CPF/CNPJ.", Toast.LENGTH_LONG).show()
-                    return@setPositiveButton
+                    return@setOnClickListener
                 }
+                dialog.dismiss()
                 scope?.launch {
                     try {
                         val session = ReceptionistApi.createReceptionistPix(ctx, plan, payerName, payerEmail, normalizedTaxId)
@@ -578,7 +582,8 @@ class ReceptionistTabFragment : TabFragment() {
                     }
                 }
             }
-            .show()
+        }
+        dialog.show()
     }
 
     private fun showPixPaymentSession(plan: ReceptionistApi.Plan, session: ReceptionistApi.PixSession) {
