@@ -567,8 +567,15 @@ class ReceptionistTabFragment : TabFragment() {
                             }
                         }
                     }
-                    builder.setNeutralButton("PIX QR (one-time)") { _, _ ->
-                        showPixPaymentForm(plans.getOrNull(selected) ?: return@setNeutralButton)
+                    if (canCancel) {
+                        builder.setNeutralButton(ReceptionistStrings.tr(
+                            "Cancel subscription", "Anuluj subskrypcję",
+                            "Cancelar assinatura", "Cancelar suscripción")) { _, _ ->
+                            confirmCancelSubscription()
+                        }
+                    } else {
+                        builder.setNeutralButton(ReceptionistStrings.tr(
+                            "Close", "Zamknij", "Fechar", "Cerrar"), null)
                     }
                 } else if (canCancel) {
                     builder.setNegativeButton(ReceptionistStrings.tr(
