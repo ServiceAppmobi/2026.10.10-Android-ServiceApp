@@ -1041,6 +1041,61 @@ object ReceptionistApi {
         }
     }
 
+    data class PixSession(
+        @SerializedName("paymentIntentId") val paymentIntentId: String,
+        val status: String,
+        @SerializedName("pixCode") val pixCode: String,
+        @SerializedName("qrImageUrl") val qrImageUrl: String? = null,
+        @SerializedName("expiresAt") val expiresAt: Long? = null
+    )
+
+    data class VerifyPaymentResult(
+        val status: String,
+        val plan: String? = null
+    )
+
+    /** One-time Brazilian PIX QR payment, matching the current iOS ReceptionistAPI. */
+    suspend fun createReceptionistPix(
+        context: Context, plan: Plan, payerName: String, payerEmail: String, taxId: String
+    ): PixSession = withContext(Dispatchers.IO) {
+        if (!deviceCountry().equals("BR", ignoreCase = true)) {
+            throw IOException("PIX is available only in Brazil")
+        }
+        val body = mapOf(
+            "plan" to plan.id,
+            "payerName" to payerName.trim(),
+            "payerEmail" to payerEmail.trim(),
+            "taxId" to taxId.filter { it.isDigit() }
+        )
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/billing/pix")
+                .post(jsonBody(gson.toJson(body))).build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
+            gson.fromJson(resp.body?.string(), PixSession::class.java)
+                ?: throw IOException("Missing PIX payment response")
+        }
+    }
+
+    /** Verify a card or PIX payment and activate the Receptionist plan on the shared backend. */
+    suspend fun verifyReceptionistPayment(
+        context: Context, paymentIntentId: String?, subscriptionId: String?, plan: Plan
+    ): VerifyPaymentResult = withContext(Dispatchers.IO) {
+        val body = mapOf(
+            "paymentIntentId" to paymentIntentId,
+            "subscriptionId" to subscriptionId,
+            "plan" to plan.id
+        )
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/billing/verify")
+                .post(jsonBody(gson.toJson(body))).build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
+            gson.fromJson(resp.body?.string(), VerifyPaymentResult::class.java)
+                ?: throw IOException("Missing payment verification response")
+        }
+    }
+
     /** Brazil-only recurring PIX mandate through the same ServiceApp API. */
     suspend fun pixAutomaticoCheckoutUrl(context: Context, plan: Plan): String = withContext(Dispatchers.IO) {
         if (!deviceCountry().equals("BR", ignoreCase = true)) {
