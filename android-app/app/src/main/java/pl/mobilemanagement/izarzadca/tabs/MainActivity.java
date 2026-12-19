@@ -2,7 +2,6 @@ package pl.mobilemanagement.izarzadca.tabs;
 
 import pl.mobilemanagement.izarzadca.presupuesto.PresupuestoFragment;
 import pl.mobilemanagement.izarzadca.receptionist.ReceptionistTabFragment;
-import pl.mobilemanagement.izarzadca.receptionist.ReceptionistApi;
 import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
@@ -361,19 +360,18 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void unregisterAndLogout() {
-        // Remove the AI Receptionist tenant token before the tenant credentials
-        // are cleared, then remove the app-wide notification registration.
-        ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(this, () ->
-                notificationRegisterService.register(false, new Action0() {
-                    @Override
-                    public void call() {
-                        logoutService.clearLocalPersonalData();
-                        Intercom.client().logout();
-                        LoginOrRegisterActivity.startOnTop(MainActivity.this);
-                        finish();
-                    }
-                })
-        );
+        notificationRegisterService.register(false, new Action0() {
+            @Override
+            public void call() {
+                logoutService.logoutRemovePushKey()
+                        .compose(Rx.applySchedulersCompletable())
+                        .subscribe(() -> {
+                            Intercom.client().logout();
+                            LoginOrRegisterActivity.startOnTop(MainActivity.this);
+                            finish();
+                        }, throwable -> ApiErrorDialogHelper.show(MainActivity.this, throwable));
+            }
+        });
     }
 
     public void openItemInDrawer(char alphabeticShortcut, boolean addToBackStack) {
