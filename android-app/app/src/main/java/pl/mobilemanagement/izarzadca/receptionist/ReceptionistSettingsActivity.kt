@@ -50,6 +50,10 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         title = "Ustawienia AI Recepcjonistki"
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        if (intent?.data?.scheme == "serviceapp" && intent.data?.host == "calendar-connected") {
+            ReceptionistApi.setGoogleCalendarConnected(this, true)
+            Toast.makeText(this, "Google Calendar połączony.", Toast.LENGTH_LONG).show()
+        }
 
         selectedVoice = ReceptionistApi.getVoiceName(this)
         selectedLanguages.clear()
@@ -238,6 +242,10 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             }
         }
         calendarCard.addView(automaticBooking)
+        calendarCard.addView(makeLabel(
+            if (ReceptionistApi.isGoogleCalendarConnected(this)) "Status: połączono z Google Calendar" else "Status: kalendarz niepołączony",
+            12f, false, if (ReceptionistApi.isGoogleCalendarConnected(this)) "#047857" else "#6B7280"
+        ))
         calendarCard.addView(makeButton("Connect Google Calendar", "#EFF6FF", "#1D4ED8") {
             scope.launch {
                 try {
