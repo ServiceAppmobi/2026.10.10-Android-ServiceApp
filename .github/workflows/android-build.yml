@@ -4,6 +4,11 @@ on:
     branches: [ main, feat/ai-receptionist-gemini-live, feature/android-ios-parity-20261219 ]
   workflow_dispatch:
 
+# Keep only the newest build for a branch; every code change is still pushed to GitHub.
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
