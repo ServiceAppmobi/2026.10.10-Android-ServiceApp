@@ -79,9 +79,11 @@ object ReceptionistCalendarSync {
                         // Continue reconciling other bookings.
                     }
                     eventUris.remove(id)
+                    legacySynced.remove(id)
                     changed = true
                 }
-                legacySynced.remove(id)
+                // A legacy ID without an event URI is retained so a later
+                // reactivation cannot create a duplicate calendar entry.
                 continue
             }
 
