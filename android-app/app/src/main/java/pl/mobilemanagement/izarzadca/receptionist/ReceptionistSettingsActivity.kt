@@ -33,6 +33,8 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     private lateinit var receptionistNameInput: EditText
     private lateinit var servicesInput: EditText
     private lateinit var pricingInput: EditText
+    private lateinit var saveSettingsButton: Button
+    private var businessProfileLoaded = false
     private lateinit var greetingInput: EditText
     private lateinit var hoursInput: EditText
     private lateinit var transferInput: EditText
@@ -135,6 +137,10 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             hint = "Cennik, np. Hydraulika: R$100; Elektryka: R$150"
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
+        businessNameInput.isEnabled = false
+        receptionistNameInput.isEnabled = false
+        servicesInput.isEnabled = false
+        pricingInput.isEnabled = false
         businessCard.addView(businessNameInput)
         businessCard.addView(receptionistNameInput)
         businessCard.addView(servicesInput)
@@ -279,7 +285,13 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         })
         root.addView(calendarCard)
 
-        // Load existing business profile only after all editable fields are initialized.
+        // 5. Save Button — disabled until the existing server profile has loaded.
+        saveSettingsButton = makeButton("Zapisz ustawienia", "#2563EB", "#FFFFFF") { saveSettings() }
+        saveSettingsButton.isEnabled = false
+        saveSettingsButton.alpha = 0.55f
+        root.addView(saveSettingsButton)
+
+        // Load existing business profile only after every field and the save control exist.
         scope.launch {
             try {
                 val tenant = ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
@@ -289,13 +301,21 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     servicesInput.setText(cfg.servicesText.orEmpty())
                     pricingInput.setText(cfg.pricingText.orEmpty())
                 }
-            } catch (_: Exception) {
-                // Keep editable defaults while offline; save reports server errors below.
+                businessProfileLoaded = true
+                businessNameInput.isEnabled = true
+                receptionistNameInput.isEnabled = true
+                servicesInput.isEnabled = true
+                pricingInput.isEnabled = true
+                saveSettingsButton.isEnabled = true
+                saveSettingsButton.alpha = 1f
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@ReceptionistSettingsActivity,
+                    "Nie udało się pobrać aktualnych ustawień firmy. Zapis jest zablokowany, aby nie nadpisać danych.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
-
-        // 5. Save Button
-        root.addView(makeButton("Zapisz ustawienia", "#2563EB", "#FFFFFF") { saveSettings() })
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -366,6 +386,10 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     }
 
     private fun saveSettings() {
+        if (!businessProfileLoaded) {
+            Toast.makeText(this, "Poczekaj na pobranie ustawień firmy przed zapisem.", Toast.LENGTH_LONG).show()
+            return
+        }
         if (selectedLanguages.isEmpty()) {
             Toast.makeText(this, "Wybierz co najmniej jeden język.", Toast.LENGTH_LONG).show()
             return
@@ -379,16 +403,17 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         ReceptionistApi.setWhatsappEnabled(this, waSwitch.isChecked)
         ReceptionistApi.setPushEnabled(this, pushSwitch.isChecked)
 
+        val editedConfig = ReceptionistApi.buildConfigFromPrefs(this).copy(
+            businessName = businessNameInput.text.toString().trim().ifBlank { "ServiceApp" },
+            receptionistName = receptionistNameInput.text.toString().trim().ifBlank { "Sofia" },
+            servicesText = servicesInput.text.toString().trim().ifBlank { null },
+            pricingText = pricingInput.text.toString().trim().ifBlank { null }
+        )
         scope.launch {
             try {
+                // Snapshot the user's edits before provisioning can re-apply server defaults.
                 ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
-                val cfg = ReceptionistApi.buildConfigFromPrefs(this@ReceptionistSettingsActivity).copy(
-                    businessName = businessNameInput.text.toString().trim().ifBlank { "ServiceApp" },
-                    receptionistName = receptionistNameInput.text.toString().trim().ifBlank { "Sofia" },
-                    servicesText = servicesInput.text.toString().trim().ifBlank { null },
-                    pricingText = pricingInput.text.toString().trim().ifBlank { null }
-                )
-                ReceptionistApi.saveConfig(this@ReceptionistSettingsActivity, cfg)
+                ReceptionistApi.saveConfig(this@ReceptionistSettingsActivity, editedConfig)
                 Toast.makeText(this@ReceptionistSettingsActivity, "Ustawienia zapisane na serwerze!", Toast.LENGTH_SHORT).show()
                 finish()
             } catch (e: Exception) {
