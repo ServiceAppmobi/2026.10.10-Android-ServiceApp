@@ -738,7 +738,7 @@ object ReceptionistApi {
             // A different tenant than before (self-healed login tenant):
             // cached paid status/forwarding belonged to the old tenant.
             // Demo-purge stays: it is permanent once a paid plan was active.
-            editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER)
+            editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_CONFIG)
         }
         editor
             .putString(KEY_TENANT_ID, tenantId)
@@ -947,7 +947,10 @@ object ReceptionistApi {
             info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
                 prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
             }
-            info.config?.let { applyRemoteConfig(context, it) }
+            info.config?.let {
+                prefs(context).edit().putString(KEY_CACHED_CONFIG, gson.toJson(it)).apply()
+                applyRemoteConfig(context, it)
+            }
             return info
         }
     }
