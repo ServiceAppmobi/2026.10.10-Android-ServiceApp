@@ -7,63 +7,108 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import pl.mobilemanagement.izarzadca.tabs.MainActivity
+import java.util.Locale
 
-
+/**
+ * Displays both notification-payload and data-only FCM messages.
+ * Data keys are preserved on the tap intent so MainActivity can route the user
+ * to the relevant ServiceApp area.
+ */
 class MyFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
 
-        val alert = message.data[ALERT]
+        val data = message.data
+        val title = message.notification?.title
+            ?: data["title"]
+            ?: data["Title"]
+            ?: "ServiceApp"
+        val body = message.notification?.body
+            ?: data["body"]
+            ?: data["message"]
+            ?: data["alert"]
+            ?: data["Message"]
+            ?: return
+        val type = (data["type"] ?: data["Type"] ?: data["notificationType"]
+            ?: data["NotificationType"] ?: data["eventType"] ?: "").trim()
 
         val intent = Intent(this, MainActivity::class.java).apply {
-            putExtra(ALERT, alert)
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(ALERT, data[ALERT])
+            putExtra(EXTRA_NOTIFICATION_TYPE, type)
+            data.forEach { (key, value) -> putExtra("notification_data_$key", value) }
         }
 
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
-        val pendingIntent = PendingIntent.getActivity(this, 0, intent, flags)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            (message.messageId ?: data.hashCode().toString()).hashCode(),
+            intent,
+            flags
+        )
 
-        message.notification?.let {
-            val notification = NotificationCompat.Builder(this, DEFAULT_CHANNEL_ID)
-                    .setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle(it.title)
-                    .setContentText(it.body)
-                    .setPriority(Notification.PRIORITY_HIGH)
-                    .setContentIntent(pendingIntent)
-                    .setAutoCancel(true)
-                    .build()
+        val channelId = channelFor(type)
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
 
-            val notificationId = message.messageId?.hashCode() ?: 1
-            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(notificationId, notification)
-        }
+        val notificationId = message.messageId?.hashCode()
+            ?: (type + body + data.hashCode()).hashCode()
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(notificationId, notification)
     }
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
+        // The existing NotificationRegisterService performs authenticated registration
+        // when MainActivity starts/resumes; retain this callback for token refreshes.
+    }
+
+    private fun channelFor(type: String): String {
+        val normalized = type.lowercase(Locale.US)
+        return when {
+            normalized.contains("receptionist") || normalized.contains("missed_call") -> RECEPTIONIST_CHANNEL_ID
+            normalized.contains("promotion") || normalized.contains("partner") -> PROMOTIONS_CHANNEL_ID
+            normalized.contains("enquiry") || normalized.contains("savedsearch") || normalized.contains("saved_search") -> ENQUIRIES_CHANNEL_ID
+            else -> ORDERS_CHANNEL_ID
+        }
     }
 
     companion object {
-        private const val TAG = "MyFirebaseMessagingServ"
         private const val DEFAULT_CHANNEL_ID = "default_channel"
-        private const val DEFAULT_CHANNEL_NAME = "notifications"
+        private const val DEFAULT_CHANNEL_NAME = "ServiceApp"
+        private const val ORDERS_CHANNEL_ID = "serviceapp_orders"
+        private const val ENQUIRIES_CHANNEL_ID = "serviceapp_enquiries"
+        private const val PROMOTIONS_CHANNEL_ID = "serviceapp_promotions"
+        private const val RECEPTIONIST_CHANNEL_ID = "serviceapp_receptionist"
+
         const val ALERT = "alert"
+        const val EXTRA_NOTIFICATION_TYPE = "serviceapp_notification_type"
 
         @JvmStatic
         fun createNotificationChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val channel = NotificationChannel(DEFAULT_CHANNEL_ID, DEFAULT_CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH)
-                (context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+                val manager = context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+                listOf(
+                    NotificationChannel(DEFAULT_CHANNEL_ID, DEFAULT_CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH),
+                    NotificationChannel(ORDERS_CHANNEL_ID, "ServiceApp — Orders", NotificationManager.IMPORTANCE_HIGH),
+                    NotificationChannel(ENQUIRIES_CHANNEL_ID, "ServiceApp — Enquiries", NotificationManager.IMPORTANCE_HIGH),
+                    NotificationChannel(PROMOTIONS_CHANNEL_ID, "ServiceApp — Promotions", NotificationManager.IMPORTANCE_DEFAULT),
+                    NotificationChannel(RECEPTIONIST_CHANNEL_ID, "ServiceApp — AI Receptionist", NotificationManager.IMPORTANCE_HIGH)
+                ).forEach(manager::createNotificationChannel)
             }
         }
     }
-
 }
