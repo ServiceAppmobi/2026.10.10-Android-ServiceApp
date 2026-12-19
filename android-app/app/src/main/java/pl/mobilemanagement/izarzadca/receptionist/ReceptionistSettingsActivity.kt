@@ -1,5 +1,7 @@
 package pl.mobilemanagement.izarzadca.receptionist
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -52,6 +54,8 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     private val selectedLanguages = linkedSetOf<String>()
     private val languageSwitches = linkedMapOf<String, Switch>()
     private var syncingLanguages = false
+    private var deviceCalendarSwitch: Switch? = null
+    private val deviceCalendarPermissionRequest = 7304
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -296,6 +300,35 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         })
         root.addView(calendarCard)
 
+        // Native device-calendar sync mirrors the iOS EventKit integration.
+        val deviceCalendarCard = makeCard()
+        deviceCalendarCard.addView(makeLabel("Synchronizacja z kalendarzem telefonu", 15f, true))
+        deviceCalendarCard.addView(makeLabel(
+            "Dodawaj potwierdzone wizyty AI Recepcjonistki do domyślnego kalendarza urządzenia (Google, Outlook lub innego).",
+            12f, false, "#6B7280"
+        ).apply { setPadding(0, dp(4), 0, dp(8)) })
+        if (ReceptionistApi.isDeviceCalendarSyncEnabled(this) && !ReceptionistCalendarSync.hasPermissions(this)) {
+            ReceptionistApi.setDeviceCalendarSyncEnabled(this, false)
+        }
+        deviceCalendarSwitch = Switch(this).apply {
+            text = "Synchronizuj nowe wizyty automatycznie"
+            isChecked = ReceptionistApi.isDeviceCalendarSyncEnabled(this@ReceptionistSettingsActivity)
+            setOnCheckedChangeListener { control, enabled ->
+                if (!control.isEnabled) return@setOnCheckedChangeListener
+                if (enabled && !ReceptionistCalendarSync.hasPermissions(this@ReceptionistSettingsActivity)) {
+                    control.isChecked = false
+                    requestPermissions(
+                        arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR),
+                        deviceCalendarPermissionRequest
+                    )
+                } else {
+                    ReceptionistApi.setDeviceCalendarSyncEnabled(this@ReceptionistSettingsActivity, enabled)
+                }
+            }
+        }
+        deviceCalendarCard.addView(deviceCalendarSwitch)
+        root.addView(deviceCalendarCard)
+
         // 5. Save Button — disabled until the existing server profile has loaded.
         saveSettingsButton = makeButton("Zapisz ustawienia", "#2563EB", "#FFFFFF") { saveSettings() }
         saveSettingsButton.isEnabled = false
@@ -355,6 +388,24 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 ).show()
             }
         }
+    }
+
+    @Deprecated("Use the Activity Result API")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != deviceCalendarPermissionRequest) return
+        val granted = ReceptionistCalendarSync.hasPermissions(this)
+        deviceCalendarSwitch?.isChecked = granted
+        ReceptionistApi.setDeviceCalendarSyncEnabled(this, granted)
+        Toast.makeText(
+            this,
+            if (granted) "Synchronizacja z kalendarzem telefonu włączona." else "Brak uprawnień do kalendarza — synchronizacja wyłączona.",
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     override fun onSupportNavigateUp(): Boolean {
