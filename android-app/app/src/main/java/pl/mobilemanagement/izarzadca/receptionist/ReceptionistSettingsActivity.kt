@@ -251,11 +251,14 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                                 return@launch
                             }
                         }
-                        ReceptionistApi.setMode(this@ReceptionistSettingsActivity, if (enabled) "calendar" else "auto")
-                        ReceptionistApi.saveConfig(
-                            this@ReceptionistSettingsActivity,
-                            ReceptionistApi.buildConfigFromPrefs(this@ReceptionistSettingsActivity)
+                        val newMode = if (enabled) "calendar" else "auto"
+                        val updatedConfig = ReceptionistApi.buildConfigFromPrefs(this@ReceptionistSettingsActivity).copy(
+                            mode = newMode,
+                            bookingEnabled = enabled
                         )
+                        ReceptionistApi.saveConfig(this@ReceptionistSettingsActivity, updatedConfig)
+                        // Commit the local mode only after the backend confirms the config update.
+                        ReceptionistApi.setMode(this@ReceptionistSettingsActivity, newMode)
                     } catch (e: Exception) {
                         updatingCalendarMode = true
                         control.isChecked = !enabled
