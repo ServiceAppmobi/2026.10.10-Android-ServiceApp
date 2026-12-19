@@ -1,22 +1,36 @@
 package pl.mobilemanagement.izarzadca.receptionist
 
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.Color
+import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.google.gson.Gson
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+import com.stripe.android.PaymentConfiguration
+import com.stripe.android.paymentsheet.PaymentSheet
+import com.stripe.android.paymentsheet.PaymentSheetResult
+import pl.mobilemanagement.izarzadca.BuildConfig
 import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +50,9 @@ import pl.mobilemanagement.izarzadca.tabs.TabFragment
 class ReceptionistTabFragment : TabFragment() {
 
     private var scope: CoroutineScope? = null
+    // Keep Stripe verification alive while PaymentSheet pauses this fragment.
+    private val paymentScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val paymentStateGson = Gson()
     private lateinit var rootContainer: LinearLayout
     private var realCalls: List<ReceptionistApi.CallRecord> = emptyList()
     private var realBookings: List<ReceptionistApi.BookingRecord> = emptyList()
@@ -47,10 +64,52 @@ class ReceptionistTabFragment : TabFragment() {
     private var demoPlayer: MediaPlayer? = null
     private var demoPlayingScenario: Int? = null
     private var demoScenario: Int = 0
+    private var receptionistPaymentSheet: PaymentSheet? = null
+    private var pendingSubscriptionPlan: ReceptionistApi.Plan? = null
+    private var pendingNativeSubscription: ReceptionistApi.NativeSubscription? = null
+    private var receptionistPixDialog: AlertDialog? = null
+    private var receptionistPixPlan: ReceptionistApi.Plan? = null
+    private var receptionistPixSession: ReceptionistApi.PixSession? = null
+    private var verifyingReceptionistPix = false
+    private var verifyingReceptionistPixIntentId: String? = null
+    private var creatingReceptionistPix = false
+    private var nativeSubscriptionCheckoutInProgress = false
+    private val receptionistPixHandler = Handler(Looper.getMainLooper())
+    private val receptionistPixPoll = object : Runnable {
+        override fun run() {
+            if (receptionistPixDialog?.isShowing == true) {
+                if (!verifyingReceptionistPix) verifyReceptionistPix(false)
+                receptionistPixHandler.postDelayed(this, 5000L)
+            }
+        }
+    }
 
     override fun getIconResource(): Int = R.drawable.ic_receptionist
     override fun getTitleResource(): Int = R.string.receptionist_tab_title
     override fun getLayout(): Int = R.layout.fragment_receptionist
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        receptionistPaymentSheet = PaymentSheet(this, this::onNativePaymentSheetResult)
+        savedInstanceState?.getString("receptionist_pending_plan")?.let { json ->
+            runCatching { paymentStateGson.fromJson(json, ReceptionistApi.Plan::class.java) }
+                .getOrNull()?.let { pendingSubscriptionPlan = it }
+        }
+        savedInstanceState?.getString("receptionist_pending_subscription")?.let { json ->
+            runCatching { paymentStateGson.fromJson(json, ReceptionistApi.NativeSubscription::class.java) }
+                .getOrNull()?.let { pendingNativeSubscription = it }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        pendingSubscriptionPlan?.let {
+            outState.putString("receptionist_pending_plan", paymentStateGson.toJson(it))
+        }
+        pendingNativeSubscription?.let {
+            outState.putString("receptionist_pending_subscription", paymentStateGson.toJson(it))
+        }
+        super.onSaveInstanceState(outState)
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -71,6 +130,20 @@ class ReceptionistTabFragment : TabFragment() {
         stopDemo()
         scope?.cancel()
         scope = null
+    }
+
+    override fun onDestroyView() {
+        receptionistPixHandler.removeCallbacks(receptionistPixPoll)
+        if (receptionistPixDialog?.isShowing == true) receptionistPixDialog?.dismiss()
+        receptionistPixDialog = null
+        receptionistPixPlan = null
+        receptionistPixSession = null
+        super.onDestroyView()
+    }
+
+    override fun onDestroy() {
+        paymentScope.cancel()
+        super.onDestroy()
     }
 
     private fun loadRealData() {
@@ -95,6 +168,20 @@ class ReceptionistTabFragment : TabFragment() {
                 }
                 realCalls = calls
                 realBookings = bookings
+                if (ReceptionistApi.isDeviceCalendarSyncEnabled(ctx) && ReceptionistCalendarSync.hasPermissions(ctx)) {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            ReceptionistCalendarSync.syncBookings(
+                                ctx,
+                                bookings,
+                                ReceptionistApi.getVisitDuration(ctx),
+                                ::parseBookingTime
+                            )
+                        }
+                    } catch (_: Exception) {
+                        // Calendar-provider failures must never block Receptionist data refresh.
+                    }
+                }
                 // Keep cached paid usage when the refresh fails (offline).
                 if (usage != null) activeUsage = usage
                 loadFailed = usage == null
@@ -197,10 +284,11 @@ class ReceptionistTabFragment : TabFragment() {
             "calendar" -> ReceptionistStrings.modeCalendar
             else -> ReceptionistStrings.modeAuto
         }
-        titleRow.addView(makeBadge(statusText, if (mode == "manual") "#B45309" else "#047857", if (mode == "manual") "#FEF3C7" else "#D1FAE5"))
+        titleRow.addView(makeBadge(statusText, if (mode == "manual") "#1D4ED8" else "#1D4ED8", if (mode == "manual") "#EFF6FF" else "#EFF6FF"))
         headerCard.addView(titleRow)
 
-        val fwdNum = ReceptionistApi.getForwardingNumber(ctx)?.takeIf { it.isNotBlank() } ?: "Not configured"
+        val fwdNum = ReceptionistApi.getForwardingNumber(ctx)
+            ?: ReceptionistStrings.tr("Not configured", "Nie skonfigurowano", "Não configurado", "No configurado")
         headerCard.addView(makeLabel("Voice: $voice • Twilio: $fwdNum", 12f, false, "#6B7280").apply {
             setPadding(0, dp(6), 0, dp(10))
         })
@@ -234,7 +322,7 @@ class ReceptionistTabFragment : TabFragment() {
                     "Brak połączenia — pokazuję ostatnie znane dane.",
                     "Sem conexão — mostrando os últimos dados conhecidos.",
                     "Sin conexión — mostrando los últimos datos conocidos."
-                ), 13f, false, "#B45309"))
+                ), 13f, false, "#1D4ED8"))
             rootContainer.addView(offlineCard)
         }
 
@@ -248,7 +336,20 @@ class ReceptionistTabFragment : TabFragment() {
         statsCard.addView(statsRow)
         rootContainer.addView(statsCard)
 
-        // 3. Action Buttons Card
+        // 3. Upcoming bookings — Android previously counted bookings but did not show them.
+        val bookingsCard = makeCard()
+        bookingsCard.addView(makeLabel("Nadchodzące rezerwacje", 16f, true, "#111827"))
+        bookingsCard.addView(spacer(8))
+        if (realBookings.isEmpty()) {
+            bookingsCard.addView(makeLabel("Brak rezerwacji. Potwierdzone wizyty pojawią się tutaj.", 13f, false, "#6B7280"))
+        } else {
+            realBookings.sortedBy { it.startsAt }.take(10).forEach { booking ->
+                bookingsCard.addView(makeBookingRow(booking))
+            }
+        }
+        rootContainer.addView(bookingsCard)
+
+        // 4. Action Buttons Card
         val actionsCard = makeCard()
         // Paid/live: no demo test call, real data only.
         if (!ReceptionistApi.isDemoPurged(ctx)) {
@@ -261,13 +362,33 @@ class ReceptionistTabFragment : TabFragment() {
             startActivity(Intent(ctx, ReceptionistSettingsActivity::class.java))
         })
         actionsCard.addView(spacer(8))
-        actionsCard.addView(makeActionButton(ReceptionistStrings.btnForwarding, "#F3F4F6", "#111827") {
+        actionsCard.addView(makeActionButton(ReceptionistStrings.btnForwarding, "#EFF6FF", "#111827") {
             showForwardingDialog()
         })
         actionsCard.addView(spacer(8))
-        actionsCard.addView(makeActionButton(ReceptionistStrings.btnPlans, "#F3F4F6", "#111827") {
+        actionsCard.addView(makeActionButton(ReceptionistStrings.btnPlans, "#EFF6FF", "#111827") {
             showPlansDialog()
         })
+        actionsCard.addView(spacer(8))
+        actionsCard.addView(makeActionButton(
+            ReceptionistStrings.tr("Help & setup guide", "Pomoc i instrukcja konfiguracji", "Ajuda e configuração", "Ayuda y configuración"),
+            "#EFF6FF", "#1D4ED8"
+        ) {
+            showHelpDialog()
+        })
+        actionsCard.addView(spacer(8))
+        if (ReceptionistApi.deviceCountry().equals("BR", ignoreCase = true)) {
+            actionsCard.addView(makeActionButton(
+                ReceptionistStrings.tr(
+                    "Pay once with PIX QR",
+                    "Zapłać jednorazowo przez PIX QR",
+                    "Pagar uma vez com PIX QR",
+                    "Pagar una vez con PIX QR"
+                ), "#EFF6FF", "#1D4ED8"
+            ) {
+                showPixQrPlansDialog()
+            })
+        }
         rootContainer.addView(actionsCard)
 
         // 4. Languages & Demo Recordings Card
@@ -295,6 +416,73 @@ class ReceptionistTabFragment : TabFragment() {
         rootContainer.addView(callsCard)
     }
 
+    private fun makeBookingRow(booking: ReceptionistApi.BookingRecord): View {
+        val ctx = requireContext()
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = dp(10)
+            setPadding(p, p, p, p)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#F9FAFB"))
+                cornerRadius = dp(10).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        row.addView(makeLabel(booking.callerName.ifBlank { "Klient" }, 14f, true, "#111827"))
+        row.addView(makeLabel(
+            "${booking.startsAt} • ${booking.status}",
+            12f, false, "#6B7280"
+        ))
+        booking.callerPhone.takeIf { it.isNotBlank() }?.let {
+            row.addView(makeLabel(it, 12f, false, "#374151"))
+        }
+        val addCalendar = makeActionButton("Dodaj do kalendarza", "#EFF6FF", "#1D4ED8") {
+            val start = parseBookingTime(booking.startsAt)
+            if (start == null) {
+                Toast.makeText(ctx, "Nieprawidłowa data rezerwacji.", Toast.LENGTH_LONG).show()
+            } else {
+                val duration = ReceptionistApi.getVisitDuration(ctx).coerceAtLeast(15)
+                val intent = Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI)
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, start + duration * 60_000L)
+                    .putExtra(android.provider.CalendarContract.Events.TITLE, "ServiceApp — ${booking.callerName}")
+                    .putExtra(android.provider.CalendarContract.Events.DESCRIPTION,
+                        listOfNotNull(booking.callerPhone.takeIf { it.isNotBlank() }, booking.callerEmail, booking.notes)
+                            .joinToString("\n"))
+                try {
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(ctx, "Brak aplikacji kalendarza.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        row.addView(addCalendar)
+        return row
+    }
+
+    private fun parseBookingTime(raw: String): Long? {
+        val value = raw.trim()
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX"
+        )
+        for (pattern in patterns) {
+            try {
+                val parser = java.text.SimpleDateFormat(pattern, java.util.Locale.US).apply {
+                    isLenient = false
+                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                }
+                parser.parse(value)?.let { return it.time }
+            } catch (_: Exception) {}
+        }
+        return null
+    }
+
     private fun makeCallRow(call: ReceptionistApi.CallRecord): View {
         val ctx = requireContext()
         val row = LinearLayout(ctx).apply {
@@ -317,9 +505,9 @@ class ReceptionistTabFragment : TabFragment() {
         top.addView(makeLabel(call.name.ifBlank { call.phone ?: "Caller" }, 14f, true, "#111827"),
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         val (bg, fg) = when (call.status) {
-            "missed" -> "#FEE2E2" to "#B91C1C"
-            "callback" -> "#FEF3C7" to "#B45309"
-            else -> "#D1FAE5" to "#047857"
+            "missed" -> "#EFF6FF" to "#1D4ED8"
+            "callback" -> "#EFF6FF" to "#1D4ED8"
+            else -> "#EFF6FF" to "#1D4ED8"
         }
         top.addView(makeBadge(call.status, fg, bg))
         row.addView(top)
@@ -333,33 +521,71 @@ class ReceptionistTabFragment : TabFragment() {
 
     private fun showCallDetails(call: ReceptionistApi.CallRecord) {
         val ctx = context ?: return
-        val sb = StringBuilder()
-        call.phone?.let { sb.append("Tel: ").append(it).append("\n") }
-        call.summary?.let { sb.append("\n").append(it).append("\n") }
-        call.calendarNote?.let { sb.append("\nKalendarz: ").append(it).append("\n") }
-        if (!call.transcript.isNullOrEmpty()) {
-            sb.append("\n--- Transkrypt ---\n")
-            call.transcript.forEach { line ->
-                val who = if (line.speaker == "ai" || line.role == "assistant") "Sofia" else "Klient"
-                sb.append("$who: ${line.text}\n")
-            }
-        }
+        val intent = Intent(ctx, ReceptionistCallSummaryActivity::class.java)
+            .putExtra(ReceptionistCallSummaryActivity.EXTRA_CALL_JSON, Gson().toJson(call))
+        startActivity(intent)
+    }
+
+    private fun showHelpDialog() {
+        val ctx = context ?: return
+        val message = ReceptionistStrings.tr(
+            """
+            1. Choose a call mode: I answer sends calls to your phone; Auto lets AI answer after the ring delay; Auto-Calendar lets AI book visits on your schedule and requires a paid plan.
+
+            2. Configure the receptionist: select a Gemini voice and preview it, set the greeting, business services, prices, working hours and supported languages, then enter the transfer phone number.
+
+            3. Activate call forwarding: open Forwarding Codes, choose unanswered calls or all calls, dial the carrier code from your phone, then call your business number from another phone and use Verify Forwarding. Disable Forwarding shows the carrier deactivation code.
+
+            4. Calendar and notifications: connect Google Calendar for server-side bookings. Device calendar sync copies confirmed bookings to this phone. SMS confirmations, WhatsApp summaries and push alerts are controlled in Settings.
+
+            5. Plans: card subscriptions use Stripe. PIX in Brazil is a one-time payment with manual renewal. Auto and Auto-Calendar require an active paid plan.
+
+            Recent calls include caller details, summaries, transcripts and recordings when provided by the service. Open a call to play its recording or change its status.
+            """.trimIndent(),
+            """
+            1. Wybierz tryb: Odbieram sam przekazuje połączenia na Twój telefon; Automat pozwala AI odbierać po ustawionym opóźnieniu; Auto-Kalendarz pozwala AI rezerwować wizyty według grafiku i wymaga płatnego pakietu.
+
+            2. Skonfiguruj recepcjonistkę: wybierz i odsłuchaj głos Gemini, ustaw powitanie, usługi, ceny, godziny pracy i języki, a następnie podaj numer do przekierowania.
+
+            3. Włącz przekierowanie: otwórz Kody przekierowania, wybierz brak odpowiedzi lub wszystkie połączenia, wybierz kod operatora na swoim telefonie, a potem zadzwoń na numer firmowy z innego telefonu i użyj opcji Sprawdź przekierowanie. Opcja Wyłącz przekierowanie pokazuje kod dezaktywacji.
+
+            4. Kalendarz i powiadomienia: połącz Google Calendar dla rezerwacji serwerowych. Synchronizacja kalendarza telefonu kopiuje potwierdzone wizyty do tego urządzenia. Potwierdzenia SMS, podsumowania WhatsApp i powiadomienia push ustawisz w Ustawieniach.
+
+            5. Pakiety: subskrypcje kartą obsługuje Stripe. PIX w Brazylii jest płatnością jednorazową z ręcznym odnowieniem. Tryby Automat i Auto-Kalendarz wymagają aktywnego płatnego pakietu.
+
+            Ostatnie połączenia zawierają dane klienta, podsumowania, transkrypcje i nagrania, jeśli usługa je udostępnia. Otwórz połączenie, aby odtworzyć nagranie lub zmienić status.
+            """.trimIndent(),
+            """
+            1. Escolha o modo: Eu atendo encaminha as chamadas para seu telefone; Automático permite que a IA atenda após o atraso; Auto-Agenda permite reservas conforme o horário e exige plano pago.
+
+            2. Configure a recepcionista: escolha e ouça a voz Gemini, configure saudação, serviços, preços, horário, idiomas e telefone de transferência.
+
+            3. Ative o encaminhamento: abra os códigos, escolha chamadas não atendidas ou todas as chamadas, disque o código da operadora e teste ligando de outro telefone. A opção Desativar mostra o código de cancelamento.
+
+            4. Calendário e notificações: conecte o Google Calendar para reservas no servidor. A sincronização do dispositivo copia reservas confirmadas para este telefone. SMS, WhatsApp e notificações push são controlados nas Configurações.
+
+            5. Planos: cartões usam Stripe. PIX no Brasil é pagamento único com renovação manual. Automático e Auto-Agenda exigem plano pago ativo.
+
+            As chamadas recentes mostram dados, resumos, transcrições e gravações quando disponíveis. Abra uma chamada para reproduzir a gravação ou alterar o status.
+            """.trimIndent(),
+            """
+            1. Elige el modo: Atiendo yo envía las llamadas a tu teléfono; Automático permite que la IA responda tras el retraso; Auto-Agenda permite reservar según el horario y requiere un plan de pago.
+
+            2. Configura la recepcionista: elige y escucha la voz Gemini, configura saludo, servicios, precios, horario, idiomas y teléfono de transferencia.
+
+            3. Activa el desvío: abre los códigos, elige llamadas sin respuesta o todas las llamadas, marca el código del operador y prueba llamando desde otro teléfono. Desactivar muestra el código de cancelación.
+
+            4. Calendario y notificaciones: conecta Google Calendar para reservas en el servidor. La sincronización del dispositivo copia las reservas confirmadas a este teléfono. SMS, WhatsApp y notificaciones push se controlan en Ajustes.
+
+            5. Planes: las tarjetas usan Stripe. PIX en Brasil es un pago único con renovación manual. Automático y Auto-Agenda requieren un plan de pago activo.
+
+            Las llamadas recientes muestran datos, resúmenes, transcripciones y grabaciones cuando están disponibles. Abre una llamada para reproducirla o cambiar su estado.
+            """.trimIndent()
+        )
         AlertDialog.Builder(ctx)
-            .setTitle(call.name.ifBlank { "Połączenie" })
-            .setMessage(sb.toString().ifBlank { "Brak szczegółów" })
-            .setPositiveButton("Zmień status") { _, _ ->
-                val next = when (call.status) {
-                    "answered" -> "callback"
-                    "callback" -> "missed"
-                    else -> "answered"
-                }
-                call.status = next
-                rebuild()
-                scope?.launch {
-                    try { ReceptionistApi.updateCallStatus(ctx, call.id, next) } catch (_: Exception) {}
-                }
-            }
-            .setNegativeButton("Zamknij", null)
+            .setTitle(ReceptionistStrings.tr("AI Receptionist — Help", "AI Recepcjonistka — pomoc", "Recepcionista IA — ajuda", "Recepcionista IA — ayuda"))
+            .setMessage(message)
+            .setPositiveButton(ReceptionistStrings.tr("Close", "Zamknij", "Fechar", "Cerrar"), null)
             .show()
     }
 
@@ -368,22 +594,250 @@ class ReceptionistTabFragment : TabFragment() {
         scope?.launch {
             try {
                 val info = ReceptionistApi.getForwarding(ctx)
-                AlertDialog.Builder(ctx)
+                val content = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(24, 8, 24, 0)
+                }
+                content.addView(TextView(ctx).apply {
+                    text = "Numer AI Recepcjonistki: ${info.forwardingNumber}\n\n" +
+                        "Gdy nie odbierasz: ${info.codeWhenNoAnswer}\n" +
+                        "Wszystkie połączenia: ${info.codeAlways}\n" +
+                        "Wyłączenie: ${info.disableCode}\n\n" +
+                        "Po ustawieniu kodu zadzwoń z innego telefonu na swój numer firmowy. Następnie sprawdź, czy połączenie dotarło do AI."
+                    textSize = 14f
+                    setTextColor(Color.parseColor("#1F2937"))
+                })
+                val verifyButton = Button(ctx).apply {
+                    text = "Sprawdź przekierowanie"
+                    isAllCaps = false
+                    setTextColor(Color.WHITE)
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#2563EB"))
+                        cornerRadius = 12f
+                    }
+                }
+                content.addView(verifyButton)
+                val disableButton = Button(ctx).apply {
+                    text = "Wyłącz przekierowanie"
+                    isAllCaps = false
+                    setTextColor(Color.parseColor("#1D4ED8"))
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#EFF6FF"))
+                        cornerRadius = 12f
+                    }
+                }
+                content.addView(disableButton)
+                disableButton.setOnClickListener {
+                    val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp forwarding", info.disableCode))
+                    startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(info.disableCode)}")))
+                }
+                val dialog = AlertDialog.Builder(ctx)
                     .setTitle("Przekierowanie połączeń Twilio")
-                    .setMessage(
-                        "Numer AI Recepcjonistki: ${info.forwardingNumber}\n\n" +
-                            "Gdy nie odbierasz: ${info.codeWhenNoAnswer}\n" +
-                            "Wszystkie połączenia: ${info.codeAlways}\n" +
-                            "Wyłączenie: ${info.disableCode}"
-                    )
-                    .setPositiveButton("Wybierz kod (gdy nie odbieram)") { _, _ ->
-                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(info.codeWhenNoAnswer)}"))
-                        startActivity(intent)
+                    .setView(content)
+                    .setPositiveButton("Ustaw przekierowanie, gdy nie odbierasz") { _, _ ->
+                        val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp forwarding", info.codeWhenNoAnswer))
+                        startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(info.codeWhenNoAnswer)}")))
+                    }
+                    .setNeutralButton("Przekieruj wszystkie połączenia") { _, _ ->
+                        val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp forwarding", info.codeAlways))
+                        startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(info.codeAlways)}")))
                     }
                     .setNegativeButton("Zamknij", null)
-                    .show()
+                    .create()
+                verifyButton.setOnClickListener {
+                    verifyButton.isEnabled = false
+                    verifyButton.text = "Sprawdzam połączenie…"
+                    scope?.launch {
+                        try {
+                            val since = System.currentTimeMillis() - 15 * 60 * 1000L
+                            var verified = false
+                            for (attempt in 0 until 36) {
+                                verified = ReceptionistApi.verifyForwarding(ctx, since)
+                                if (verified) break
+                                kotlinx.coroutines.delay(5000L)
+                            }
+                            if (verified) {
+                                verifyButton.text = "Przekierowanie aktywne"
+                                Toast.makeText(ctx, "Połączenie testowe dotarło do AI Recepcjonistki.", Toast.LENGTH_LONG).show()
+                            } else {
+                                verifyButton.text = "Nie wykryto połączenia — spróbuj ponownie"
+                                Toast.makeText(ctx, "Nie wykryto jeszcze połączenia. Sprawdź kod operatora i zadzwoń ponownie z innego telefonu.", Toast.LENGTH_LONG).show()
+                            }
+                        } catch (e: Exception) {
+                            verifyButton.text = "Sprawdź przekierowanie"
+                            Toast.makeText(ctx, "Weryfikacja: ${e.message}", Toast.LENGTH_LONG).show()
+                        } finally {
+                            verifyButton.isEnabled = true
+                        }
+                    }
+                }
+                dialog.show()
             } catch (e: Exception) {
                 Toast.makeText(ctx, "Nie udało się pobrać kodów: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun showPixPaymentForm(plan: ReceptionistApi.Plan) {
+        val ctx = context ?: return
+        val form = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 8, 24, 0)
+        }
+        fun field(hint: String, inputType: Int): EditText =
+            EditText(ctx).apply {
+                this.hint = hint
+                this.inputType = inputType
+                maxLines = 1
+                setPadding(12, 12, 12, 12)
+            }
+        val name = field("Payer full name", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS)
+        val email = field("Payer email", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        val taxId = field("CPF", android.text.InputType.TYPE_CLASS_NUMBER)
+        form.addView(name)
+        form.addView(email)
+        form.addView(taxId)
+        val dialog = AlertDialog.Builder(ctx)
+            .setTitle("Brazil PIX payment")
+            .setMessage("Enter the payer details to create a one-time PIX QR code.")
+            .setView(form)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create PIX", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val payerName = name.text.toString().trim()
+                val payerEmail = email.text.toString().trim()
+                val normalizedTaxId = ReceptionistApi.normalizeBrazilianTaxId(taxId.text.toString())
+                if (payerName.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(payerEmail).matches() || normalizedTaxId == null) {
+                    Toast.makeText(ctx, "Enter a name, valid email and valid CPF/CNPJ.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                if (creatingReceptionistPix) return@setOnClickListener
+                creatingReceptionistPix = true
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                dialog.dismiss()
+                scope?.launch {
+                    try {
+                        val session = ReceptionistApi.createReceptionistPix(ctx, plan, payerName, payerEmail, normalizedTaxId)
+                        val paymentStatus = session.status.lowercase()
+                        if (paymentStatus == "paid" || paymentStatus == "succeeded") {
+                            val verified = ReceptionistApi.verifyReceptionistPayment(ctx, session.paymentIntentId, null, plan)
+                            if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
+                                Toast.makeText(ctx, "Płatność PIX potwierdzona — pakiet aktywny.", Toast.LENGTH_LONG).show()
+                                loadRealData()
+                            } else {
+                                Toast.makeText(ctx, "Płatność PIX oczekuje na potwierdzenie.", Toast.LENGTH_LONG).show()
+                            }
+                        } else if (session.pixCode.isBlank()) {
+                            throw IllegalStateException("Serwer nie zwrócił kodu PIX QR.")
+                        } else {
+                            showPixPaymentSession(plan, session)
+                        }
+                    } catch (e: Exception) {
+                        Toast.makeText(ctx, "PIX payment failed: ${e.message}", Toast.LENGTH_LONG).show()
+                    } finally {
+                        creatingReceptionistPix = false
+                    }
+                } ?: run { creatingReceptionistPix = false }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showPixPaymentSession(plan: ReceptionistApi.Plan, session: ReceptionistApi.PixSession) {
+        val ctx = context ?: return
+        receptionistPixHandler.removeCallbacks(receptionistPixPoll)
+        receptionistPixDialog?.dismiss()
+        receptionistPixDialog = null
+        receptionistPixPlan = plan
+        receptionistPixSession = session
+        val content = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(24, 12, 24, 12)
+        }
+        val qr = ImageView(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                (240 * resources.displayMetrics.density).toInt(),
+                (240 * resources.displayMetrics.density).toInt()
+            )
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        content.addView(qr)
+        val remoteQr = session.qrImageUrl?.takeIf { it.startsWith("https://") }
+        if (remoteQr != null) {
+            com.bumptech.glide.Glide.with(this).load(remoteQr).into(qr)
+        } else {
+            try {
+                val matrix = QRCodeWriter().encode(session.pixCode, BarcodeFormat.QR_CODE, 420, 420)
+                val bitmap = Bitmap.createBitmap(420, 420, Bitmap.Config.ARGB_8888)
+                for (x in 0 until 420) for (y in 0 until 420) {
+                    bitmap.setPixel(x, y, if (matrix.get(x, y)) Color.BLACK else Color.WHITE)
+                }
+                qr.setImageBitmap(bitmap)
+            } catch (e: Exception) {
+                Toast.makeText(ctx, "Could not generate PIX QR code: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+        val code = TextView(ctx).apply {
+            text = session.pixCode
+            textSize = 12f
+            setTextIsSelectable(true)
+            setPadding(0, 12, 0, 12)
+        }
+        content.addView(code)
+        val dialog = AlertDialog.Builder(ctx)
+            .setTitle("PIX — ${plan.name}")
+            .setMessage("Scan the QR code or copy the PIX code. Payment status is checked automatically.")
+            .setView(ScrollView(ctx).apply { addView(content) })
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Copy PIX code", null)
+            .setNeutralButton("Check payment", null)
+            .create()
+        receptionistPixDialog = dialog
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp PIX", session.pixCode))
+                Toast.makeText(ctx, "PIX code copied", Toast.LENGTH_SHORT).show()
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                verifyReceptionistPix(true)
+            }
+        }
+        dialog.setOnDismissListener {
+            receptionistPixHandler.removeCallbacks(receptionistPixPoll)
+            receptionistPixDialog = null
+        }
+        dialog.show()
+        receptionistPixHandler.postDelayed(receptionistPixPoll, 5000L)
+    }
+
+    private fun showPixQrPlansDialog() {
+        val ctx = context ?: return
+        scope?.launch {
+            try {
+                val plans = ReceptionistApi.listPlans(ctx).sortedBy { it.minutes }
+                if (plans.isEmpty()) {
+                    Toast.makeText(ctx, "Brak dostępnych pakietów PIX dla tego kraju.", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                var selected = 0
+                val labels = plans.map { "${it.name} — ${it.minutes} min" }.toTypedArray()
+                AlertDialog.Builder(ctx)
+                    .setTitle("Wybierz pakiet do płatności PIX")
+                    .setSingleChoiceItems(labels, selected) { _, which -> selected = which }
+                    .setPositiveButton("Kontynuuj") { _, _ ->
+                        plans.getOrNull(selected)?.let { showPixPaymentForm(it) }
+                    }
+                    .setNegativeButton("Anuluj", null)
+                    .show()
+            } catch (e: Exception) {
+                Toast.makeText(ctx, "Nie udało się pobrać pakietów: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -406,6 +860,7 @@ class ReceptionistTabFragment : TabFragment() {
                 var selected = plans.indexOfFirst { it.id == activeUsage?.plan }.coerceAtLeast(0)
                 val region = plans.firstOrNull()?.region
                     ?: ReceptionistApi.regionForCountry(ReceptionistApi.deviceCountry())
+                val isBrazil = ReceptionistApi.deviceCountry().equals("BR", ignoreCase = true)
                 val header = buildString {
                     activeUsage?.let { u ->
                         append("Current: ${u.plan ?: "free"} (${u.minutesLeft} min left)")
@@ -413,11 +868,19 @@ class ReceptionistTabFragment : TabFragment() {
                         append("\n")
                     }
                     append("Country: ${ReceptionistApi.deviceCountry()} • Region: $region")
+                    if (isBrazil) {
+                        append("\n" + ReceptionistStrings.tr(
+                            "Card: recurring monthly subscription. PIX: one-time payment for one month; renew manually.",
+                            "Karta: miesięczna subskrypcja odnawiana automatycznie. PIX: jednorazowa płatność za miesiąc; odnowienie ręczne.",
+                            "Cartão: assinatura mensal recorrente. PIX: pagamento único por um mês; renovação manual.",
+                            "Tarjeta: suscripción mensual recurrente. PIX: pago único por un mes; renovación manual."
+                        ))
+                    }
                     append("\nLanguages: ${ReceptionistApi.getAcceptedLanguages(ctx)}")
                 }
-                val canCancel = activeUsage == null ||
-                    (activeUsage?.plan != null && activeUsage?.plan != "free" &&
-                        activeUsage?.cancelAtPeriodEnd != true)
+                val canCancel = activeUsage?.let { usage ->
+                    !usage.plan.isNullOrBlank() && usage.plan != "free" && !usage.cancelAtPeriodEnd
+                } == true
                 val builder = AlertDialog.Builder(ctx)
                     .setTitle(ReceptionistStrings.tr(
                         "AI Receptionist — monthly subscription",
@@ -426,30 +889,29 @@ class ReceptionistTabFragment : TabFragment() {
                         "Recepcionista IA — suscripción mensual"))
                     .setMessage(header)
                     .setSingleChoiceItems(labels, selected) { _, which -> selected = which }
-                    .setPositiveButton("Pay with Stripe") { _, _ ->
+                    .setPositiveButton(if (isBrazil) "Pay with card" else "Pay with Stripe") { _, _ ->
                         val plan = plans.getOrNull(selected) ?: return@setPositiveButton
-                        scope?.launch {
-                            try {
-                                // Backend creates Checkout with mode=subscription
-                                // for this plan's Stripe Price in the device region.
-                                val url = ReceptionistApi.checkoutUrl(ctx, plan)
-                                if (url == null) {
-                                    // Existing subscription updated in place
-                                    // (plan change / re-subscribe): no Checkout.
-                                    Toast.makeText(ctx, ReceptionistStrings.tr(
-                                        "Subscription updated", "Subskrypcja zaktualizowana",
-                                        "Assinatura atualizada", "Suscripción actualizada"),
-                                        Toast.LENGTH_LONG).show()
-                                    loadRealData()
-                                } else {
-                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                }
-                            } catch (e: Exception) {
-                                Toast.makeText(ctx, "Stripe checkout failed: ${e.message}", Toast.LENGTH_LONG).show()
-                            }
-                        }
+                        startNativeCardCheckout(plan)
                     }
-                if (canCancel) {
+
+                if (isBrazil) {
+                    // The current EU WebService supports one-time PIX payments,
+                    // not recurring Pix Automático mandates. Route users through the
+                    // supported PIX QR flow instead of a nonexistent backend endpoint.
+                    builder.setNegativeButton("Pay with PIX") { _, _ ->
+                        showPixQrPlansDialog()
+                    }
+                    if (canCancel) {
+                        builder.setNeutralButton(ReceptionistStrings.tr(
+                            "Cancel subscription", "Anuluj subskrypcję",
+                            "Cancelar assinatura", "Cancelar suscripción")) { _, _ ->
+                            confirmCancelSubscription()
+                        }
+                    } else {
+                        builder.setNeutralButton(ReceptionistStrings.tr(
+                            "Close", "Zamknij", "Fechar", "Cerrar"), null)
+                    }
+                } else if (canCancel) {
                     builder.setNegativeButton(ReceptionistStrings.tr(
                         "Cancel subscription", "Anuluj subskrypcję",
                         "Cancelar assinatura", "Cancelar suscripción")) { _, _ ->
@@ -464,6 +926,118 @@ class ReceptionistTabFragment : TabFragment() {
                 builder.show()
             } catch (e: Exception) {
                 Toast.makeText(ctx, "Błąd pobierania planów: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /** Native Stripe PaymentSheet subscription, matching iOS (no browser checkout). */
+    private fun startNativeCardCheckout(plan: ReceptionistApi.Plan) {
+        val ctx = context ?: return
+        if (nativeSubscriptionCheckoutInProgress) return
+        nativeSubscriptionCheckoutInProgress = true
+        scope?.launch {
+            try {
+                val subscription = ReceptionistApi.createNativeSubscription(ctx, plan)
+                val status = subscription.status.orEmpty()
+                if (status.equals("active", true) || status.equals("trialing", true)) {
+                    val verified = ReceptionistApi.verifyReceptionistPayment(ctx, null, subscription.subscriptionId, plan)
+                    nativeSubscriptionCheckoutInProgress = false
+                    if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
+                        Toast.makeText(ctx, "Subskrypcja aktywowana.", Toast.LENGTH_LONG).show()
+                        loadRealData()
+                    } else {
+                        Toast.makeText(ctx, "Status subskrypcji: ${verified.status}", Toast.LENGTH_LONG).show()
+                    }
+                    return@launch
+                }
+                val secret = subscription.paymentIntentClientSecret
+                    ?: throw IllegalStateException("Stripe did not return a PaymentIntent client secret.")
+                PaymentConfiguration.init(ctx, BuildConfig.STRIPE_PUBLISHABLE_KEY)
+                pendingSubscriptionPlan = plan
+                pendingNativeSubscription = subscription
+                val configuration = PaymentSheet.Configuration.Builder("ServiceApp").apply {
+                    if (subscription.customerId.isNotBlank() && !subscription.ephemeralKeySecret.isNullOrBlank()) {
+                        customer(PaymentSheet.CustomerConfiguration(subscription.customerId, subscription.ephemeralKeySecret))
+                    }
+                }.build()
+                receptionistPaymentSheet?.presentWithPaymentIntent(secret, configuration)
+                    ?: throw IllegalStateException("Stripe PaymentSheet is not ready.")
+            } catch (e: Exception) {
+                nativeSubscriptionCheckoutInProgress = false
+                Toast.makeText(ctx, "Stripe checkout failed: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        } ?: run { nativeSubscriptionCheckoutInProgress = false }
+    }
+
+    private fun onNativePaymentSheetResult(result: PaymentSheetResult) {
+        val ctx = context ?: return
+        val plan = pendingSubscriptionPlan ?: return
+        val subscription = pendingNativeSubscription ?: return
+        when (result) {
+            is PaymentSheetResult.Completed -> {
+                paymentScope.launch {
+                    try {
+                        val verified = ReceptionistApi.verifyReceptionistPayment(ctx, null, subscription.subscriptionId, plan)
+                        if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
+                            Toast.makeText(ctx, "Płatność potwierdzona — pakiet aktywny.", Toast.LENGTH_LONG).show()
+                            pendingSubscriptionPlan = null
+                            pendingNativeSubscription = null
+                            loadRealData()
+                        } else {
+                            Toast.makeText(ctx, "Płatność oczekuje na potwierdzenie: ${verified.status}", Toast.LENGTH_LONG).show()
+                        }
+                    } catch (e: Exception) {
+                        Toast.makeText(ctx, "Nie udało się potwierdzić płatności: ${e.message}", Toast.LENGTH_LONG).show()
+                    } finally {
+                        nativeSubscriptionCheckoutInProgress = false
+                    }
+                }
+            }
+            is PaymentSheetResult.Canceled -> {
+                nativeSubscriptionCheckoutInProgress = false
+                pendingSubscriptionPlan = null
+                pendingNativeSubscription = null
+                Toast.makeText(ctx, "Płatność anulowana.", Toast.LENGTH_LONG).show()
+            }
+            is PaymentSheetResult.Failed -> {
+                nativeSubscriptionCheckoutInProgress = false
+                pendingSubscriptionPlan = null
+                pendingNativeSubscription = null
+                Toast.makeText(ctx, "Płatność nie powiodła się: ${result.error.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun verifyReceptionistPix(showMessage: Boolean) {
+        val ctx = context ?: return
+        val plan = receptionistPixPlan ?: return
+        val session = receptionistPixSession ?: return
+        val activeScope = scope ?: return
+        if (verifyingReceptionistPix) return
+        verifyingReceptionistPix = true
+        verifyingReceptionistPixIntentId = session.paymentIntentId
+        activeScope.launch {
+            try {
+                val result = ReceptionistApi.verifyReceptionistPayment(ctx, session.paymentIntentId, null, plan)
+                // Ignore a late response if the user has replaced this PIX checkout.
+                if (receptionistPixSession !== session || receptionistPixPlan?.id != plan.id) return@launch
+                if (result.status.equals("active", true) || result.status.equals("paid", true) || result.status.equals("succeeded", true)) {
+                    receptionistPixHandler.removeCallbacks(receptionistPixPoll)
+                    receptionistPixDialog?.dismiss()
+                    receptionistPixPlan = null
+                    receptionistPixSession = null
+                    Toast.makeText(ctx, "Payment confirmed — plan activated.", Toast.LENGTH_LONG).show()
+                    loadRealData()
+                } else if (showMessage) {
+                    Toast.makeText(ctx, "Payment status: ${result.status}. Try again after payment.", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                if (showMessage) Toast.makeText(ctx, "Could not verify PIX payment: ${e.message}", Toast.LENGTH_LONG).show()
+            } finally {
+                if (verifyingReceptionistPixIntentId == session.paymentIntentId) {
+                    verifyingReceptionistPix = false
+                    verifyingReceptionistPixIntentId = null
+                }
             }
         }
     }
@@ -583,7 +1157,7 @@ class ReceptionistTabFragment : TabFragment() {
                 "de" -> "Demo-Aufnahmen in dieser Sprache sind verfügbar, sobald die Dateien hochgeladen sind."
                 "it" -> "Le registrazioni demo in questa lingua saranno disponibili dopo il caricamento dei file."
                 else -> "Demo-opnames in deze taal zijn beschikbaar zodra de bestanden zijn geüpload."
-            }, 12f, false, "#B45309").apply { setPadding(0, dp(4), 0, 0) })
+            }, 12f, false, "#1D4ED8").apply { setPadding(0, dp(4), 0, 0) })
         }
 
         val lines = demoTranscripts[primary]?.get(demoScenario).orEmpty()
@@ -791,7 +1365,7 @@ class ReceptionistTabFragment : TabFragment() {
             textSize = 11f
             setTextColor(if (selected) Color.WHITE else Color.parseColor("#374151"))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor(if (selected) "#2563EB" else "#F3F4F6"))
+                setColor(Color.parseColor(if (selected) "#2563EB" else "#EFF6FF"))
                 cornerRadius = dp(10).toFloat()
             }
             setOnClickListener { onClick() }

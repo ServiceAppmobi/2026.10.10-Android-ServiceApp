@@ -24,6 +24,10 @@ public class SplashScreenActivity extends Activity {
         } else {
             intent = new Intent(this, LoginOrRegisterActivity.class);
         }
+        // Preserve FCM data extras when the launcher forwards a cold-start tap.
+        if (isUserLogin && getIntent() != null && getIntent().getExtras() != null) {
+            intent.putExtras(getIntent().getExtras());
+        }
         finish();
         startActivity(intent);
     }

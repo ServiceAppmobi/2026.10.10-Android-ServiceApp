@@ -1,17 +1,25 @@
 package pl.mobilemanagement.izarzadca.receptionist
 
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
 import android.os.Bundle
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import android.view.View
+import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +27,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Android Settings screen for AI Receptionist: natural Gemini 4 Live voice picker + real WAV preview,
@@ -27,6 +37,12 @@ import java.io.File
 class ReceptionistSettingsActivity : AppCompatActivity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private lateinit var businessNameInput: EditText
+    private lateinit var receptionistNameInput: EditText
+    private lateinit var servicesInput: EditText
+    private lateinit var pricingInput: EditText
+    private lateinit var saveSettingsButton: Button
+    private var businessProfileLoaded = false
     private lateinit var greetingInput: EditText
     private lateinit var hoursInput: EditText
     private lateinit var transferInput: EditText
@@ -38,13 +54,55 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
     private var mediaPlayer: MediaPlayer? = null
     private var selectedVoice: String = "Aoede"
+    private var availableVoices: List<ReceptionistApi.VoiceChoice> = ReceptionistApi.curatedVoices
+    private val selectedLanguages = linkedSetOf<String>()
+    private val languageSwitches = linkedMapOf<String, Switch>()
+    private var syncingLanguages = false
+    private var deviceCalendarSwitch: Switch? = null
+    private val deviceCalendarPermissionRequest = 7304
+    private data class WorkingDay(var enabled: Boolean, var startHour: Int, var startMinute: Int, var endHour: Int, var endMinute: Int)
+    private val dayNames = listOf("Pon", "Wt", "Śr", "Czw", "Pt", "Sob", "Niedz")
+    private val weeklySchedule = mutableListOf<WorkingDay>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title = "Ustawienia AI Recepcjonistki"
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        if (intent?.data?.scheme == "serviceapp") {
+            when (intent.data?.host) {
+                "calendar-connected" -> {
+                    // A custom URI can be launched by any installed app. Never
+                    // treat it as proof that Google's OAuth flow completed.
+                    ReceptionistApi.setGoogleCalendarConnected(this, false)
+                    Toast.makeText(
+                        this,
+                        "Otrzymano powrót z Google, ale serwer nie potwierdził jeszcze połączenia. Status pozostaje nieaktywny.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                "billing-success" -> {
+                    Toast.makeText(this, "Weryfikuję płatność Stripe…", Toast.LENGTH_LONG).show()
+                    scope.launch {
+                        try {
+                            val usage = ReceptionistApi.getUsage(this@ReceptionistSettingsActivity)
+                            val active = usage.hasPaidPlan
+                            Toast.makeText(
+                                this@ReceptionistSettingsActivity,
+                                if (active) "Subskrypcja AI Receptionist aktywna." else "Płatność oczekuje na potwierdzenie.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } catch (e: Exception) {
+                            Toast.makeText(this@ReceptionistSettingsActivity, "Nie udało się sprawdzić płatności: ${e.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+        }
 
         selectedVoice = ReceptionistApi.getVoiceName(this)
+        loadWeeklySchedule()
+        selectedLanguages.clear()
+        selectedLanguages.addAll(ReceptionistApi.getAcceptedLanguageCodes(this))
 
         val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#F5F7FA")) }
         val root = LinearLayout(this).apply {
@@ -84,10 +142,72 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         cfgCard.addView(makeLabel("Godziny pracy", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         hoursInput = makeInput(ReceptionistApi.getWorkHours(this), 1)
         cfgCard.addView(hoursInput)
+        cfgCard.addView(makeButton("Edytuj tygodniowy grafik", "#EFF6FF", "#1D4ED8") {
+            showWeeklyScheduleDialog()
+        })
 
         cfgCard.addView(makeLabel("Numer przekierowania (Twój telefon)", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         transferInput = makeInput(ReceptionistApi.getTransferPhone(this), 1)
         cfgCard.addView(transferInput)
+
+        val businessCard = makeCard()
+        businessCard.addView(makeLabel("Firma i usługi", 15f, true))
+        businessCard.addView(makeLabel("Te informacje pomagają AI odpowiadać na pytania klientów o ofertę i ceny.", 12f, false, "#6B7280"))
+        businessNameInput = makeInput("ServiceApp", 1).apply { hint = "Nazwa firmy" }
+        receptionistNameInput = makeInput("Sofia", 1).apply { hint = "Imię recepcjonistki" }
+        servicesInput = makeInput("", 3).apply {
+            hint = "Usługi, np. hydraulika, elektryka, sprzątanie"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        pricingInput = makeInput("", 3).apply {
+            hint = "Cennik, np. Hydraulika: R$100; Elektryka: R$150"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        businessNameInput.isEnabled = false
+        receptionistNameInput.isEnabled = false
+        servicesInput.isEnabled = false
+        pricingInput.isEnabled = false
+        businessCard.addView(businessNameInput)
+        businessCard.addView(receptionistNameInput)
+        businessCard.addView(servicesInput)
+        businessCard.addView(pricingInput)
+        root.addView(businessCard)
+
+        cfgCard.addView(makeLabel("Opóźnienie odbioru przez AI", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
+        val delayGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            listOf(10, 15, 20, 1).forEach { seconds ->
+                val option = RadioButton(this@ReceptionistSettingsActivity).apply {
+                    id = seconds
+                    text = if (seconds == 1) ReceptionistStrings.tr("Immediately", "Od razu", "Imediatamente", "De inmediato") else "${seconds}s"
+                    isChecked = ReceptionistApi.getRingDelay(this@ReceptionistSettingsActivity) == seconds
+                    textSize = 12f
+                }
+                addView(option, RadioGroup.LayoutParams(0, dp(44), 1f))
+            }
+            setOnCheckedChangeListener { _, checkedId ->
+                if (checkedId > 0) ReceptionistApi.setRingDelay(this@ReceptionistSettingsActivity, checkedId)
+            }
+        }
+        cfgCard.addView(delayGroup)
+
+        cfgCard.addView(makeLabel("Czas trwania wizyty", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
+        val durationGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            listOf(30, 45, 60, 90).forEach { minutes ->
+                val option = RadioButton(this@ReceptionistSettingsActivity).apply {
+                    id = minutes
+                    text = "${minutes} min"
+                    isChecked = ReceptionistApi.getVisitDuration(this@ReceptionistSettingsActivity) == minutes
+                    textSize = 12f
+                }
+                addView(option, RadioGroup.LayoutParams(0, dp(44), 1f))
+            }
+            setOnCheckedChangeListener { _, checkedId ->
+                if (checkedId > 0) ReceptionistApi.setVisitDuration(this@ReceptionistSettingsActivity, checkedId)
+            }
+        }
+        cfgCard.addView(durationGroup)
         root.addView(cfgCard)
 
         // 3. Notifications Card
@@ -113,8 +233,196 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         notifCard.addView(pushSwitch)
         root.addView(notifCard)
 
-        // 4. Save Button
-        root.addView(makeButton("Zapisz ustawienia", "#2563EB", "#FFFFFF") { saveSettings() })
+        // 4. Receptionist language selection (same eight language set as iOS).
+        val languageCard = makeCard()
+        languageCard.addView(makeLabel("Języki Recepcjonistki", 15f, true))
+        languageCard.addView(makeLabel("Wybierz języki, w których AI może rozmawiać z klientami.", 12f, false, "#6B7280"))
+        ReceptionistApi.supportedLanguages.forEach { language ->
+            val toggle = Switch(this).apply {
+                text = language.label
+                isChecked = selectedLanguages.contains(language.code)
+                setPadding(0, dp(4), 0, dp(4))
+                setOnCheckedChangeListener { _, checked ->
+                    if (!syncingLanguages) {
+                        if (checked) selectedLanguages.add(language.code) else selectedLanguages.remove(language.code)
+                    }
+                }
+            }
+            languageSwitches[language.code] = toggle
+            languageCard.addView(toggle)
+        }
+        root.addView(languageCard)
+
+        // 5. Google Calendar integration (shared OAuth endpoint with iOS).
+        val calendarCard = makeCard()
+        calendarCard.addView(makeLabel("Google Calendar", 15f, true))
+        calendarCard.addView(makeLabel(
+            "Connect the calendar used for AI Receptionist appointment booking.",
+            12f, false, "#6B7280"
+        ).apply { setPadding(0, dp(4), 0, dp(8)) })
+        var updatingCalendarMode = false
+        val automaticBooking = Switch(this).apply {
+            text = "Automatyczna rezerwacja wizyt"
+            isChecked = ReceptionistApi.getMode(this@ReceptionistSettingsActivity) == "calendar"
+            setPadding(0, dp(8), 0, dp(8))
+            setOnCheckedChangeListener { control, enabled ->
+                if (updatingCalendarMode) return@setOnCheckedChangeListener
+                control.isEnabled = false
+                scope.launch {
+                    try {
+                        if (enabled) {
+                            val usage = ReceptionistApi.getUsage(this@ReceptionistSettingsActivity)
+                            if (!usage.allowed || usage.plan.isNullOrBlank() || usage.plan == "free") {
+                                updatingCalendarMode = true
+                                control.isChecked = false
+                                updatingCalendarMode = false
+                                Toast.makeText(this@ReceptionistSettingsActivity, "Wymagana aktywna płatna subskrypcja AI Receptionist.", Toast.LENGTH_LONG).show()
+                                return@launch
+                            }
+                        }
+                        val newMode = if (enabled) "calendar" else "auto"
+                        val updatedConfig = ReceptionistApi.buildConfigFromPrefs(this@ReceptionistSettingsActivity).copy(
+                            mode = newMode,
+                            bookingEnabled = enabled
+                        )
+                        ReceptionistApi.saveConfig(this@ReceptionistSettingsActivity, updatedConfig)
+                        // Commit the local mode only after the backend confirms the config update.
+                        ReceptionistApi.setMode(this@ReceptionistSettingsActivity, newMode)
+                    } catch (e: Exception) {
+                        updatingCalendarMode = true
+                        control.isChecked = !enabled
+                        updatingCalendarMode = false
+                        Toast.makeText(this@ReceptionistSettingsActivity, "Kalendarz: ${e.message}", Toast.LENGTH_LONG).show()
+                    } finally {
+                        control.isEnabled = true
+                    }
+                }
+            }
+        }
+        calendarCard.addView(automaticBooking)
+        calendarCard.addView(makeLabel(
+            if (ReceptionistApi.isGoogleCalendarConnected(this)) "Status: połączono z Google Calendar" else "Status: kalendarz niepołączony",
+            12f, false, if (ReceptionistApi.isGoogleCalendarConnected(this)) "#1D4ED8" else "#6B7280"
+        ))
+        calendarCard.addView(makeButton("Connect Google Calendar", "#EFF6FF", "#1D4ED8") {
+            scope.launch {
+                try {
+                    ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
+                    val authUrl = ReceptionistApi.googleCalendarAuthUrl(this@ReceptionistSettingsActivity)
+                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(authUrl)))
+                } catch (e: Exception) {
+                    Toast.makeText(this@ReceptionistSettingsActivity, "Google Calendar: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        })
+        root.addView(calendarCard)
+
+        // Native device-calendar sync mirrors the iOS EventKit integration.
+        val deviceCalendarCard = makeCard()
+        deviceCalendarCard.addView(makeLabel("Synchronizacja z kalendarzem telefonu", 15f, true))
+        deviceCalendarCard.addView(makeLabel(
+            "Dodawaj potwierdzone wizyty AI Recepcjonistki do domyślnego kalendarza urządzenia (Google, Outlook lub innego).",
+            12f, false, "#6B7280"
+        ).apply { setPadding(0, dp(4), 0, dp(8)) })
+        if (ReceptionistApi.isDeviceCalendarSyncEnabled(this) && !ReceptionistCalendarSync.hasPermissions(this)) {
+            ReceptionistApi.setDeviceCalendarSyncEnabled(this, false)
+        }
+        deviceCalendarSwitch = Switch(this).apply {
+            text = "Synchronizuj nowe wizyty automatycznie"
+            isChecked = ReceptionistApi.isDeviceCalendarSyncEnabled(this@ReceptionistSettingsActivity)
+            setOnCheckedChangeListener { control, enabled ->
+                if (!control.isEnabled) return@setOnCheckedChangeListener
+                if (enabled && !ReceptionistCalendarSync.hasPermissions(this@ReceptionistSettingsActivity)) {
+                    control.isChecked = false
+                    requestPermissions(
+                        arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR),
+                        deviceCalendarPermissionRequest
+                    )
+                } else {
+                    ReceptionistApi.setDeviceCalendarSyncEnabled(this@ReceptionistSettingsActivity, enabled)
+                }
+            }
+        }
+        deviceCalendarCard.addView(deviceCalendarSwitch)
+        root.addView(deviceCalendarCard)
+
+        // 5. Save Button — disabled until the existing server profile has loaded.
+        saveSettingsButton = makeButton("Zapisz ustawienia", "#2563EB", "#FFFFFF") { saveSettings() }
+        saveSettingsButton.isEnabled = false
+        saveSettingsButton.alpha = 0.55f
+        root.addView(saveSettingsButton)
+        setInteractiveControlsEnabled(root, false)
+
+        // Load existing business profile only after every field and the save control exist.
+        scope.launch {
+            try {
+                val tenant = ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
+                tenant.config?.let { cfg ->
+                    businessNameInput.setText(cfg.businessName)
+                    receptionistNameInput.setText(cfg.receptionistName)
+                    servicesInput.setText(cfg.servicesText.orEmpty())
+                    pricingInput.setText(cfg.pricingText.orEmpty())
+                    val remoteLanguages = cfg.acceptedLanguages.orEmpty()
+                        .split(",", ";").map { it.trim().lowercase() }.filter { it.isNotBlank() }
+                    if (remoteLanguages.isNotEmpty()) {
+                        selectedLanguages.clear()
+                        selectedLanguages.addAll(remoteLanguages)
+                        syncingLanguages = true
+                        languageSwitches.forEach { (code, toggle) -> toggle.isChecked = selectedLanguages.contains(code) }
+                        syncingLanguages = false
+                    }
+                }
+                // Provisioning applies server values to local preferences; mirror them into every control
+                // before enabling edits so Save cannot replace remote settings with UI defaults.
+                greetingInput.setText(ReceptionistApi.getGreeting(this@ReceptionistSettingsActivity))
+                hoursInput.setText(ReceptionistApi.getWorkHours(this@ReceptionistSettingsActivity))
+                transferInput.setText(ReceptionistApi.getTransferPhone(this@ReceptionistSettingsActivity))
+                smsSwitch.isChecked = ReceptionistApi.isSmsEnabled(this@ReceptionistSettingsActivity)
+                waSwitch.isChecked = ReceptionistApi.isWhatsappEnabled(this@ReceptionistSettingsActivity)
+                pushSwitch.isChecked = ReceptionistApi.isPushEnabled(this@ReceptionistSettingsActivity)
+                selectedVoice = ReceptionistApi.getVoiceName(this@ReceptionistSettingsActivity)
+                runCatching { ReceptionistApi.listVoices(this@ReceptionistSettingsActivity) }
+                    .getOrNull()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { remote ->
+                        availableVoices = remote.map { ReceptionistApi.VoiceChoice(it.id, it.name) }
+                    }
+                rebuildVoiceButtons()
+                delayGroup.check(ReceptionistApi.getRingDelay(this@ReceptionistSettingsActivity).takeIf { it in listOf(10, 15, 20, 1) } ?: 15)
+                durationGroup.check(ReceptionistApi.getVisitDuration(this@ReceptionistSettingsActivity).takeIf { it in listOf(30, 45, 60, 90) } ?: 60)
+                updatingCalendarMode = true
+                automaticBooking.isChecked = ReceptionistApi.getMode(this@ReceptionistSettingsActivity) == "calendar"
+                updatingCalendarMode = false
+                businessProfileLoaded = true
+                setInteractiveControlsEnabled(root, true)
+                saveSettingsButton.isEnabled = true
+                saveSettingsButton.alpha = 1f
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@ReceptionistSettingsActivity,
+                    "Nie udało się pobrać aktualnych ustawień firmy. Zapis jest zablokowany, aby nie nadpisać danych.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    @Deprecated("Use the Activity Result API")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != deviceCalendarPermissionRequest) return
+        val granted = ReceptionistCalendarSync.hasPermissions(this)
+        deviceCalendarSwitch?.isChecked = granted
+        ReceptionistApi.setDeviceCalendarSyncEnabled(this, granted)
+        Toast.makeText(
+            this,
+            if (granted) "Synchronizacja z kalendarzem telefonu włączona." else "Brak uprawnień do kalendarza — synchronizacja wyłączona.",
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -129,9 +437,145 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         mediaPlayer = null
     }
 
+    private fun loadWeeklySchedule() {
+        weeklySchedule.clear()
+        val raw = getSharedPreferences("serviceapp_receptionist_prefs", MODE_PRIVATE)
+            .getString("working_schedule_json", null)
+        if (!raw.isNullOrBlank()) {
+            try {
+                val json = JSONArray(raw)
+                for (i in 0 until json.length()) {
+                    val day = json.getJSONObject(i)
+                    weeklySchedule.add(
+                        WorkingDay(
+                            day.optBoolean("enabled", i in 0..4),
+                            day.optInt("startHour", 9).coerceIn(0, 23),
+                            day.optInt("startMinute", 0).coerceIn(0, 59),
+                            day.optInt("endHour", 18).coerceIn(0, 23),
+                            day.optInt("endMinute", 0).coerceIn(0, 59)
+                        )
+                    )
+                }
+            } catch (_: Exception) {
+                weeklySchedule.clear()
+            }
+        }
+        if (weeklySchedule.size != 7) {
+            weeklySchedule.clear()
+            repeat(7) { index ->
+                weeklySchedule.add(WorkingDay(index in 0..4, 9, 0, 18, 0))
+            }
+        }
+    }
+
+    private fun formatWeeklySchedule(): String {
+        val open = weeklySchedule.mapIndexedNotNull { index, day ->
+            if (day.enabled) Triple(index, day.startHour * 60 + day.startMinute, day.endHour * 60 + day.endMinute) else null
+        }
+        if (open.isEmpty()) return "Closed all week"
+        val first = open.first()
+        val sameHours = open.all { it.second == first.second && it.third == first.third }
+        val time = "%02d:%02d-%02d:%02d".format(
+            first.second / 60, first.second % 60, first.third / 60, first.third % 60
+        )
+        if (sameHours && open.map { it.first } == listOf(0, 1, 2, 3, 4)) return "Mon-Fri $time"
+        if (sameHours) return open.joinToString(", ") { dayNames[it.first] } + " $time"
+        return open.joinToString(", ") { item ->
+            val start = "%02d:%02d".format(item.second / 60, item.second % 60)
+            val end = "%02d:%02d".format(item.third / 60, item.third % 60)
+            "${dayNames[item.first]} $start-$end"
+        }
+    }
+
+    private fun showWeeklyScheduleDialog() {
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        scroll.addView(content)
+        weeklySchedule.forEachIndexed { index, day ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(8), 0, dp(8))
+            }
+            val enabled = CheckBox(this).apply {
+                text = dayNames[index]
+                isChecked = day.enabled
+            }
+            val times = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            var startButton: Button? = null
+            var endButton: Button? = null
+            val start = makeButton("%02d:%02d".format(day.startHour, day.startMinute), "#EFF6FF", "#1D4ED8") {
+                TimePickerDialog(this@ReceptionistSettingsActivity, { _, hour, minute ->
+                    day.startHour = hour
+                    day.startMinute = minute
+                    startButton?.text = "%02d:%02d".format(hour, minute)
+                }, day.startHour, day.startMinute, true).show()
+            }.also { startButton = it }
+            val end = makeButton("%02d:%02d".format(day.endHour, day.endMinute), "#EFF6FF", "#1D4ED8") {
+                TimePickerDialog(this@ReceptionistSettingsActivity, { _, hour, minute ->
+                    day.endHour = hour
+                    day.endMinute = minute
+                    endButton?.text = "%02d:%02d".format(hour, minute)
+                }, day.endHour, day.endMinute, true).show()
+            }.also { endButton = it }
+            fun updateEnabled() {
+                day.enabled = enabled.isChecked
+                times.isEnabled = day.enabled
+                start.isEnabled = day.enabled
+                end.isEnabled = day.enabled
+                start.alpha = if (day.enabled) 1f else 0.45f
+                end.alpha = if (day.enabled) 1f else 0.45f
+            }
+            enabled.setOnCheckedChangeListener { _, _ -> updateEnabled() }
+            times.addView(start, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(8) })
+            times.addView(end, LinearLayout.LayoutParams(0, dp(44), 1f))
+            row.addView(enabled)
+            row.addView(times)
+            content.addView(row)
+            updateEnabled()
+        }
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Godziny pracy — tydzień")
+            .setMessage("Wybierz dni pracy i ustaw godziny rozpoczęcia oraz zakończenia.")
+            .setView(scroll)
+            .setNegativeButton("Anuluj", null)
+            .setPositiveButton("Zapisz", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                weeklySchedule.forEach { day ->
+                    if (day.enabled && day.endHour * 60 + day.endMinute <= day.startHour * 60 + day.startMinute) {
+                        Toast.makeText(this, "Godzina zakończenia musi być późniejsza niż rozpoczęcia.", Toast.LENGTH_LONG).show()
+                        return@setOnClickListener
+                    }
+                }
+                val json = JSONArray()
+                weeklySchedule.forEach { day ->
+                    json.put(JSONObject().apply {
+                        put("enabled", day.enabled)
+                        put("startHour", day.startHour)
+                        put("startMinute", day.startMinute)
+                        put("endHour", day.endHour)
+                        put("endMinute", day.endMinute)
+                    })
+                }
+                getSharedPreferences("serviceapp_receptionist_prefs", MODE_PRIVATE)
+                    .edit().putString("working_schedule_json", json.toString()).apply()
+                hoursInput.setText(formatWeeklySchedule())
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
+
     private fun rebuildVoiceButtons() {
         voiceButtonsContainer.removeAllViews()
-        ReceptionistApi.curatedVoices.chunked(2).forEach { pair ->
+        availableVoices.chunked(2).forEach { pair ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             pair.forEach { voice ->
                 val isSel = voice.id == selectedVoice
@@ -141,7 +585,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     textSize = 12f
                     setTextColor(if (isSel) Color.WHITE else Color.parseColor("#374151"))
                     background = GradientDrawable().apply {
-                        setColor(Color.parseColor(if (isSel) "#2563EB" else "#F3F4F6"))
+                        setColor(Color.parseColor(if (isSel) "#2563EB" else "#EFF6FF"))
                         cornerRadius = dp(10).toFloat()
                     }
                     setOnClickListener {
@@ -184,7 +628,25 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun setInteractiveControlsEnabled(view: View, enabled: Boolean) {
+        if (view.isClickable || view.isFocusable) view.isEnabled = enabled
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                setInteractiveControlsEnabled(view.getChildAt(index), enabled)
+            }
+        }
+    }
+
     private fun saveSettings() {
+        if (!businessProfileLoaded) {
+            Toast.makeText(this, "Poczekaj na pobranie ustawień firmy przed zapisem.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (selectedLanguages.isEmpty()) {
+            Toast.makeText(this, "Wybierz co najmniej jeden język.", Toast.LENGTH_LONG).show()
+            return
+        }
+        ReceptionistApi.setAcceptedLanguages(this, selectedLanguages.joinToString(","))
         ReceptionistApi.setVoiceName(this, selectedVoice)
         ReceptionistApi.setGreeting(this, greetingInput.text.toString().trim())
         ReceptionistApi.setWorkHours(this, hoursInput.text.toString().trim())
@@ -193,11 +655,17 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         ReceptionistApi.setWhatsappEnabled(this, waSwitch.isChecked)
         ReceptionistApi.setPushEnabled(this, pushSwitch.isChecked)
 
+        val editedConfig = ReceptionistApi.buildConfigFromPrefs(this).copy(
+            businessName = businessNameInput.text.toString().trim().ifBlank { "ServiceApp" },
+            receptionistName = receptionistNameInput.text.toString().trim().ifBlank { "Sofia" },
+            servicesText = servicesInput.text.toString().trim().ifBlank { null },
+            pricingText = pricingInput.text.toString().trim().ifBlank { null }
+        )
         scope.launch {
             try {
+                // Snapshot the user's edits before provisioning can re-apply server defaults.
                 ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
-                val cfg = ReceptionistApi.buildConfigFromPrefs(this@ReceptionistSettingsActivity)
-                ReceptionistApi.saveConfig(this@ReceptionistSettingsActivity, cfg)
+                ReceptionistApi.saveConfig(this@ReceptionistSettingsActivity, editedConfig)
                 Toast.makeText(this@ReceptionistSettingsActivity, "Ustawienia zapisane na serwerze!", Toast.LENGTH_SHORT).show()
                 finish()
             } catch (e: Exception) {

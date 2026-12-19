@@ -3,10 +3,15 @@ package pl.mobilemanagement.izarzadca.receptionist
 import android.content.Context
 import android.content.SharedPreferences
 import com.google.gson.Gson
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -15,6 +20,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.net.URI
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 
@@ -43,11 +49,19 @@ object ReceptionistApi {
     private const val KEY_LANGUAGES_EXPLICIT = "languages_explicit"
     private const val KEY_DEMO_PURGED = "demo_purged"
     private const val KEY_CACHED_USAGE = "cached_usage_json"
+    private const val KEY_CACHED_CONFIG = "cached_config_json"
+    private const val KEY_GOOGLE_CALENDAR_CONNECTED = "google_calendar_connected"
+    private const val KEY_FCM_EPOCH_PREFIX = "fcm_registration_epoch_"
+    private const val KEY_FCM_LOGOUT_PENDING_PREFIX = "fcm_logout_pending_"
+    private const val KEY_SESSION_GENERATION = "auth_session_generation"
 
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
 
     private val gson = Gson()
+    private val tenantPushTokenMutex = Mutex()
+    private val pushTokenEpochLock = Any()
+    private val sessionLifecycleLock = Any()
     private val jsonMediaType: MediaType = "application/json; charset=utf-8".toMediaType()
     private fun jsonBody(json: String): RequestBody = json.toRequestBody(jsonMediaType)
     private val httpClient = OkHttpClient.Builder()
@@ -91,8 +105,13 @@ object ReceptionistApi {
      */
     internal fun normalizeLoginToken(raw: String?): String? {
         var token = raw?.trim()?.trim('"')?.trim() ?: return null
-        while (token.startsWith("Bearer ", ignoreCase = true)) {
+        while (token.startsWith("Bearer", ignoreCase = true)) {
+            // Reject a bare "Bearer" or "Bearer " instead of accidentally
+            // treating the scheme itself as the access token.
+            if (token.length == 6) return null
+            if (!token.regionMatches(0, "Bearer ", 0, 7, ignoreCase = true)) break
             token = token.substring(7).trim().trim('"').trim()
+            if (token.isBlank()) return null
         }
         return token.takeIf { it.isNotBlank() }
     }
@@ -316,6 +335,16 @@ object ReceptionistApi {
         val notes: String? = null
     )
 
+    data class VoiceOption(
+        val id: String,
+        val name: String,
+        val gender: String,
+        val style: String,
+        val languages: List<String> = emptyList()
+    )
+
+    data class ForwardingVerification(val verified: Boolean = false)
+
     data class ForwardingPayload(
         @SerializedName("forwarding_number") val forwardingNumber: String = "",
         @SerializedName("code_when_no_answer") val codeWhenNoAnswer: String = "",
@@ -372,6 +401,38 @@ object ReceptionistApi {
 
     fun deviceCountry(): String =
         java.util.Locale.getDefault().country.uppercase(java.util.Locale.US).ifBlank { "BR" }
+
+    /** Brazilian CPF/CNPJ checksum validation, shared with the iOS PIX payer flow. */
+    fun normalizeBrazilianTaxId(raw: String): String? {
+        val digits = raw.filter { it.isDigit() }
+        if (digits.length == 11) {
+            if (digits.all { it == digits.first() }) return null
+            var sum = 0
+            for (i in 0 until 9) sum += (digits[i] - '0') * (10 - i)
+            var d1 = 11 - (sum % 11); if (d1 >= 10) d1 = 0
+            if (d1 != digits[9] - '0') return null
+            sum = 0
+            for (i in 0 until 10) sum += (digits[i] - '0') * (11 - i)
+            var d2 = 11 - (sum % 11); if (d2 >= 10) d2 = 0
+            return if (d2 == digits[10] - '0') digits else null
+        }
+        if (digits.length == 14) {
+            if (digits.all { it == digits.first() }) return null
+            val w1 = intArrayOf(5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2)
+            var sum = 0
+            for (i in 0 until 12) sum += (digits[i] - '0') * w1[i]
+            val rem1 = sum % 11
+            val d1 = if (rem1 < 2) 0 else 11 - rem1
+            if (d1 != digits[12] - '0') return null
+            val w2 = intArrayOf(6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2)
+            sum = 0
+            for (i in 0 until 13) sum += (digits[i] - '0') * w2[i]
+            val rem2 = sum % 11
+            val d2 = if (rem2 < 2) 0 else 11 - rem2
+            return if (d2 == digits[13] - '0') digits else null
+        }
+        return null
+    }
 
     // ---- Receptionist languages (pt, es, en, fr, pl, de, it, nl) ----
 
@@ -515,7 +576,8 @@ object ReceptionistApi {
     fun clearTenantLink(context: Context) {
         prefs(context).edit()
             .remove(KEY_TENANT_ID).remove(KEY_API_KEY)
-            .remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_USAGE)
+            .remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_USAGE).remove(KEY_CACHED_CONFIG)
+            .remove(KEY_GOOGLE_CALENDAR_CONNECTED)
             .apply()
     }
 
@@ -525,8 +587,26 @@ object ReceptionistApi {
      * on this device never inherits the previous account's tenant/billing.
      */
     fun clearOnLogout(context: Context) {
-        prefs(context).edit().clear().apply()
+        synchronized(sessionLifecycleLock) {
+            val preferences = prefs(context)
+            val nextSessionGeneration = preferences.getLong(KEY_SESSION_GENERATION, 0L) + 1L
+            val pushLifecycleState = preferences.all.filterKeys {
+                it.startsWith(KEY_FCM_EPOCH_PREFIX) || it.startsWith(KEY_FCM_LOGOUT_PENDING_PREFIX)
+            }
+            val editor = preferences.edit().clear()
+                .putLong(KEY_SESSION_GENERATION, nextSessionGeneration)
+            pushLifecycleState.forEach { (key, value) ->
+                when (value) {
+                    is Long -> editor.putLong(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                }
+            }
+            editor.apply()
+        }
     }
+
+    private fun currentSessionGeneration(context: Context): Long =
+        prefs(context).getLong(KEY_SESSION_GENERATION, 0L)
 
     /** Last usage the backend returned; lets a paying user stay paid offline. */
     fun getCachedUsage(context: Context): Usage? {
@@ -549,8 +629,29 @@ object ReceptionistApi {
 
     fun getTenantId(context: Context): String? = prefs(context).getString(KEY_TENANT_ID, null)
     fun getApiKey(context: Context): String? = prefs(context).getString(KEY_API_KEY, null)
-    fun getBaseUrl(context: Context): String =
-        prefs(context).getString(KEY_BASE_URL, PRODUCTION_BASE_URL) ?: PRODUCTION_BASE_URL
+    fun getBaseUrl(context: Context): String {
+        // Receptionist billing and the main ServiceApp payment APIs share the
+        // EU production backend. Migrate any persisted standalone/legacy host.
+        val stored = prefs(context).getString(KEY_BASE_URL, null)
+        if (stored != PRODUCTION_BASE_URL) {
+            prefs(context).edit().putString(KEY_BASE_URL, PRODUCTION_BASE_URL).apply()
+        }
+        return PRODUCTION_BASE_URL
+    }
+
+    fun isGoogleCalendarConnected(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_GOOGLE_CALENDAR_CONNECTED, false)
+
+    fun setGoogleCalendarConnected(context: Context, connected: Boolean) {
+        prefs(context).edit().putBoolean(KEY_GOOGLE_CALENDAR_CONNECTED, connected).apply()
+    }
+
+    fun isDeviceCalendarSyncEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("device_calendar_sync_enabled", false)
+
+    fun setDeviceCalendarSyncEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("device_calendar_sync_enabled", enabled).apply()
+    }
 
     fun getVoiceName(context: Context): String =
         prefs(context).getString(KEY_VOICE_NAME, "Aoede") ?: "Aoede"
@@ -680,37 +781,41 @@ object ReceptionistApi {
     fun link(context: Context, tenantId: String, apiKey: String, baseUrl: String = PRODUCTION_BASE_URL) {
         val editor = prefs(context).edit()
         if (getTenantId(context) != tenantId) {
-            // A different tenant than before (self-healed login tenant):
+            // A different/new login tenant (including the same tenant after logout):
             // cached paid status/forwarding belonged to the old tenant.
             // Demo-purge stays: it is permanent once a paid plan was active.
-            editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER)
+            editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_CONFIG)
         }
+        // Explicit tenant linking marks a new authenticated session. It clears
+        // a logout tombstone left by the previous session for this tenant.
+        editor.remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
         editor
             .putString(KEY_TENANT_ID, tenantId)
             .putString(KEY_API_KEY, apiKey)
-            .putString(KEY_BASE_URL, baseUrl.trimEnd('/'))
+            .putString(KEY_BASE_URL, PRODUCTION_BASE_URL)
             .apply()
     }
 
     fun buildConfigFromPrefs(context: Context): ReceptionistConfig {
         val mode = getMode(context)
-        val langs = getAcceptedLanguages(context)
-        val primaryLang = voiceLanguageFor(primaryLanguage(context))
-        return ReceptionistConfig(
-            businessName = "ServiceApp",
-            receptionistName = "Sofia",
-            greetingStyle = "company",
+        val base = prefs(context).getString(KEY_CACHED_CONFIG, null)?.let {
+            try { gson.fromJson(it, ReceptionistConfig::class.java) } catch (_: Exception) { null }
+        } ?: ReceptionistConfig()
+        // Start from the last server config, just like iOS buildBackendConfig(base:).
+        // This prevents a settings save from silently erasing business services,
+        // prices, owner details, facts, or other fields that Android does not edit.
+        return base.copy(
             greetingText = getGreeting(context).ifBlank { null },
             hoursText = getWorkHours(context),
             transferNumber = getTransferPhone(context).ifBlank { null },
             bookingEnabled = mode == "calendar",
             voiceName = getVoiceName(context),
-            voiceLanguage = primaryLang,
-            speakingStyle = "warm_natural",
+            voiceLanguage = voiceLanguageFor(primaryLanguage(context)),
+            speakingStyle = base.speakingStyle ?: "warm_natural",
             mode = mode,
             ringDelaySeconds = getRingDelay(context),
             visitDurationMinutes = getVisitDuration(context),
-            acceptedLanguages = langs,
+            acceptedLanguages = if (hasExplicitLanguages(context)) getAcceptedLanguages(context) else (base.acceptedLanguages ?: getAcceptedLanguages(context)),
             smsConfirmation = isSmsEnabled(context),
             whatsappSummaries = isWhatsappEnabled(context),
             pushNotifications = isPushEnabled(context)
@@ -745,7 +850,9 @@ object ReceptionistApi {
     ): TenantInfo = withContext(Dispatchers.IO) {
         if (isLinked(context)) {
             try {
-                return@withContext getTenantInfoInternal(context)
+                val existing = getTenantInfoInternal(context)
+                registerCurrentFcmToken(context)
+                return@withContext existing
             } catch (e: HttpException) {
                 // Only HTTP 401 means the stored tenant credentials no
                 // longer authorize. Offline/timeout/5xx must keep the
@@ -756,7 +863,9 @@ object ReceptionistApi {
                 if (e.code != 401) throw e
             }
         }
-        provisionInternal(context, userId, businessName, ownerName, phone)
+        val provisioned = provisionInternal(context, userId, businessName, ownerName, phone)
+        registerCurrentFcmToken(context)
+        provisioned
     }
 
     /**
@@ -801,6 +910,7 @@ object ReceptionistApi {
         ownerName: String?,
         phone: String?
     ): TenantInfo {
+        val expectedSessionGeneration = currentSessionGeneration(context)
         val token = loginToken(context)
         val storedTenantId = getTenantId(context)?.takeIf { it.isNotBlank() }
         val storedApiKey = getApiKey(context)?.takeIf { it.isNotBlank() }
@@ -818,7 +928,8 @@ object ReceptionistApi {
             return executeProvision(
                 context, body, token = null,
                 includeAppApiKey = true,
-                tenantApiKey = storedApiKey
+                tenantApiKey = storedApiKey,
+                expectedSessionGeneration = expectedSessionGeneration
             )
         }
         val deviceId = deviceOwnerId(context)
@@ -830,7 +941,8 @@ object ReceptionistApi {
             return executeProvision(
                 context, body, token,
                 includeAppApiKey = false,
-                tenantApiKey = storedApiKey
+                tenantApiKey = storedApiKey,
+                expectedSessionGeneration = expectedSessionGeneration
             )
         } catch (e: HttpException) {
             if (e.code != 401 || e.errorCode != "tenant_recovery_requires_login") throw e
@@ -846,14 +958,16 @@ object ReceptionistApi {
                 executeProvision(
                     context, retryBody, token,
                     includeAppApiKey = false,
-                    tenantApiKey = storedApiKey
+                    tenantApiKey = storedApiKey,
+                    expectedSessionGeneration = expectedSessionGeneration
                 )
             } catch (retryError: HttpException) {
                 if (retryError.code != 400) throw retryError
                 executeProvision(
                     context, baseBody, token,
                     includeAppApiKey = false,
-                    tenantApiKey = storedApiKey
+                    tenantApiKey = storedApiKey,
+                    expectedSessionGeneration = expectedSessionGeneration
                 )
             }
         }
@@ -872,7 +986,8 @@ object ReceptionistApi {
         bodyMap: Map<String, Any>,
         token: String?,
         includeAppApiKey: Boolean,
-        tenantApiKey: String?
+        tenantApiKey: String?,
+        expectedSessionGeneration: Long
     ): TenantInfo {
         val reqBuilder = Request.Builder()
             .url("${getBaseUrl(context)}/api/tenants/provision")
@@ -885,13 +1000,21 @@ object ReceptionistApi {
             if (!resp.isSuccessful) throw httpError(resp)
             val bodyStr = resp.body?.string() ?: throw IOException("Empty response")
             val info = gson.fromJson(bodyStr, TenantInfo::class.java)
-            if (!info.apiKey.isNullOrBlank()) {
-                link(context, info.id, info.apiKey, getBaseUrl(context))
+            synchronized(sessionLifecycleLock) {
+                if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                    throw IllegalStateException("Login session ended during tenant provisioning.")
+                }
+                if (!info.apiKey.isNullOrBlank()) {
+                    link(context, info.id, info.apiKey, getBaseUrl(context))
+                }
+                info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
+                    prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
+                }
+                info.config?.let {
+                    prefs(context).edit().putString(KEY_CACHED_CONFIG, gson.toJson(it)).apply()
+                    applyRemoteConfig(context, it)
+                }
             }
-            info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
-                prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
-            }
-            info.config?.let { applyRemoteConfig(context, it) }
             return info
         }
     }
@@ -930,7 +1053,10 @@ object ReceptionistApi {
         info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
             prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
         }
-        info.config?.let { applyRemoteConfig(context, it) }
+        info.config?.let {
+            prefs(context).edit().putString(KEY_CACHED_CONFIG, gson.toJson(it)).apply()
+            applyRemoteConfig(context, it)
+        }
         return info
     }
 
@@ -940,6 +1066,8 @@ object ReceptionistApi {
                 .put(jsonBody(gson.toJson(config))).build()
         }.use { resp ->
             if (!resp.isSuccessful) throw httpError(resp)
+            applyRemoteConfig(context, config)
+            prefs(context).edit().putString(KEY_CACHED_CONFIG, gson.toJson(config)).apply()
         }
     }
 
@@ -1033,6 +1161,88 @@ object ReceptionistApi {
         }
     }
 
+    data class PixSession(
+        @SerializedName("paymentIntentId") val paymentIntentId: String,
+        val status: String,
+        @SerializedName("pixCode") val pixCode: String,
+        @SerializedName("qrImageUrl") val qrImageUrl: String? = null,
+        @SerializedName("expiresAt") val expiresAt: Long? = null
+    )
+
+    data class NativeSubscription(
+        val customerId: String,
+        val ephemeralKeySecret: String? = null,
+        val paymentIntentClientSecret: String? = null,
+        val subscriptionId: String,
+        val status: String? = null
+    )
+
+    data class VerifyPaymentResult(
+        val status: String,
+        val plan: String? = null
+    )
+
+    /** Native Stripe PaymentSheet subscription, matching iOS subscribeNative(). */
+    suspend fun createNativeSubscription(
+        context: Context, plan: Plan, email: String? = null
+    ): NativeSubscription = withContext(Dispatchers.IO) {
+        val body = mapOf(
+            "plan" to plan.id,
+            "email" to (email ?: ""),
+            "country" to deviceCountry()
+        )
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/billing/subscribe-native")
+                .post(jsonBody(gson.toJson(body))).build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
+            gson.fromJson(resp.body?.string(), NativeSubscription::class.java)
+                ?: throw IOException("Missing native subscription response")
+        }
+    }
+
+    /** One-time Brazilian PIX QR payment, matching the current iOS ReceptionistAPI. */
+    suspend fun createReceptionistPix(
+        context: Context, plan: Plan, payerName: String, payerEmail: String, taxId: String
+    ): PixSession = withContext(Dispatchers.IO) {
+        if (!deviceCountry().equals("BR", ignoreCase = true)) {
+            throw IOException("PIX is available only in Brazil")
+        }
+        val body = mapOf(
+            "plan" to plan.id,
+            "payerName" to payerName.trim(),
+            "payerEmail" to payerEmail.trim(),
+            "taxId" to taxId.filter { it.isDigit() }
+        )
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/billing/pix")
+                .post(jsonBody(gson.toJson(body))).build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
+            gson.fromJson(resp.body?.string(), PixSession::class.java)
+                ?: throw IOException("Missing PIX payment response")
+        }
+    }
+
+    /** Verify a card or PIX payment and activate the Receptionist plan on the shared backend. */
+    suspend fun verifyReceptionistPayment(
+        context: Context, paymentIntentId: String?, subscriptionId: String?, plan: Plan
+    ): VerifyPaymentResult = withContext(Dispatchers.IO) {
+        val body = mapOf(
+            "paymentIntentId" to paymentIntentId,
+            "subscriptionId" to subscriptionId,
+            "plan" to plan.id
+        )
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/billing/verify")
+                .post(jsonBody(gson.toJson(body))).build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
+            gson.fromJson(resp.body?.string(), VerifyPaymentResult::class.java)
+                ?: throw IOException("Missing payment verification response")
+        }
+    }
+
     /** Cancel at period end via the backend (access continues until paid-until). */
     suspend fun cancelSubscription(context: Context): Boolean = withContext(Dispatchers.IO) {
         authedExecute(context) { tid ->
@@ -1045,6 +1255,31 @@ object ReceptionistApi {
         }
     }
 
+    /** Load the backend-curated Gemini voice catalog used by iOS. */
+    suspend fun listVoices(context: Context): List<VoiceOption> = withContext(Dispatchers.IO) {
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/voices").get().build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
+            val type = object : TypeToken<List<VoiceOption>>() {}.type
+            gson.fromJson(resp.body?.string(), type) ?: emptyList()
+        }
+    }
+
+    /** Confirm that Twilio has received a forwarded test call since the supplied time. */
+    suspend fun verifyForwarding(context: Context, sinceMillis: Long): Boolean = withContext(Dispatchers.IO) {
+        val iso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }.format(java.util.Date(sinceMillis))
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/forwarding/verify?since=${android.net.Uri.encode(iso)}")
+                .get().build()
+        }.use { resp ->
+            if (!resp.isSuccessful) return@withContext false
+            gson.fromJson(resp.body?.string(), ForwardingVerification::class.java)?.verified == true
+        }
+    }
+
     suspend fun getForwarding(context: Context): ForwardingPayload = withContext(Dispatchers.IO) {
         authedExecute(context) { tid ->
             authedRequestBuilder(context, "api/tenants/$tid/forwarding").get().build()
@@ -1053,6 +1288,22 @@ object ReceptionistApi {
             val payload = gson.fromJson(resp.body?.string(), ForwardingPayload::class.java)
             prefs(context).edit().putString(KEY_FORWARDING_NUMBER, payload.forwardingNumber).apply()
             payload
+        }
+    }
+
+    /** Google Calendar OAuth URL (same endpoint and contract as iOS). */
+    suspend fun googleCalendarAuthUrl(context: Context): String = withContext(Dispatchers.IO) {
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/calendar/google/url").get().build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
+            val payload = gson.fromJson(resp.body?.string(), Map::class.java)
+            val url = payload["url"] as? String ?: throw IOException("Missing Google Calendar authorization URL")
+            val parsed = URI(url)
+            if (parsed.scheme != "https" || parsed.host.isNullOrBlank()) {
+                throw IOException("Invalid Google Calendar authorization URL")
+            }
+            url
         }
     }
 
@@ -1078,12 +1329,108 @@ object ReceptionistApi {
             }
         }
 
-    suspend fun registerFcmToken(context: Context, fcmToken: String) = withContext(Dispatchers.IO) {
-        if (getTenantId(context) == null) return@withContext
-        val body = gson.toJson(mapOf("token" to fcmToken, "platform" to "android"))
-        authedExecute(context) { tid ->
-            authedRequestBuilder(context, "api/tenants/$tid/push-token")
-                .post(jsonBody(body)).build()
-        }.close()
+    /**
+     * Keep the AI Receptionist tenant push subscription in sync with FCM.
+     * Each request is tied to a per-tenant generation. Logout increments that
+     * generation before fetching the token, invalidating callbacks not yet sent.
+     * Registration and removal share one mutex so a POST already in flight
+     * always completes before the matching logout DELETE.
+     */
+    fun registerCurrentFcmToken(context: Context) {
+        val appContext = context.applicationContext
+        val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
+        if (isFcmLogoutPending(appContext, tenantId)) return
+        val epoch = bumpPushTokenEpoch(appContext, tenantId)
+        try {
+            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                if (task.isSuccessful) {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        try {
+                            registerFcmTokenForSession(appContext, tenantId, epoch, task.result)
+                        } catch (_: Exception) {
+                            // A later provisioning/settings refresh or token rotation retries.
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // FCM may be unavailable on this device; don't block provisioning.
+        }
     }
+
+    private fun currentPushTokenEpoch(context: Context, tenantId: String): Long =
+        prefs(context).getLong(KEY_FCM_EPOCH_PREFIX + tenantId, 0L)
+
+    private fun isFcmLogoutPending(context: Context, tenantId: String): Boolean =
+        prefs(context).getBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, false)
+
+    private fun bumpPushTokenEpoch(context: Context, tenantId: String): Long =
+        synchronized(pushTokenEpochLock) {
+            val preferences = prefs(context)
+            val key = KEY_FCM_EPOCH_PREFIX + tenantId
+            val next = preferences.getLong(key, 0L) + 1L
+            preferences.edit().putLong(key, next).apply()
+            next
+        }
+
+    private suspend fun registerFcmTokenForSession(
+        context: Context,
+        tenantId: String,
+        epoch: Long,
+        fcmToken: String
+    ) = withContext(Dispatchers.IO) {
+        tenantPushTokenMutex.withLock {
+            if (getTenantId(context) != tenantId || currentPushTokenEpoch(context, tenantId) != epoch) {
+                return@withLock
+            }
+            val body = gson.toJson(mapOf("token" to fcmToken, "platform" to "android"))
+            authedExecute(context) { tid ->
+                if (tid != tenantId) throw IllegalStateException("Receptionist tenant changed during token registration.")
+                authedRequestBuilder(context, "api/tenants/$tid/push-token")
+                    .post(jsonBody(body)).build()
+            }.close()
+        }
+    }
+
+    /**
+     * Fire-and-forget tenant token cleanup. The tenant credentials and token
+     * generation are captured before local logout clears them. A newer login
+     * for the same tenant advances the generation and safely supersedes this
+     * old cleanup instead of deleting the new session's registration.
+     */
+    fun unregisterCurrentFcmToken(context: Context) {
+        val appContext = context.applicationContext
+        val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
+        val tenantKey = getApiKey(appContext)?.takeIf { it.isNotBlank() } ?: return
+        val bearer = loginToken(appContext)
+        val epoch = bumpPushTokenEpoch(appContext, tenantId)
+        prefs(appContext).edit().putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true).apply()
+        try {
+            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                val token = if (task.isSuccessful) task.result else null
+                if (token.isNullOrBlank()) return@addOnCompleteListener
+                CoroutineScope(Dispatchers.IO).launch {
+                    tenantPushTokenMutex.withLock {
+                        if (currentPushTokenEpoch(appContext, tenantId) != epoch) return@withLock
+                        val body = gson.toJson(mapOf("token" to token, "platform" to "android"))
+                        val request = Request.Builder()
+                            .url("$PRODUCTION_BASE_URL/api/tenants/$tenantId/push-token")
+                            .header("Api-Key", APP_API_KEY)
+                            .header("x-api-key", tenantKey)
+                            .apply { bearer?.let { header("Authorization", "Bearer $it") } }
+                            .delete(jsonBody(body))
+                            .build()
+                        try {
+                            httpClient.newCall(request).execute().use { /* best-effort logout cleanup */ }
+                        } catch (_: Exception) {
+                            // Logout is never blocked by an unavailable network.
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // FCM may be unavailable; continue local logout.
+        }
+    }
+
 }

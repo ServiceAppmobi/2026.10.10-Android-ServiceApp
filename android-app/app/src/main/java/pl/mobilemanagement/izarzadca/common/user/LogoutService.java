@@ -19,10 +19,11 @@ public class LogoutService {
     }
 
     public void clearPersonalData() {
+        // Capture tenant credentials and start best-effort token removal before
+        // local credentials are wiped. The request runs independently of logout.
+        ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context);
         tokenDataSource.clear();
         userDataSource.clear();
-        // Receptionist tenant/billing/settings belong to the account, not the
-        // device: clear them so the next login never inherits them.
         ReceptionistApi.INSTANCE.clearOnLogout(context);
     }
 
