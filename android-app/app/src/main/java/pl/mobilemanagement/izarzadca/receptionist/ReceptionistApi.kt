@@ -95,7 +95,7 @@ object ReceptionistApi {
         while (token.startsWith("Bearer ", ignoreCase = true)) {
             token = token.substring(7).trim().trim('"').trim()
         }
-        return token.takeIf { it.isNotBlank() }
+        return token.takeIf { it.isNotBlank() && !it.equals("Bearer", ignoreCase = true) }
     }
 
     /**
