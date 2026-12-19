@@ -52,6 +52,7 @@ object ReceptionistApi {
     private const val KEY_CACHED_CONFIG = "cached_config_json"
     private const val KEY_GOOGLE_CALENDAR_CONNECTED = "google_calendar_connected"
     private const val KEY_FCM_EPOCH_PREFIX = "fcm_registration_epoch_"
+    private const val KEY_FCM_LOGOUT_PENDING_PREFIX = "fcm_logout_pending_"
 
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
@@ -585,11 +586,16 @@ object ReceptionistApi {
      */
     fun clearOnLogout(context: Context) {
         val preferences = prefs(context)
-        val epochs = preferences.all
-            .filterKeys { it.startsWith(KEY_FCM_EPOCH_PREFIX) }
-            .mapValues { (it.value as? Number)?.toLong() ?: 0L }
+        val pushLifecycleState = preferences.all.filterKeys {
+            it.startsWith(KEY_FCM_EPOCH_PREFIX) || it.startsWith(KEY_FCM_LOGOUT_PENDING_PREFIX)
+        }
         val editor = preferences.edit().clear()
-        epochs.forEach { (key, value) -> editor.putLong(key, value) }
+        pushLifecycleState.forEach { (key, value) ->
+            when (value) {
+                is Long -> editor.putLong(key, value)
+                is Boolean -> editor.putBoolean(key, value)
+            }
+        }
         editor.apply()
     }
 
@@ -766,11 +772,14 @@ object ReceptionistApi {
     fun link(context: Context, tenantId: String, apiKey: String, baseUrl: String = PRODUCTION_BASE_URL) {
         val editor = prefs(context).edit()
         if (getTenantId(context) != tenantId) {
-            // A different tenant than before (self-healed login tenant):
+            // A different/new login tenant (including the same tenant after logout):
             // cached paid status/forwarding belonged to the old tenant.
             // Demo-purge stays: it is permanent once a paid plan was active.
             editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_CONFIG)
         }
+        // Explicit tenant linking marks a new authenticated session. It clears
+        // a logout tombstone left by the previous session for this tenant.
+        editor.remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
         editor
             .putString(KEY_TENANT_ID, tenantId)
             .putString(KEY_API_KEY, apiKey)
@@ -1310,6 +1319,7 @@ object ReceptionistApi {
     fun registerCurrentFcmToken(context: Context) {
         val appContext = context.applicationContext
         val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
+        if (isFcmLogoutPending(appContext, tenantId)) return
         val epoch = bumpPushTokenEpoch(appContext, tenantId)
         try {
             FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
@@ -1330,6 +1340,9 @@ object ReceptionistApi {
 
     private fun currentPushTokenEpoch(context: Context, tenantId: String): Long =
         prefs(context).getLong(KEY_FCM_EPOCH_PREFIX + tenantId, 0L)
+
+    private fun isFcmLogoutPending(context: Context, tenantId: String): Boolean =
+        prefs(context).getBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, false)
 
     private fun bumpPushTokenEpoch(context: Context, tenantId: String): Long =
         synchronized(pushTokenEpochLock) {
@@ -1371,6 +1384,7 @@ object ReceptionistApi {
         val tenantKey = getApiKey(appContext)?.takeIf { it.isNotBlank() } ?: return
         val bearer = loginToken(appContext)
         val epoch = bumpPushTokenEpoch(appContext, tenantId)
+        prefs(appContext).edit().putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true).apply()
         try {
             FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
                 val token = if (task.isSuccessful) task.result else null
