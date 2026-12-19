@@ -429,9 +429,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
         String clientSecret = checkout.resolvedClientSecret();
         String customerId = checkout.resolvedCustomerId();
         String ephemeralKey = checkout.resolvedEphemeralKey();
-        if (clientSecret == null || clientSecret.isEmpty() ||
-                customerId == null || customerId.isEmpty() ||
-                ephemeralKey == null || ephemeralKey.isEmpty()) {
+        if (clientSecret == null || clientSecret.isEmpty()) {
             ApiErrorDialogHelper.show(getContext(), new IllegalStateException("Stripe checkout response is incomplete."));
             return;
         }
@@ -440,13 +438,11 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
             if (key != null && !key.trim().isEmpty()) {
                 PaymentConfiguration.init(requireContext(), key.trim());
             }
-            paymentSheet.presentWithPaymentIntent(
-                    clientSecret,
-                    new PaymentSheet.Configuration(
-                            "ServiceApp",
-                            new PaymentSheet.CustomerConfiguration(customerId, ephemeralKey)
-                    )
-            );
+            PaymentSheet.Configuration.Builder configuration = new PaymentSheet.Configuration.Builder("ServiceApp");
+            if (customerId != null && !customerId.isEmpty() && ephemeralKey != null && !ephemeralKey.isEmpty()) {
+                configuration.customer(new PaymentSheet.CustomerConfiguration(customerId, ephemeralKey));
+            }
+            paymentSheet.presentWithPaymentIntent(clientSecret, configuration.build());
         } catch (Exception e) {
             ApiErrorDialogHelper.show(getContext(), e);
         }
