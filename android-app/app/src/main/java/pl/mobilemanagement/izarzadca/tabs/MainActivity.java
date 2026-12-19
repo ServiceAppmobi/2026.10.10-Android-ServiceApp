@@ -571,8 +571,12 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             case "order_completed":
             case "orderexpired":
             case "order_expired":
+            case "clientserviceaccepted":
                 bottom.setSelectedItemId(R.id.orders);
                 break;
+            case "providerservicepending":
+            case "providerserviceclosed":
+            case "providerservicerating":
             case "newenquiry":
             case "new_enquiry":
             case "newenquiryavailable":
