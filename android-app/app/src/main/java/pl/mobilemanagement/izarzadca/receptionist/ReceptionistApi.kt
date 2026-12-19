@@ -1338,7 +1338,7 @@ object ReceptionistApi {
                 if (token.isNullOrBlank()) return@addOnCompleteListener
                 val body = gson.toJson(mapOf("token" to token, "platform" to "android"))
                 val request = Request.Builder()
-                    .url("$"+"PRODUCTION_BASE_URL/api/tenants/$"+"tenantId/push-token")
+                    .url("$PRODUCTION_BASE_URL/api/tenants/$tenantId/push-token")
                     .header("Api-Key", APP_API_KEY)
                     .header("x-api-key", tenantKey)
                     .apply { bearer?.let { header("Authorization", "Bearer $"+it) } }
