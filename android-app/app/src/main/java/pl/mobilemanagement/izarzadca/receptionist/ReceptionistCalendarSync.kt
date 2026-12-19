@@ -73,14 +73,18 @@ object ReceptionistCalendarSync {
 
             if (!confirmed) {
                 if (storedUri != null) {
-                    try {
+                    val deletionSucceeded = try {
                         resolver.delete(Uri.parse(storedUri), null, null)
+                        true
                     } catch (_: Exception) {
-                        // Continue reconciling other bookings.
+                        // Keep the URI so a later sync can retry the failed deletion.
+                        false
                     }
-                    eventUris.remove(id)
-                    legacySynced.remove(id)
-                    changed = true
+                    if (deletionSucceeded) {
+                        eventUris.remove(id)
+                        legacySynced.remove(id)
+                        changed = true
+                    }
                 }
                 // A legacy ID without an event URI is retained so a later
                 // reactivation cannot create a duplicate calendar entry.
@@ -112,8 +116,13 @@ object ReceptionistCalendarSync {
                         continue
                     }
                 } catch (_: Exception) {
-                    // The provider event may have been removed outside ServiceApp.
+                    // A provider error does not mean the event was deleted.
+                    // Preserve its URI and retry on the next sync rather than
+                    // inserting a duplicate calendar event.
+                    continue
                 }
+                // A zero-row update means the provider no longer has this event;
+                // only then is it safe to discard the mapping and recreate it.
                 eventUris.remove(id)
                 legacySynced.remove(id)
                 changed = true
