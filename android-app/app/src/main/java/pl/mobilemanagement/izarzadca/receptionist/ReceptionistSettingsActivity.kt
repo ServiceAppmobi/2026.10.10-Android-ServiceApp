@@ -509,7 +509,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         val dayToken = "(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Pon|Wt|Śr|Sr|Czw|Pt|Sob|Niedz)"
         val dayExpression = "$dayToken(?:\\s*-\\s*$dayToken)?(?:\\s*,\\s*$dayToken(?:\\s*-\\s*$dayToken)?)*"
         val pattern = Regex(
-            "(?i)($dayExpression)\\s+(\\\\d{1,2}):(\\\\d{2})-(\\\\d{1,2}):(\\\\d{2})"
+            "(?i)($dayExpression)\\s+(\\d{1,2}):(\\d{2})-(\\d{1,2}):(\\d{2})"
         )
         val matches = pattern.findAll(normalized).toList()
         if (matches.isEmpty()) return false
