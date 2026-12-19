@@ -263,8 +263,15 @@
 
         <activity
             android:name=".receptionist.ReceptionistSettingsActivity"
-            android:exported="false"
-            android:theme="@style/Theme.AppCompat.Light.DarkActionBar" />
+            android:exported="true"
+            android:theme="@style/Theme.AppCompat.Light.DarkActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="serviceapp" android:host="calendar-connected" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".receptionist.ReceptionistLiveCallActivity"
