@@ -101,6 +101,9 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     private AlertDialog pixDialog;
     private String currentPixCode;
     private boolean verifyingPix;
+    private String verifyingOrderId;
+    private String verifyingAcceptanceId;
+    private boolean creatingAcceptancePix;
     private final Handler pixHandler = new Handler(Looper.getMainLooper());
     private final Runnable pixPollRunnable = new Runnable() {
         @Override public void run() {
@@ -149,7 +152,18 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            selectedOrderId = savedInstanceState.getString("acceptance_payment_order_id");
+            selectedAcceptanceId = savedInstanceState.getString("acceptance_payment_acceptance_id");
+        }
         paymentSheet = new PaymentSheet(this, this::onPaymentSheetResult);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        if (selectedOrderId != null) outState.putString("acceptance_payment_order_id", selectedOrderId);
+        if (selectedAcceptanceId != null) outState.putString("acceptance_payment_acceptance_id", selectedAcceptanceId);
+        super.onSaveInstanceState(outState);
     }
 
     @Override
@@ -394,6 +408,9 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
         currentPixCode = null;
         currentAcceptanceCheckout = null;
         verifyingPix = false;
+        verifyingOrderId = null;
+        verifyingAcceptanceId = null;
+        creatingAcceptancePix = false;
         selectedOrderId = orderId;
         selectedAcceptanceId = null;
         final String requestedOrderId = orderId;
@@ -536,13 +553,19 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     }
 
     private void createAcceptancePix(String payerName, String payerEmail, String taxId) {
+        if (creatingAcceptancePix || selectedOrderId == null || selectedAcceptanceId == null) return;
+        creatingAcceptancePix = true;
+        final String requestOrderId = selectedOrderId;
+        final String requestAcceptanceId = selectedAcceptanceId;
         ProviderOrdersApi.AcceptancePixRequest request = new ProviderOrdersApi.AcceptancePixRequest(
-                selectedOrderId, selectedAcceptanceId, payerName, payerEmail, taxId);
+                requestOrderId, requestAcceptanceId, payerName, payerEmail, taxId);
         loadStripeInformationSubscriber = providerOrdersApi.createAcceptancePix(request)
                 .compose(Rx.applySchedulers())
                 .doOnSubscribe(() -> earthlyDialog = ProgressHelper.showEarthly(getChildFragmentManager()))
                 .doOnUnsubscribe(() -> ProgressHelper.safeDismiss(earthlyDialog))
                 .subscribe(session -> {
+                    creatingAcceptancePix = false;
+                    if (!requestOrderId.equals(selectedOrderId) || !requestAcceptanceId.equals(selectedAcceptanceId)) return;
                     String status = session.status == null ? "" : session.status.toLowerCase(Locale.US);
                     if (status.equals("paid") || status.equals("succeeded")) {
                         verifyAcceptancePayment(true);
@@ -551,7 +574,10 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                     } else {
                         showPixQr(session.pixCode);
                     }
-                }, onErrorAction);
+                }, error -> {
+                    creatingAcceptancePix = false;
+                    if (requestOrderId.equals(selectedOrderId) && requestAcceptanceId.equals(selectedAcceptanceId)) onErrorAction.call(error);
+                });
     }
 
     private void showPixQr(String pixCode) {
@@ -607,11 +633,16 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
         final String acceptanceId = selectedAcceptanceId;
         if (verifyingPix || orderId == null || acceptanceId == null) return;
         verifyingPix = true;
+        verifyingOrderId = orderId;
+        verifyingAcceptanceId = acceptanceId;
         providerOrdersApi.verifyAcceptance(new ProviderOrdersApi.AcceptanceVerifyRequest(orderId, acceptanceId))
                 .compose(Rx.applySchedulers())
                 .subscribe(result -> {
+                    // Ignore a late response before touching the active checkout's guard.
+                    if (!orderId.equals(verifyingOrderId) || !acceptanceId.equals(verifyingAcceptanceId)) return;
                     verifyingPix = false;
-                    // Ignore a late response from a checkout that has been replaced.
+                    verifyingOrderId = null;
+                    verifyingAcceptanceId = null;
                     if (!orderId.equals(selectedOrderId) || !acceptanceId.equals(selectedAcceptanceId)) return;
                     String status = result.status == null ? "" : result.status.toLowerCase(Locale.US);
                     if (Boolean.TRUE.equals(result.paid) || Boolean.TRUE.equals(result.accepted) ||
@@ -622,8 +653,11 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                         Toast.makeText(requireContext(), "Płatność PIX nie została jeszcze potwierdzona.", Toast.LENGTH_SHORT).show();
                     }
                 }, error -> {
+                    if (!orderId.equals(verifyingOrderId) || !acceptanceId.equals(verifyingAcceptanceId)) return;
                     verifyingPix = false;
-                    if (showPendingMessage && isAdded()) ApiErrorDialogHelper.show(getContext(), error);
+                    verifyingOrderId = null;
+                    verifyingAcceptanceId = null;
+                    if (orderId.equals(selectedOrderId) && acceptanceId.equals(selectedAcceptanceId) && showPendingMessage && isAdded()) ApiErrorDialogHelper.show(getContext(), error);
                 });
     }
 
