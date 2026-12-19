@@ -319,6 +319,21 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                         syncingLanguages = false
                     }
                 }
+                // Provisioning applies server values to local preferences; mirror them into every control
+                // before enabling edits so Save cannot replace remote settings with UI defaults.
+                greetingInput.setText(ReceptionistApi.getGreeting(this@ReceptionistSettingsActivity))
+                hoursInput.setText(ReceptionistApi.getWorkHours(this@ReceptionistSettingsActivity))
+                transferInput.setText(ReceptionistApi.getTransferPhone(this@ReceptionistSettingsActivity))
+                smsSwitch.isChecked = ReceptionistApi.isSmsEnabled(this@ReceptionistSettingsActivity)
+                waSwitch.isChecked = ReceptionistApi.isWhatsappEnabled(this@ReceptionistSettingsActivity)
+                pushSwitch.isChecked = ReceptionistApi.isPushEnabled(this@ReceptionistSettingsActivity)
+                selectedVoice = ReceptionistApi.getVoiceName(this@ReceptionistSettingsActivity)
+                rebuildVoiceButtons()
+                delayGroup.check(ReceptionistApi.getRingDelay(this@ReceptionistSettingsActivity))
+                durationGroup.check(ReceptionistApi.getVisitDuration(this@ReceptionistSettingsActivity))
+                updatingCalendarMode = true
+                automaticBooking.isChecked = ReceptionistApi.getMode(this@ReceptionistSettingsActivity) == "calendar"
+                updatingCalendarMode = false
                 businessProfileLoaded = true
                 setInteractiveControlsEnabled(root, true)
                 saveSettingsButton.isEnabled = true
