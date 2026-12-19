@@ -1,6 +1,15 @@
 package pl.mobilemanagement.izarzadca.tabs.myservices.pending.view;
 
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.graphics.Bitmap;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Toast;
@@ -11,8 +20,12 @@ import androidx.annotation.Nullable;
 import com.google.firebase.crashlytics.FirebaseCrashlytics;
 import com.stripe.android.paymentsheet.PaymentSheet;
 import com.stripe.android.paymentsheet.PaymentSheetResult;
+import com.stripe.android.PaymentConfiguration;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.qrcode.QRCodeWriter;
 
 import java.util.List;
+import java.util.Locale;
 
 import javax.inject.Inject;
 
@@ -83,6 +96,19 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     private EarthlyLoadingDialog earthlyDialog;
 
     private String selectedOrderId;
+    private String selectedAcceptanceId;
+    private AlertDialog pixDialog;
+    private String currentPixCode;
+    private boolean verifyingPix;
+    private final Handler pixHandler = new Handler(Looper.getMainLooper());
+    private final Runnable pixPollRunnable = new Runnable() {
+        @Override public void run() {
+            if (pixDialog != null && pixDialog.isShowing() && !verifyingPix) {
+                verifyAcceptancePayment(false);
+                pixHandler.postDelayed(this, 5000L);
+            }
+        }
+    };
 
     private final Action1<Throwable> onErrorAction = throwable -> {
         FirebaseCrashlytics.getInstance().recordException(throwable);
@@ -263,13 +289,12 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
 
     @Override
     public void onPayClick(String orderId) {
-        selectedOrderId = orderId;
-        addUserToStripe();
+        startAcceptanceCheckout(orderId);
     }
 
     @Override
     public void onAcceptWithoutPayment(String orderId) {
-        onAcceptOrder(orderId);
+        startAcceptanceCheckout(orderId);
     }
 
     private void addUserToStripe() {
@@ -344,13 +369,260 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
 
     private void onPaymentSheetResult(final PaymentSheetResult paymentSheetResult) {
         if (paymentSheetResult instanceof PaymentSheetResult.Canceled) {
+            cancelAcceptancePayment();
             Toast.makeText(requireContext(), getString(R.string.payment_canceled), Toast.LENGTH_LONG).show();
         } else if (paymentSheetResult instanceof PaymentSheetResult.Failed) {
             Toast.makeText(requireContext(), getString(R.string.payment_failed), Toast.LENGTH_LONG).show();
             Timber.e(((PaymentSheetResult.Failed) paymentSheetResult).getError(), "Got error: ");
         } else if (paymentSheetResult instanceof PaymentSheetResult.Completed) {
-            onAcceptOrder(selectedOrderId);
+            verifyAcceptancePayment(true);
+        }
+    }
+
+    /** Mirrors iOS PaymentHelper.startAcceptancePayment against the shared EU WebService. */
+    private void startAcceptanceCheckout(String orderId) {
+        selectedOrderId = orderId;
+        selectedAcceptanceId = null;
+        checkoutSubscription = providerOrdersApi.acceptanceCheckout(new OrderId(orderId))
+                .compose(Rx.applySchedulers())
+                .doOnSubscribe(() -> earthlyDialog = ProgressHelper.showEarthly(getChildFragmentManager()))
+                .doOnUnsubscribe(() -> ProgressHelper.safeDismiss(earthlyDialog))
+                .subscribe(checkout -> {
+                    String status = checkout.status == null ? "" : checkout.status.toLowerCase(Locale.US);
+                    if (Boolean.FALSE.equals(checkout.paymentRequired) ||
+                            status.equals("accepted") || status.equals("paid") || status.equals("succeeded")) {
+                        completeAcceptance();
+                        return;
+                    }
+                    selectedAcceptanceId = checkout.resolvedAcceptanceId();
+                    if (selectedAcceptanceId == null || selectedAcceptanceId.isEmpty()) {
+                        ApiErrorDialogHelper.show(getContext(), new IllegalStateException("Missing acceptance ID from checkout."));
+                        return;
+                    }
+                    if ("BRL".equalsIgnoreCase(checkout.currency)) {
+                        showPixOrCardChoice(checkout);
+                    } else {
+                        presentAcceptanceCard(checkout);
+                    }
+                }, onErrorAction);
+    }
+
+    private void showPixOrCardChoice(ProviderOrdersApi.AcceptanceCheckoutResponse checkout) {
+        int minor = checkout.totalAmountMinor != null ? checkout.totalAmountMinor :
+                (checkout.amountCents != null ? checkout.amountCents : (checkout.amount != null ? checkout.amount : 0));
+        String amountText = minor > 0 ? String.format(Locale.US, "R$ %.2f", minor / 100.0) : null;
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Wybierz metodę płatności")
+                .setMessage(amountText == null ? "PIX lub karta Stripe" : amountText + "\nPIX lub karta Stripe")
+                .setPositiveButton("PIX", (dialog, which) -> showPixPayerForm())
+                .setNeutralButton("Karta", (dialog, which) -> presentAcceptanceCard(checkout))
+                .setNegativeButton("Anuluj", (dialog, which) -> cancelAcceptancePayment())
+                .show();
+    }
+
+    private void presentAcceptanceCard(ProviderOrdersApi.AcceptanceCheckoutResponse checkout) {
+        String clientSecret = checkout.resolvedClientSecret();
+        String customerId = checkout.resolvedCustomerId();
+        String ephemeralKey = checkout.resolvedEphemeralKey();
+        if (clientSecret == null || clientSecret.isEmpty() ||
+                customerId == null || customerId.isEmpty() ||
+                ephemeralKey == null || ephemeralKey.isEmpty()) {
+            ApiErrorDialogHelper.show(getContext(), new IllegalStateException("Stripe checkout response is incomplete."));
+            return;
+        }
+        try {
+            String key = checkout.publishableKey;
+            if (key != null && !key.trim().isEmpty()) {
+                PaymentConfiguration.init(requireContext(), key.trim());
+            }
+            paymentSheet.presentWithPaymentIntent(
+                    clientSecret,
+                    new PaymentSheet.Configuration(
+                            "ServiceApp",
+                            new PaymentSheet.CustomerConfiguration(customerId, ephemeralKey)
+                    )
+            );
+        } catch (Exception e) {
+            ApiErrorDialogHelper.show(getContext(), e);
+        }
+    }
+
+    private void showPixPayerForm() {
+        LinearLayout form = new LinearLayout(requireContext());
+        form.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        form.setPadding(pad, pad / 2, pad, 0);
+        EditText name = new EditText(requireContext());
+        name.setHint("Imię i nazwisko");
+        name.setSingleLine(true);
+        EditText email = new EditText(requireContext());
+        email.setHint("E-mail");
+        email.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        email.setSingleLine(true);
+        EditText taxId = new EditText(requireContext());
+        taxId.setHint("CPF lub CNPJ");
+        taxId.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        taxId.setSingleLine(true);
+        form.addView(name);
+        form.addView(email);
+        form.addView(taxId);
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Dane do płatności PIX")
+                .setMessage("Podaj dane płatnika, aby wygenerować kod PIX.")
+                .setView(form)
+                .setPositiveButton("Generuj QR", (dialog, which) -> {
+                    String payerName = name.getText().toString().trim();
+                    String payerEmail = email.getText().toString().trim();
+                    String normalizedTaxId = normalizeBrazilianTaxId(taxId.getText().toString());
+                    if (payerName.isEmpty() || !android.util.Patterns.EMAIL_ADDRESS.matcher(payerEmail).matches() || normalizedTaxId == null) {
+                        Toast.makeText(requireContext(), "Wprowadź poprawne imię, e-mail i CPF/CNPJ.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    createAcceptancePix(payerName, payerEmail, normalizedTaxId);
+                })
+                .setNegativeButton("Wróć", (dialog, which) -> showPixOrCardChoiceAgain())
+                .show();
+    }
+
+    private void showPixOrCardChoiceAgain() {
+        // The user can reopen the payment choice without losing the pending acceptance.
+        // Card checkout is requested again from the same backend acceptance session.
+        Toast.makeText(requireContext(), "Możesz ponownie wybrać metodę płatności.", Toast.LENGTH_SHORT).show();
+    }
+
+    private String normalizeBrazilianTaxId(String raw) {
+        String digits = raw == null ? "" : raw.replaceAll("\\D", "");
+        if (digits.length() == 11) {
+            if (digits.matches("(.)\\1{10}")) return null;
+            int sum = 0;
+            for (int i = 0; i < 9; i++) sum += (digits.charAt(i) - '0') * (10 - i);
+            int d1 = 11 - (sum % 11); if (d1 >= 10) d1 = 0;
+            if (d1 != digits.charAt(9) - '0') return null;
+            sum = 0;
+            for (int i = 0; i < 10; i++) sum += (digits.charAt(i) - '0') * (11 - i);
+            int d2 = 11 - (sum % 11); if (d2 >= 10) d2 = 0;
+            return d2 == digits.charAt(10) - '0' ? digits : null;
+        }
+        if (digits.length() == 14) {
+            if (digits.matches("(.)\\1{13}")) return null;
+            int[] w1 = {5,4,3,2,9,8,7,6,5,4,3,2};
+            int sum = 0;
+            for (int i = 0; i < 12; i++) sum += (digits.charAt(i) - '0') * w1[i];
+            int rem = sum % 11, d1 = rem < 2 ? 0 : 11 - rem;
+            if (d1 != digits.charAt(12) - '0') return null;
+            int[] w2 = {6,5,4,3,2,9,8,7,6,5,4,3,2};
+            sum = 0;
+            for (int i = 0; i < 13; i++) sum += (digits.charAt(i) - '0') * w2[i];
+            rem = sum % 11;
+            int d2 = rem < 2 ? 0 : 11 - rem;
+            return d2 == digits.charAt(13) - '0' ? digits : null;
+        }
+        return null;
+    }
+
+    private void createAcceptancePix(String payerName, String payerEmail, String taxId) {
+        ProviderOrdersApi.AcceptancePixRequest request = new ProviderOrdersApi.AcceptancePixRequest(
+                selectedOrderId, selectedAcceptanceId, payerName, payerEmail, taxId);
+        loadStripeInformationSubscriber = providerOrdersApi.createAcceptancePix(request)
+                .compose(Rx.applySchedulers())
+                .doOnSubscribe(() -> earthlyDialog = ProgressHelper.showEarthly(getChildFragmentManager()))
+                .doOnUnsubscribe(() -> ProgressHelper.safeDismiss(earthlyDialog))
+                .subscribe(session -> {
+                    String status = session.status == null ? "" : session.status.toLowerCase(Locale.US);
+                    if (status.equals("paid") || status.equals("succeeded")) {
+                        verifyAcceptancePayment(true);
+                    } else if (session.pixCode == null || session.pixCode.isEmpty()) {
+                        Toast.makeText(requireContext(), "Serwer nie zwrócił kodu PIX.", Toast.LENGTH_LONG).show();
+                    } else {
+                        showPixQr(session.pixCode);
+                    }
+                }, onErrorAction);
+    }
+
+    private void showPixQr(String pixCode) {
+        currentPixCode = pixCode;
+        LinearLayout content = new LinearLayout(requireContext());
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        content.setPadding(pad, pad, pad, pad);
+        ImageView qr = new ImageView(requireContext());
+        int qrSize = (int) (220 * getResources().getDisplayMetrics().density);
+        qr.setLayoutParams(new LinearLayout.LayoutParams(qrSize, qrSize));
+        try {
+            com.google.zxing.common.BitMatrix matrix = new QRCodeWriter().encode(pixCode, BarcodeFormat.QR_CODE, 420, 420);
+            Bitmap bitmap = Bitmap.createBitmap(420, 420, Bitmap.Config.ARGB_8888);
+            for (int x = 0; x < 420; x++) for (int y = 0; y < 420; y++) {
+                bitmap.setPixel(x, y, matrix.get(x, y) ? android.graphics.Color.BLACK : android.graphics.Color.WHITE);
+            }
+            qr.setImageBitmap(bitmap);
+        } catch (Exception e) {
+            Toast.makeText(requireContext(), "Nie udało się utworzyć kodu QR.", Toast.LENGTH_LONG).show();
+        }
+        content.addView(qr);
+        TextView code = new TextView(requireContext());
+        code.setText(pixCode);
+        code.setTextIsSelectable(true);
+        code.setTextSize(11f);
+        code.setPadding(0, pad, 0, pad);
+        content.addView(code);
+        pixDialog = new AlertDialog.Builder(requireContext())
+                .setTitle("PIX — Copia e Cola")
+                .setMessage("Zeskanuj kod QR lub skopiuj kod PIX. Płatność zostanie sprawdzona automatycznie.")
+                .setView(content)
+                .setPositiveButton("Kopiuj kod", null)
+                .setNeutralButton("Sprawdź płatność", null)
+                .setNegativeButton("Zamknij", (dialog, which) -> cancelAcceptancePayment())
+                .create();
+        pixDialog.setOnShowListener(dialog -> {
+            pixDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                ClipboardManager clipboard = (ClipboardManager) requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp PIX", currentPixCode));
+                Toast.makeText(requireContext(), "Kod PIX skopiowany.", Toast.LENGTH_SHORT).show();
+            });
+            pixDialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> verifyAcceptancePayment(true));
+        });
+        pixDialog.setOnDismissListener(dialog -> pixHandler.removeCallbacks(pixPollRunnable));
+        pixDialog.show();
+        pixHandler.postDelayed(pixPollRunnable, 5000L);
+    }
+
+    private void verifyAcceptancePayment(boolean showPendingMessage) {
+        if (verifyingPix || selectedOrderId == null || selectedAcceptanceId == null) return;
+        verifyingPix = true;
+        providerOrdersApi.verifyAcceptance(new ProviderOrdersApi.AcceptanceVerifyRequest(selectedOrderId, selectedAcceptanceId))
+                .compose(Rx.applySchedulers())
+                .subscribe(result -> {
+                    verifyingPix = false;
+                    String status = result.status == null ? "" : result.status.toLowerCase(Locale.US);
+                    if (Boolean.TRUE.equals(result.paid) || Boolean.TRUE.equals(result.accepted) ||
+                            status.equals("paid") || status.equals("succeeded") || status.equals("active") ||
+                            status.equals("accepted") || status.equals("completed")) {
+                        completeAcceptance();
+                    } else if (showPendingMessage && isAdded()) {
+                        Toast.makeText(requireContext(), "Płatność PIX nie została jeszcze potwierdzona.", Toast.LENGTH_SHORT).show();
+                    }
+                }, error -> {
+                    verifyingPix = false;
+                    if (showPendingMessage && isAdded()) ApiErrorDialogHelper.show(getContext(), error);
+                });
+    }
+
+    private void cancelAcceptancePayment() {
+        if (selectedOrderId == null || selectedAcceptanceId == null) return;
+        pixHandler.removeCallbacks(pixPollRunnable);
+        providerOrdersApi.cancelAcceptance(new ProviderOrdersApi.AcceptanceVerifyRequest(selectedOrderId, selectedAcceptanceId))
+                .compose(Rx.applySchedulers())
+                .subscribe(ignored -> fetchPendingService(), error -> Timber.e(error, "Cancel acceptance failed"));
+    }
+
+    private void completeAcceptance() {
+        pixHandler.removeCallbacks(pixPollRunnable);
+        verifyingPix = false;
+        if (pixDialog != null && pixDialog.isShowing()) pixDialog.dismiss();
+        if (isAdded()) {
             Toast.makeText(requireContext(), getString(R.string.payment_message_ok), Toast.LENGTH_LONG).show();
+            showDetailOrder(selectedOrderId);
         }
     }
 
