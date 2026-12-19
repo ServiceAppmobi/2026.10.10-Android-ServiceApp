@@ -526,6 +526,69 @@ class ReceptionistTabFragment : TabFragment() {
         startActivity(intent)
     }
 
+    private fun showHelpDialog() {
+        val ctx = context ?: return
+        val message = ReceptionistStrings.tr(
+            """
+            1. Choose a call mode: I answer sends calls to your phone; Auto lets AI answer after the ring delay; Auto-Calendar lets AI book visits on your schedule and requires a paid plan.
+
+            2. Configure the receptionist: select a Gemini voice and preview it, set the greeting, business services, prices, working hours and supported languages, then enter the transfer phone number.
+
+            3. Activate call forwarding: open Forwarding Codes, choose unanswered calls or all calls, dial the carrier code from your phone, then call your business number from another phone and use Verify Forwarding. Disable Forwarding shows the carrier deactivation code.
+
+            4. Calendar and notifications: connect Google Calendar for server-side bookings. Device calendar sync copies confirmed bookings to this phone. SMS confirmations, WhatsApp summaries and push alerts are controlled in Settings.
+
+            5. Plans: card subscriptions use Stripe. PIX in Brazil is a one-time payment with manual renewal. Auto and Auto-Calendar require an active paid plan.
+
+            Recent calls include caller details, summaries, transcripts and recordings when provided by the service. Open a call to play its recording or change its status.
+            """.trimIndent(),
+            """
+            1. Wybierz tryb: Odbieram sam przekazuje połączenia na Twój telefon; Automat pozwala AI odbierać po ustawionym opóźnieniu; Auto-Kalendarz pozwala AI rezerwować wizyty według grafiku i wymaga płatnego pakietu.
+
+            2. Skonfiguruj recepcjonistkę: wybierz i odsłuchaj głos Gemini, ustaw powitanie, usługi, ceny, godziny pracy i języki, a następnie podaj numer do przekierowania.
+
+            3. Włącz przekierowanie: otwórz Kody przekierowania, wybierz brak odpowiedzi lub wszystkie połączenia, wybierz kod operatora na swoim telefonie, a potem zadzwoń na numer firmowy z innego telefonu i użyj opcji Sprawdź przekierowanie. Opcja Wyłącz przekierowanie pokazuje kod dezaktywacji.
+
+            4. Kalendarz i powiadomienia: połącz Google Calendar dla rezerwacji serwerowych. Synchronizacja kalendarza telefonu kopiuje potwierdzone wizyty do tego urządzenia. Potwierdzenia SMS, podsumowania WhatsApp i powiadomienia push ustawisz w Ustawieniach.
+
+            5. Pakiety: subskrypcje kartą obsługuje Stripe. PIX w Brazylii jest płatnością jednorazową z ręcznym odnowieniem. Tryby Automat i Auto-Kalendarz wymagają aktywnego płatnego pakietu.
+
+            Ostatnie połączenia zawierają dane klienta, podsumowania, transkrypcje i nagrania, jeśli usługa je udostępnia. Otwórz połączenie, aby odtworzyć nagranie lub zmienić status.
+            """.trimIndent(),
+            """
+            1. Escolha o modo: Eu atendo encaminha as chamadas para seu telefone; Automático permite que a IA atenda após o atraso; Auto-Agenda permite reservas conforme o horário e exige plano pago.
+
+            2. Configure a recepcionista: escolha e ouça a voz Gemini, configure saudação, serviços, preços, horário, idiomas e telefone de transferência.
+
+            3. Ative o encaminhamento: abra os códigos, escolha chamadas não atendidas ou todas as chamadas, disque o código da operadora e teste ligando de outro telefone. A opção Desativar mostra o código de cancelamento.
+
+            4. Calendário e notificações: conecte o Google Calendar para reservas no servidor. A sincronização do dispositivo copia reservas confirmadas para este telefone. SMS, WhatsApp e notificações push são controlados nas Configurações.
+
+            5. Planos: cartões usam Stripe. PIX no Brasil é pagamento único com renovação manual. Automático e Auto-Agenda exigem plano pago ativo.
+
+            As chamadas recentes mostram dados, resumos, transcrições e gravações quando disponíveis. Abra uma chamada para reproduzir a gravação ou alterar o status.
+            """.trimIndent(),
+            """
+            1. Elige el modo: Atiendo yo envía las llamadas a tu teléfono; Automático permite que la IA responda tras el retraso; Auto-Agenda permite reservar según el horario y requiere un plan de pago.
+
+            2. Configura la recepcionista: elige y escucha la voz Gemini, configura saludo, servicios, precios, horario, idiomas y teléfono de transferencia.
+
+            3. Activa el desvío: abre los códigos, elige llamadas sin respuesta o todas las llamadas, marca el código del operador y prueba llamando desde otro teléfono. Desactivar muestra el código de cancelación.
+
+            4. Calendario y notificaciones: conecta Google Calendar para reservas en el servidor. La sincronización del dispositivo copia las reservas confirmadas a este teléfono. SMS, WhatsApp y notificaciones push se controlan en Ajustes.
+
+            5. Planes: las tarjetas usan Stripe. PIX en Brasil es un pago único con renovación manual. Automático y Auto-Agenda requieren un plan de pago activo.
+
+            Las llamadas recientes muestran datos, resúmenes, transcripciones y grabaciones cuando están disponibles. Abre una llamada para reproducirla o cambiar su estado.
+            """.trimIndent()
+        )
+        AlertDialog.Builder(ctx)
+            .setTitle(ReceptionistStrings.tr("AI Receptionist — Help", "AI Recepcjonistka — pomoc", "Recepcionista IA — ajuda", "Recepcionista IA — ayuda"))
+            .setMessage(message)
+            .setPositiveButton(ReceptionistStrings.tr("Close", "Zamknij", "Fechar", "Cerrar"), null)
+            .show()
+    }
+
     private fun showForwardingDialog() {
         val ctx = context ?: return
         scope?.launch {
