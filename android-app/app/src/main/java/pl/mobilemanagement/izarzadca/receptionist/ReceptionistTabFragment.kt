@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Color
+import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
@@ -569,8 +570,20 @@ class ReceptionistTabFragment : TabFragment() {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         content.addView(qr)
-        session.qrImageUrl?.takeIf { it.startsWith("https://") }?.let {
-            com.bumptech.glide.Glide.with(this).load(it).into(qr)
+        val remoteQr = session.qrImageUrl?.takeIf { it.startsWith("https://") }
+        if (remoteQr != null) {
+            com.bumptech.glide.Glide.with(this).load(remoteQr).into(qr)
+        } else {
+            try {
+                val matrix = QRCodeWriter().encode(session.pixCode, BarcodeFormat.QR_CODE, 420, 420)
+                val bitmap = Bitmap.createBitmap(420, 420, Bitmap.Config.ARGB_8888)
+                for (x in 0 until 420) for (y in 0 until 420) {
+                    bitmap.setPixel(x, y, if (matrix.get(x, y)) Color.BLACK else Color.WHITE)
+                }
+                qr.setImageBitmap(bitmap)
+            } catch (e: Exception) {
+                Toast.makeText(ctx, "Could not generate PIX QR code: ${e.message}", Toast.LENGTH_LONG).show()
+            }
         }
         val code = TextView(ctx).apply {
             text = session.pixCode
