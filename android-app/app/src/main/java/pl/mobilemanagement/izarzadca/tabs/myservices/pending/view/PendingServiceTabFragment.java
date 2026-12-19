@@ -706,7 +706,15 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                 (acceptanceId != null && !acceptanceId.equals(selectedAcceptanceId))) return;
         pixHandler.removeCallbacks(pixPollRunnable);
         verifyingPix = false;
+        verifyingOrderId = null;
+        verifyingAcceptanceId = null;
         if (pixDialog != null && pixDialog.isShowing()) pixDialog.dismiss();
+        pixDialog = null;
+        currentPixCode = null;
+        currentAcceptanceCheckout = null;
+        selectedOrderId = null;
+        selectedAcceptanceId = null;
+        creatingAcceptancePix = false;
         if (isAdded()) {
             Toast.makeText(requireContext(), getString(R.string.payment_message_ok), Toast.LENGTH_LONG).show();
             showDetailOrder(orderId);
