@@ -401,7 +401,8 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     private void startAcceptanceCheckout(String orderId) {
         // A fast second tap must replace the first request. Otherwise its late
         // response can pair order A's acceptance ID with order B's selected ID.
-        Rx.safeUnsubscribe(checkoutSubscription);
+        Rx.safeUnsubscribe(checkoutSubscription, loadStripeInformationSubscriber);
+        loadStripeInformationSubscriber = null;
         pixHandler.removeCallbacks(pixPollRunnable);
         if (pixDialog != null && pixDialog.isShowing()) pixDialog.dismiss();
         pixDialog = null;
@@ -564,8 +565,8 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                 .doOnSubscribe(() -> earthlyDialog = ProgressHelper.showEarthly(getChildFragmentManager()))
                 .doOnUnsubscribe(() -> ProgressHelper.safeDismiss(earthlyDialog))
                 .subscribe(session -> {
-                    creatingAcceptancePix = false;
                     if (!requestOrderId.equals(selectedOrderId) || !requestAcceptanceId.equals(selectedAcceptanceId)) return;
+                    creatingAcceptancePix = false;
                     String status = session.status == null ? "" : session.status.toLowerCase(Locale.US);
                     if (status.equals("paid") || status.equals("succeeded")) {
                         verifyAcceptancePayment(true);
@@ -575,8 +576,10 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                         showPixQr(session.pixCode);
                     }
                 }, error -> {
-                    creatingAcceptancePix = false;
-                    if (requestOrderId.equals(selectedOrderId) && requestAcceptanceId.equals(selectedAcceptanceId)) onErrorAction.call(error);
+                    if (requestOrderId.equals(selectedOrderId) && requestAcceptanceId.equals(selectedAcceptanceId)) {
+                        creatingAcceptancePix = false;
+                        onErrorAction.call(error);
+                    }
                 });
     }
 
