@@ -34,13 +34,22 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             ?: data["alert"]
             ?: data["Message"]
             ?: return
+        val actionKey = data.keys.firstOrNull { key ->
+            key.equals("ProviderServicePending", true) ||
+                key.equals("ClientServiceAccepted", true) ||
+                key.equals("ProviderServiceClosed", true) ||
+                key.equals("ProviderServiceRating", true) ||
+                key.equals("ServicePromotion", true)
+        }
         val type = (data["type"] ?: data["Type"] ?: data["notificationType"]
-            ?: data["NotificationType"] ?: data["eventType"] ?: "").trim()
+            ?: data["NotificationType"] ?: data["eventType"] ?: actionKey ?: "").trim()
+        val actionIdentifier = actionKey?.let { data[it] }
 
         val intent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(ALERT, data[ALERT])
             putExtra(EXTRA_NOTIFICATION_TYPE, type)
+            actionIdentifier?.let { putExtra(EXTRA_NOTIFICATION_ID, it) }
             data.forEach { (key, value) -> putExtra("notification_data_$key", value) }
         }
 
@@ -96,6 +105,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         const val ALERT = "alert"
         const val EXTRA_NOTIFICATION_TYPE = "serviceapp_notification_type"
+        const val EXTRA_NOTIFICATION_ID = "serviceapp_notification_id"
 
         @JvmStatic
         fun createNotificationChannel(context: Context) {
