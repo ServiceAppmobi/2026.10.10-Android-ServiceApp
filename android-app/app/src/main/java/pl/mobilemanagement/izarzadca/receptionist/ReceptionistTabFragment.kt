@@ -558,6 +558,21 @@ class ReceptionistTabFragment : TabFragment() {
                     }
                 }
                 content.addView(verifyButton)
+                val disableButton = Button(ctx).apply {
+                    text = "Wyłącz przekierowanie"
+                    isAllCaps = false
+                    setTextColor(Color.parseColor("#1D4ED8"))
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#EFF6FF"))
+                        cornerRadius = 12f
+                    }
+                }
+                content.addView(disableButton)
+                disableButton.setOnClickListener {
+                    val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp forwarding", info.disableCode))
+                    startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(info.disableCode)}")))
+                }
                 val dialog = AlertDialog.Builder(ctx)
                     .setTitle("Przekierowanie połączeń Twilio")
                     .setView(content)
@@ -804,9 +819,9 @@ class ReceptionistTabFragment : TabFragment() {
                     }
                     append("\nLanguages: ${ReceptionistApi.getAcceptedLanguages(ctx)}")
                 }
-                val canCancel = activeUsage == null ||
-                    (activeUsage?.plan != null && activeUsage?.plan != "free" &&
-                        activeUsage?.cancelAtPeriodEnd != true)
+                val canCancel = activeUsage?.let { usage ->
+                    !usage.plan.isNullOrBlank() && usage.plan != "free" && !usage.cancelAtPeriodEnd
+                } == true
                 val builder = AlertDialog.Builder(ctx)
                     .setTitle(ReceptionistStrings.tr(
                         "AI Receptionist — monthly subscription",
