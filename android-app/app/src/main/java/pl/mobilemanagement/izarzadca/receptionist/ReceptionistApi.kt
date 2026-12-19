@@ -1323,37 +1323,37 @@ object ReceptionistApi {
     }
 
     /**
-     * Remove this device's AI Receptionist token before account credentials are
-     * cleared. Completion is always delivered on the main thread, including
-     * when FCM or the backend is unavailable, so logout cannot be blocked.
+     * Fire-and-forget tenant token cleanup. Tenant credentials are captured
+     * before local logout clears them; the request is then sent independently
+     * so all logout entry points can remain synchronous and safe.
      */
-    fun unregisterCurrentFcmToken(context: Context, onComplete: Runnable) {
+    fun unregisterCurrentFcmToken(context: Context) {
         val appContext = context.applicationContext
-        if (getTenantId(appContext).isNullOrBlank() || getApiKey(appContext).isNullOrBlank()) {
-            onComplete.run()
-            return
-        }
+        val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
+        val tenantKey = getApiKey(appContext)?.takeIf { it.isNotBlank() } ?: return
+        val bearer = loginToken(appContext)
         try {
             FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                val token = if (task.isSuccessful) task.result else null
+                if (token.isNullOrBlank()) return@addOnCompleteListener
+                val body = gson.toJson(mapOf("token" to token, "platform" to "android"))
+                val request = Request.Builder()
+                    .url("$"+"PRODUCTION_BASE_URL/api/tenants/$"+"tenantId/push-token")
+                    .header("Api-Key", APP_API_KEY)
+                    .header("x-api-key", tenantKey)
+                    .apply { bearer?.let { header("Authorization", "Bearer $"+it) } }
+                    .delete(jsonBody(body))
+                    .build()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
-                        val token = if (task.isSuccessful) task.result else null
-                        if (!token.isNullOrBlank()) {
-                            val body = gson.toJson(mapOf("token" to token, "platform" to "android"))
-                            authedExecute(appContext) { tid ->
-                                authedRequestBuilder(appContext, "api/tenants/$tid/push-token")
-                                    .delete(jsonBody(body)).build()
-                            }.use { /* The backend confirms removal; ignore logout-time transport errors. */ }
-                        }
+                        httpClient.newCall(request).execute().use { /* best-effort logout cleanup */ }
                     } catch (_: Exception) {
-                        // Logout must continue even when the network is unavailable.
-                    } finally {
-                        withContext(Dispatchers.Main) { onComplete.run() }
+                        // Logout is never blocked by an unavailable network.
                     }
                 }
             }
         } catch (_: Exception) {
-            onComplete.run()
+            // FCM may be unavailable; continue local logout.
         }
     }
 }
