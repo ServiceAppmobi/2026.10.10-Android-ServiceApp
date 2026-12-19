@@ -48,6 +48,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
     private var mediaPlayer: MediaPlayer? = null
     private var selectedVoice: String = "Aoede"
+    private var availableVoices: List<ReceptionistApi.VoiceChoice> = ReceptionistApi.curatedVoices
     private val selectedLanguages = linkedSetOf<String>()
     private val languageSwitches = linkedMapOf<String, Switch>()
     private var syncingLanguages = false
@@ -330,6 +331,12 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 waSwitch.isChecked = ReceptionistApi.isWhatsappEnabled(this@ReceptionistSettingsActivity)
                 pushSwitch.isChecked = ReceptionistApi.isPushEnabled(this@ReceptionistSettingsActivity)
                 selectedVoice = ReceptionistApi.getVoiceName(this@ReceptionistSettingsActivity)
+                runCatching { ReceptionistApi.listVoices(this@ReceptionistSettingsActivity) }
+                    .getOrNull()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { remote ->
+                        availableVoices = remote.map { ReceptionistApi.VoiceChoice(it.id, it.name) }
+                    }
                 rebuildVoiceButtons()
                 delayGroup.check(ReceptionistApi.getRingDelay(this@ReceptionistSettingsActivity))
                 durationGroup.check(ReceptionistApi.getVisitDuration(this@ReceptionistSettingsActivity))
@@ -364,7 +371,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
     private fun rebuildVoiceButtons() {
         voiceButtonsContainer.removeAllViews()
-        ReceptionistApi.curatedVoices.chunked(2).forEach { pair ->
+        availableVoices.chunked(2).forEach { pair ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             pair.forEach { voice ->
                 val isSel = voice.id == selectedVoice
