@@ -506,29 +506,33 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             "sat" to 5, "sob" to 5, "saturday" to 5,
             "sun" to 6, "niedz" to 6, "sunday" to 6
         )
+        val dayToken = "(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Pon|Wt|Śr|Sr|Czw|Pt|Sob|Niedz)"
+        val dayExpression = "$dayToken(?:\\\\s*-\\\\s*$dayToken)?(?:\\\\s*,\\\\s*$dayToken(?:\\\\s*-\\\\s*$dayToken)?)*"
         val pattern = Regex(
-            "(?i)(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Pon|Wt|Śr|Sr|Czw|Pt|Sob|Niedz)" +
-                "(?:\\s*-\\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Pon|Wt|Śr|Sr|Czw|Pt|Sob|Niedz))?" +
-                "\\s+(\\d{1,2}):(\\d{2})-(\\d{1,2}):(\\d{2})"
+            "(?i)($dayExpression)\\\\s+(\\\\d{1,2}):(\\\\d{2})-(\\\\d{1,2}):(\\\\d{2})"
         )
         val matches = pattern.findAll(normalized).toList()
         if (matches.isEmpty()) return false
 
         for (match in matches) {
-            val first = dayIndexes[match.groupValues[1].lowercase(java.util.Locale.ROOT)] ?: return false
-            val lastToken = match.groupValues[2]
-            val last = if (lastToken.isBlank()) first
-                else dayIndexes[lastToken.lowercase(java.util.Locale.ROOT)] ?: return false
-            val startHour = match.groupValues[3].toIntOrNull()?.takeIf { it in 0..23 } ?: return false
-            val startMinute = match.groupValues[4].toIntOrNull()?.takeIf { it in 0..59 } ?: return false
-            val endHour = match.groupValues[5].toIntOrNull()?.takeIf { it in 0..23 } ?: return false
-            val endMinute = match.groupValues[6].toIntOrNull()?.takeIf { it in 0..59 } ?: return false
+            val startHour = match.groupValues[2].toIntOrNull()?.takeIf { it in 0..23 } ?: return false
+            val startMinute = match.groupValues[3].toIntOrNull()?.takeIf { it in 0..59 } ?: return false
+            val endHour = match.groupValues[4].toIntOrNull()?.takeIf { it in 0..23 } ?: return false
+            val endMinute = match.groupValues[5].toIntOrNull()?.takeIf { it in 0..59 } ?: return false
             if (endHour * 60 + endMinute <= startHour * 60 + startMinute) return false
-            var day = first
-            while (true) {
-                parsed[day] = WorkingDay(true, startHour, startMinute, endHour, endMinute)
-                if (day == last) break
-                day = (day + 1) % 7
+
+            val daySegments = match.groupValues[1].split(",")
+            for (segment in daySegments) {
+                val range = segment.trim().split(Regex("\\\\s*-\\\\s*"))
+                val first = dayIndexes[range.firstOrNull()?.lowercase(java.util.Locale.ROOT)] ?: return false
+                val last = if (range.size < 2) first
+                    else dayIndexes[range[1].lowercase(java.util.Locale.ROOT)] ?: return false
+                var day = first
+                while (true) {
+                    parsed[day] = WorkingDay(true, startHour, startMinute, endHour, endMinute)
+                    if (day == last) break
+                    day = (day + 1) % 7
+                }
             }
         }
         weeklySchedule.addAll(parsed)
