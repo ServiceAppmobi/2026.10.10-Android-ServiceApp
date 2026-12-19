@@ -64,20 +64,6 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         scroll.addView(root)
         setContentView(scroll)
 
-        scope.launch {
-            try {
-                val tenant = ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
-                tenant.config?.let { cfg ->
-                    businessNameInput.setText(cfg.businessName)
-                    receptionistNameInput.setText(cfg.receptionistName)
-                    servicesInput.setText(cfg.servicesText.orEmpty())
-                    pricingInput.setText(cfg.pricingText.orEmpty())
-                }
-            } catch (_: Exception) {
-                // Keep editable defaults while offline; save reports server errors below.
-            }
-        }
-
         // 1. Natural Gemini 4 Live Voice Card
         val voiceCard = makeCard()
         voiceCard.addView(makeLabel("Naturalny głos (Gemini 4 Live)", 16f, true))
@@ -264,6 +250,21 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             }
         })
         root.addView(calendarCard)
+
+        // Load existing business profile only after all editable fields are initialized.
+        scope.launch {
+            try {
+                val tenant = ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
+                tenant.config?.let { cfg ->
+                    businessNameInput.setText(cfg.businessName)
+                    receptionistNameInput.setText(cfg.receptionistName)
+                    servicesInput.setText(cfg.servicesText.orEmpty())
+                    pricingInput.setText(cfg.pricingText.orEmpty())
+                }
+            } catch (_: Exception) {
+                // Keep editable defaults while offline; save reports server errors below.
+            }
+        }
 
         // 5. Save Button
         root.addView(makeButton("Zapisz ustawienia", "#2563EB", "#FFFFFF") { saveSettings() })
