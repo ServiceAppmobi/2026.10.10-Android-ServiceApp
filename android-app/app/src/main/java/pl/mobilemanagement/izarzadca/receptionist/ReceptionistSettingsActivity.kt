@@ -113,7 +113,30 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         notifCard.addView(pushSwitch)
         root.addView(notifCard)
 
-        // 4. Save Button
+        // 4. Google Calendar integration (shared OAuth endpoint with iOS).
+        val calendarCard = makeCard()
+        calendarCard.addView(makeLabel("Google Calendar", 15f, true))
+        calendarCard.addView(makeLabel(
+            "Connect the calendar used for AI Receptionist appointment booking.",
+            12f, false, "#6B7280"
+        ).apply { setPadding(0, dp(4), 0, dp(8)) })
+        calendarCard.addView(makeButton("Connect Google Calendar", "#EFF6FF", "#1D4ED8") {
+            previewBtn.isEnabled = false
+            scope.launch {
+                try {
+                    ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
+                    val authUrl = ReceptionistApi.googleCalendarAuthUrl(this@ReceptionistSettingsActivity)
+                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(authUrl)))
+                } catch (e: Exception) {
+                    Toast.makeText(this@ReceptionistSettingsActivity, "Google Calendar: ${e.message}", Toast.LENGTH_LONG).show()
+                } finally {
+                    previewBtn.isEnabled = true
+                }
+            }
+        })
+        root.addView(calendarCard)
+
+        // 5. Save Button
         root.addView(makeButton("Zapisz ustawienia", "#2563EB", "#FFFFFF") { saveSettings() })
     }
 
