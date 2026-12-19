@@ -8,6 +8,8 @@ import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
@@ -38,6 +40,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
     private var mediaPlayer: MediaPlayer? = null
     private var selectedVoice: String = "Aoede"
+    private val selectedLanguages = linkedSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,6 +48,8 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         selectedVoice = ReceptionistApi.getVoiceName(this)
+        selectedLanguages.clear()
+        selectedLanguages.addAll(ReceptionistApi.getAcceptedLanguageCodes(this))
 
         val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#F5F7FA")) }
         val root = LinearLayout(this).apply {
@@ -88,6 +93,42 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         cfgCard.addView(makeLabel("Numer przekierowania (Twój telefon)", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         transferInput = makeInput(ReceptionistApi.getTransferPhone(this), 1)
         cfgCard.addView(transferInput)
+
+        cfgCard.addView(makeLabel("Opóźnienie odbioru przez AI", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
+        val delayGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            listOf(10, 15, 20, 1).forEach { seconds ->
+                val option = RadioButton(this@ReceptionistSettingsActivity).apply {
+                    id = seconds
+                    text = if (seconds == 1) "Od razu" else "${seconds}s"
+                    isChecked = ReceptionistApi.getRingDelay(this@ReceptionistSettingsActivity) == seconds
+                    textSize = 12f
+                }
+                addView(option, RadioGroup.LayoutParams(0, dp(44), 1f))
+            }
+            setOnCheckedChangeListener { _, checkedId ->
+                if (checkedId > 0) ReceptionistApi.setRingDelay(this@ReceptionistSettingsActivity, checkedId)
+            }
+        }
+        cfgCard.addView(delayGroup)
+
+        cfgCard.addView(makeLabel("Czas trwania wizyty", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
+        val durationGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            listOf(30, 45, 60, 90).forEach { minutes ->
+                val option = RadioButton(this@ReceptionistSettingsActivity).apply {
+                    id = minutes
+                    text = "${minutes} min"
+                    isChecked = ReceptionistApi.getVisitDuration(this@ReceptionistSettingsActivity) == minutes
+                    textSize = 12f
+                }
+                addView(option, RadioGroup.LayoutParams(0, dp(44), 1f))
+            }
+            setOnCheckedChangeListener { _, checkedId ->
+                if (checkedId > 0) ReceptionistApi.setVisitDuration(this@ReceptionistSettingsActivity, checkedId)
+            }
+        }
+        cfgCard.addView(durationGroup)
         root.addView(cfgCard)
 
         // 3. Notifications Card
@@ -113,7 +154,24 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         notifCard.addView(pushSwitch)
         root.addView(notifCard)
 
-        // 4. Google Calendar integration (shared OAuth endpoint with iOS).
+        // 4. Receptionist language selection (same eight language set as iOS).
+        val languageCard = makeCard()
+        languageCard.addView(makeLabel("Języki Recepcjonistki", 15f, true))
+        languageCard.addView(makeLabel("Wybierz języki, w których AI może rozmawiać z klientami.", 12f, false, "#6B7280"))
+        ReceptionistApi.supportedLanguages.forEach { language ->
+            val toggle = Switch(this).apply {
+                text = language.label
+                isChecked = selectedLanguages.contains(language.code)
+                setPadding(0, dp(4), 0, dp(4))
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) selectedLanguages.add(language.code) else selectedLanguages.remove(language.code)
+                }
+            }
+            languageCard.addView(toggle)
+        }
+        root.addView(languageCard)
+
+        // 5. Google Calendar integration (shared OAuth endpoint with iOS).
         val calendarCard = makeCard()
         calendarCard.addView(makeLabel("Google Calendar", 15f, true))
         calendarCard.addView(makeLabel(
@@ -205,6 +263,11 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     }
 
     private fun saveSettings() {
+        if (selectedLanguages.isEmpty()) {
+            Toast.makeText(this, "Wybierz co najmniej jeden język.", Toast.LENGTH_LONG).show()
+            return
+        }
+        ReceptionistApi.setAcceptedLanguages(this, selectedLanguages.joinToString(","))
         ReceptionistApi.setVoiceName(this, selectedVoice)
         ReceptionistApi.setGreeting(this, greetingInput.text.toString().trim())
         ReceptionistApi.setWorkHours(this, hoursInput.text.toString().trim())
