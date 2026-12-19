@@ -524,6 +524,7 @@ object ReceptionistApi {
         prefs(context).edit()
             .remove(KEY_TENANT_ID).remove(KEY_API_KEY)
             .remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_USAGE).remove(KEY_CACHED_CONFIG)
+            .remove(KEY_GOOGLE_CALENDAR_CONNECTED)
             .apply()
     }
 
