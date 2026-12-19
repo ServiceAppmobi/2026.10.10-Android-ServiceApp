@@ -200,7 +200,7 @@ class ReceptionistTabFragment : TabFragment() {
         titleRow.addView(makeBadge(statusText, if (mode == "manual") "#B45309" else "#047857", if (mode == "manual") "#FEF3C7" else "#D1FAE5"))
         headerCard.addView(titleRow)
 
-        val fwdNum = ReceptionistApi.getForwardingNumber(ctx)?.takeIf { it.isNotBlank() } ?: "Not configured"
+        val fwdNum = ReceptionistApi.getForwardingNumber(ctx) ?: "+19546338254"
         headerCard.addView(makeLabel("Voice: $voice • Twilio: $fwdNum", 12f, false, "#6B7280").apply {
             setPadding(0, dp(6), 0, dp(10))
         })
@@ -418,6 +418,7 @@ class ReceptionistTabFragment : TabFragment() {
                 val canCancel = activeUsage == null ||
                     (activeUsage?.plan != null && activeUsage?.plan != "free" &&
                         activeUsage?.cancelAtPeriodEnd != true)
+                val isBrazil = ReceptionistApi.deviceCountry().equals("BR", ignoreCase = true)
                 val builder = AlertDialog.Builder(ctx)
                     .setTitle(ReceptionistStrings.tr(
                         "AI Receptionist — monthly subscription",
@@ -426,16 +427,13 @@ class ReceptionistTabFragment : TabFragment() {
                         "Recepcionista IA — suscripción mensual"))
                     .setMessage(header)
                     .setSingleChoiceItems(labels, selected) { _, which -> selected = which }
-                    .setPositiveButton("Pay with Stripe") { _, _ ->
+                    .setPositiveButton(if (isBrazil) "Pay with card" else "Pay with Stripe") { _, _ ->
                         val plan = plans.getOrNull(selected) ?: return@setPositiveButton
                         scope?.launch {
                             try {
-                                // Backend creates Checkout with mode=subscription
-                                // for this plan's Stripe Price in the device region.
+                                // Card subscriptions use the shared ServiceApp API.
                                 val url = ReceptionistApi.checkoutUrl(ctx, plan)
                                 if (url == null) {
-                                    // Existing subscription updated in place
-                                    // (plan change / re-subscribe): no Checkout.
                                     Toast.makeText(ctx, ReceptionistStrings.tr(
                                         "Subscription updated", "Subskrypcja zaktualizowana",
                                         "Assinatura atualizada", "Suscripción actualizada"),
@@ -449,7 +447,30 @@ class ReceptionistTabFragment : TabFragment() {
                             }
                         }
                     }
-                if (canCancel) {
+
+                if (isBrazil) {
+                    builder.setNegativeButton("Pay with PIX Automático") { _, _ ->
+                        val plan = plans.getOrNull(selected) ?: return@setNegativeButton
+                        scope?.launch {
+                            try {
+                                val url = ReceptionistApi.pixAutomaticoCheckoutUrl(ctx, plan)
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            } catch (e: Exception) {
+                                Toast.makeText(ctx, "PIX Automático failed: ${e.message}", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                    if (canCancel) {
+                        builder.setNeutralButton(ReceptionistStrings.tr(
+                            "Cancel subscription", "Anuluj subskrypcję",
+                            "Cancelar assinatura", "Cancelar suscripción")) { _, _ ->
+                            confirmCancelSubscription()
+                        }
+                    } else {
+                        builder.setNeutralButton(ReceptionistStrings.tr(
+                            "Close", "Zamknij", "Fechar", "Cerrar"), null)
+                    }
+                } else if (canCancel) {
                     builder.setNegativeButton(ReceptionistStrings.tr(
                         "Cancel subscription", "Anuluj subskrypcję",
                         "Cancelar assinatura", "Cancelar suscripción")) { _, _ ->
