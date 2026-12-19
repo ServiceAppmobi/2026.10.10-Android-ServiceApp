@@ -1,6 +1,6 @@
 package pl.mobilemanagement.izarzadca.tabs;
 
-import pl.mobilemanagement.izarzadca.presupuesto.PresupuestoFragment;
+import pl.mobilemanagement.izarzadca.presupuesto.PresupuestoFragment;\nimport pl.mobilemanagement.izarzadca.arrival.ArrivalConsentActivity;\nimport pl.mobilemanagement.izarzadca.arrival.ArrivalConsentStore;
 import pl.mobilemanagement.izarzadca.receptionist.ReceptionistTabFragment;
 import android.Manifest;
 import android.content.Context;
@@ -248,6 +248,15 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     protected void onResume() {
         super.onResume();
         initAdsBanner();
+        // Ask service providers once per authenticated session; consent is never assumed.
+        if (accountTypeDataSource != null
+                && accountTypeDataSource.getAccountType() != null
+                && accountTypeDataSource.getAccountType().isProvider()
+                && tokenDataSource != null && tokenDataSource.hasToken()
+                && !ArrivalConsentStore.isGranted(this)
+                && !ArrivalConsentStore.wasAsked(this)) {
+            startActivity(new Intent(this, ArrivalConsentActivity.class));
+        }
         if(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
