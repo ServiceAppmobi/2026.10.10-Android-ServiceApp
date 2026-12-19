@@ -381,8 +381,16 @@ class ReceptionistTabFragment : TabFragment() {
                             "Wszystkie połączenia: ${info.codeAlways}\n" +
                             "Wyłączenie: ${info.disableCode}"
                     )
-                    .setPositiveButton("Wybierz kod (gdy nie odbieram)") { _, _ ->
+                    .setPositiveButton("Ustaw przekierowanie, gdy nie odbierasz") { _, _ ->
+                        val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp forwarding", info.codeWhenNoAnswer))
                         val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(info.codeWhenNoAnswer)}"))
+                        startActivity(intent)
+                    }
+                    .setNeutralButton("Przekieruj wszystkie połączenia") { _, _ ->
+                        val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp forwarding", info.codeAlways))
+                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(info.codeAlways)}"))
                         startActivity(intent)
                     }
                     .setNegativeButton("Zamknij", null)
