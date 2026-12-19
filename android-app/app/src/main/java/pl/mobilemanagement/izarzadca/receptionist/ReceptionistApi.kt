@@ -44,6 +44,7 @@ object ReceptionistApi {
     private const val KEY_LANGUAGES_EXPLICIT = "languages_explicit"
     private const val KEY_DEMO_PURGED = "demo_purged"
     private const val KEY_CACHED_USAGE = "cached_usage_json"
+    private const val KEY_CACHED_CONFIG = "cached_config_json"
 
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
@@ -707,23 +708,24 @@ object ReceptionistApi {
 
     fun buildConfigFromPrefs(context: Context): ReceptionistConfig {
         val mode = getMode(context)
-        val langs = getAcceptedLanguages(context)
-        val primaryLang = voiceLanguageFor(primaryLanguage(context))
-        return ReceptionistConfig(
-            businessName = "ServiceApp",
-            receptionistName = "Sofia",
-            greetingStyle = "company",
+        val base = prefs(context).getString(KEY_CACHED_CONFIG, null)?.let {
+            try { gson.fromJson(it, ReceptionistConfig::class.java) } catch (_: Exception) { null }
+        } ?: ReceptionistConfig()
+        // Start from the last server config, just like iOS buildBackendConfig(base:).
+        // This prevents a settings save from silently erasing business services,
+        // prices, owner details, facts, or other fields that Android does not edit.
+        return base.copy(
             greetingText = getGreeting(context).ifBlank { null },
             hoursText = getWorkHours(context),
             transferNumber = getTransferPhone(context).ifBlank { null },
             bookingEnabled = mode == "calendar",
             voiceName = getVoiceName(context),
-            voiceLanguage = primaryLang,
-            speakingStyle = "warm_natural",
+            voiceLanguage = voiceLanguageFor(primaryLanguage(context)),
+            speakingStyle = base.speakingStyle ?: "warm_natural",
             mode = mode,
             ringDelaySeconds = getRingDelay(context),
             visitDurationMinutes = getVisitDuration(context),
-            acceptedLanguages = langs,
+            acceptedLanguages = getAcceptedLanguages(context),
             smsConfirmation = isSmsEnabled(context),
             whatsappSummaries = isWhatsappEnabled(context),
             pushNotifications = isPushEnabled(context)
@@ -943,7 +945,10 @@ object ReceptionistApi {
         info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
             prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
         }
-        info.config?.let { applyRemoteConfig(context, it) }
+        info.config?.let {
+            prefs(context).edit().putString(KEY_CACHED_CONFIG, gson.toJson(it)).apply()
+            applyRemoteConfig(context, it)
+        }
         return info
     }
 
@@ -953,6 +958,7 @@ object ReceptionistApi {
                 .put(jsonBody(gson.toJson(config))).build()
         }.use { resp ->
             if (!resp.isSuccessful) throw httpError(resp)
+            prefs(context).edit().putString(KEY_CACHED_CONFIG, gson.toJson(config)).apply()
         }
     }
 
