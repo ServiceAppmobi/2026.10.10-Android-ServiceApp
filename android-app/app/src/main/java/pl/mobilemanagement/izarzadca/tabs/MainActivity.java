@@ -556,6 +556,64 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         if (Objects.equals(getIntent().getStringExtra(MyFirebaseMessagingService.ALERT), "6")) {
             openItemInDrawer('a', false);
         }
+        routeNotificationIntent(getIntent());
+    }
+
+    private void routeNotificationIntent(Intent intent) {
+        if (intent == null || bottom == null) return;
+        String rawType = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE);
+        if (rawType == null || rawType.trim().isEmpty()) return;
+        String type = rawType.trim().toLowerCase(java.util.Locale.US);
+        switch (type) {
+            case "orderaccepted":
+            case "order_accepted":
+            case "ordercompleted":
+            case "order_completed":
+            case "orderexpired":
+            case "order_expired":
+                bottom.setSelectedItemId(R.id.orders);
+                break;
+            case "newenquiry":
+            case "new_enquiry":
+            case "newenquiryavailable":
+            case "geofence_demand":
+                bottom.setSelectedItemId(bottom.getMenu().findItem(R.id.my_services).isVisible()
+                        ? R.id.my_services : R.id.request);
+                break;
+            case "savedsearchavailable":
+            case "saved_search_available":
+                bottom.setSelectedItemId(R.id.request);
+                break;
+            case "receptionist":
+            case "receptionist_call":
+            case "receptionistcall":
+            case "ai_receptionist":
+            case "new_call":
+            case "missed_call":
+                if (bottom.getMenu().findItem(R.id.receptionist).isVisible()) {
+                    bottom.setSelectedItemId(R.id.receptionist);
+                } else {
+                    bottom.setSelectedItemId(R.id.orders);
+                }
+                break;
+            case "promotionreminder":
+            case "servicepromotion":
+            case "service_promotion":
+            case "partner_promo":
+                bottom.setSelectedItemId(bottom.getMenu().findItem(R.id.my_services).isVisible()
+                        ? R.id.my_services : R.id.request);
+                break;
+            default:
+                break;
+        }
+        intent.removeExtra(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        routeNotificationIntent(intent);
     }
 
     public void setToolbarVisibility(boolean visibility) {
