@@ -1,7 +1,7 @@
 name: Build Android ServiceApp
 on:
   push:
-    branches: [ main, feat/ai-receptionist-gemini-live, fix/unified-serviceapp-payment-api ]
+    branches: [ main, feat/ai-receptionist-gemini-live ]
   workflow_dispatch:
 
 jobs:
