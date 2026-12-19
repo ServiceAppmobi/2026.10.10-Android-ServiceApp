@@ -170,10 +170,10 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         cfgCard.addView(makeLabel("Opóźnienie odbioru przez AI", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         val delayGroup = RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
-            listOf(10, 15, 20, 30).forEach { seconds ->
+            listOf(10, 15, 20, 1).forEach { seconds ->
                 val option = RadioButton(this@ReceptionistSettingsActivity).apply {
                     id = seconds
-                    text = "${seconds}s"
+                    text = if (seconds == 1) ReceptionistStrings.tr("Immediately", "Od razu", "Imediatamente", "De inmediato") else "${seconds}s"
                     isChecked = ReceptionistApi.getRingDelay(this@ReceptionistSettingsActivity) == seconds
                     textSize = 12f
                 }
@@ -188,7 +188,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         cfgCard.addView(makeLabel("Czas trwania wizyty", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         val durationGroup = RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
-            listOf(15, 30, 45, 60, 90).forEach { minutes ->
+            listOf(30, 45, 60, 90).forEach { minutes ->
                 val option = RadioButton(this@ReceptionistSettingsActivity).apply {
                     id = minutes
                     text = "${minutes} min"
@@ -382,8 +382,8 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                         availableVoices = remote.map { ReceptionistApi.VoiceChoice(it.id, it.name) }
                     }
                 rebuildVoiceButtons()
-                delayGroup.check(ReceptionistApi.getRingDelay(this@ReceptionistSettingsActivity))
-                durationGroup.check(ReceptionistApi.getVisitDuration(this@ReceptionistSettingsActivity))
+                delayGroup.check(ReceptionistApi.getRingDelay(this@ReceptionistSettingsActivity).takeIf { it in listOf(10, 15, 20, 1) } ?: 15)
+                durationGroup.check(ReceptionistApi.getVisitDuration(this@ReceptionistSettingsActivity).takeIf { it in listOf(30, 45, 60, 90) } ?: 60)
                 updatingCalendarMode = true
                 automaticBooking.isChecked = ReceptionistApi.getMode(this@ReceptionistSettingsActivity) == "calendar"
                 updatingCalendarMode = false
