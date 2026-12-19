@@ -19,10 +19,14 @@ public class LogoutService {
     }
 
     public void clearPersonalData() {
+        // Deregister the current tenant's device token while the tenant key and
+        // login credentials are still available; only then wipe account data.
+        ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context, this::clearLocalPersonalData);
+    }
+
+    public void clearLocalPersonalData() {
         tokenDataSource.clear();
         userDataSource.clear();
-        // Receptionist tenant/billing/settings belong to the account, not the
-        // device: clear them so the next login never inherits them.
         ReceptionistApi.INSTANCE.clearOnLogout(context);
     }
 
