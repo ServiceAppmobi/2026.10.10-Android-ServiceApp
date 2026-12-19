@@ -381,6 +381,38 @@ object ReceptionistApi {
     fun deviceCountry(): String =
         java.util.Locale.getDefault().country.uppercase(java.util.Locale.US).ifBlank { "BR" }
 
+    /** Brazilian CPF/CNPJ checksum validation, shared with the iOS PIX payer flow. */
+    fun normalizeBrazilianTaxId(raw: String): String? {
+        val digits = raw.filter { it.isDigit() }
+        if (digits.length == 11) {
+            if (digits.all { it == digits.first() }) return null
+            var sum = 0
+            for (i in 0 until 9) sum += (digits[i] - '0') * (10 - i)
+            var d1 = 11 - (sum % 11); if (d1 >= 10) d1 = 0
+            if (d1 != digits[9] - '0') return null
+            sum = 0
+            for (i in 0 until 10) sum += (digits[i] - '0') * (11 - i)
+            var d2 = 11 - (sum % 11); if (d2 >= 10) d2 = 0
+            return if (d2 == digits[10] - '0') digits else null
+        }
+        if (digits.length == 14) {
+            if (digits.all { it == digits.first() }) return null
+            val w1 = intArrayOf(5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2)
+            var sum = 0
+            for (i in 0 until 12) sum += (digits[i] - '0') * w1[i]
+            val rem1 = sum % 11
+            val d1 = if (rem1 < 2) 0 else 11 - rem1
+            if (d1 != digits[12] - '0') return null
+            val w2 = intArrayOf(6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2)
+            sum = 0
+            for (i in 0 until 13) sum += (digits[i] - '0') * w2[i]
+            val rem2 = sum % 11
+            val d2 = if (rem2 < 2) 0 else 11 - rem2
+            return if (d2 == digits[13] - '0') digits else null
+        }
+        return null
+    }
+
     // ---- Receptionist languages (pt, es, en, fr, pl, de, it, nl) ----
 
     data class LanguageOption(val code: String, val label: String, val voiceLanguage: String)
