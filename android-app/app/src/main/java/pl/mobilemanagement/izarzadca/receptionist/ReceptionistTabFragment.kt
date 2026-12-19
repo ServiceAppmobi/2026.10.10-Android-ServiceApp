@@ -168,6 +168,20 @@ class ReceptionistTabFragment : TabFragment() {
                 }
                 realCalls = calls
                 realBookings = bookings
+                if (ReceptionistApi.isDeviceCalendarSyncEnabled(ctx) && ReceptionistCalendarSync.hasPermissions(ctx)) {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            ReceptionistCalendarSync.syncBookings(
+                                ctx,
+                                bookings,
+                                ReceptionistApi.getVisitDuration(ctx),
+                                ::parseBookingTime
+                            )
+                        }
+                    } catch (_: Exception) {
+                        // Calendar-provider failures must never block Receptionist data refresh.
+                    }
+                }
                 // Keep cached paid usage when the refresh fails (offline).
                 if (usage != null) activeUsage = usage
                 loadFailed = usage == null
