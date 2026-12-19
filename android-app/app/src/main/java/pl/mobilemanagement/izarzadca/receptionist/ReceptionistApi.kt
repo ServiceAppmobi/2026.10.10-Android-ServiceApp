@@ -1321,4 +1321,39 @@ object ReceptionistApi {
                 .post(jsonBody(body)).build()
         }.close()
     }
+
+    /**
+     * Remove this device's AI Receptionist token before account credentials are
+     * cleared. Completion is always delivered on the main thread, including
+     * when FCM or the backend is unavailable, so logout cannot be blocked.
+     */
+    fun unregisterCurrentFcmToken(context: Context, onComplete: Runnable) {
+        val appContext = context.applicationContext
+        if (getTenantId(appContext).isNullOrBlank() || getApiKey(appContext).isNullOrBlank()) {
+            onComplete.run()
+            return
+        }
+        try {
+            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        val token = if (task.isSuccessful) task.result else null
+                        if (!token.isNullOrBlank()) {
+                            val body = gson.toJson(mapOf("token" to token, "platform" to "android"))
+                            authedExecute(appContext) { tid ->
+                                authedRequestBuilder(appContext, "api/tenants/$tid/push-token")
+                                    .delete(jsonBody(body)).build()
+                            }.use { /* The backend confirms removal; ignore logout-time transport errors. */ }
+                        }
+                    } catch (_: Exception) {
+                        // Logout must continue even when the network is unavailable.
+                    } finally {
+                        withContext(Dispatchers.Main) { onComplete.run() }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            onComplete.run()
+        }
+    }
 }
