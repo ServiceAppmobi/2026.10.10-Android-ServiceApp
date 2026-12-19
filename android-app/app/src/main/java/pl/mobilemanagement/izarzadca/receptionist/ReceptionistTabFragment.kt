@@ -534,28 +534,72 @@ class ReceptionistTabFragment : TabFragment() {
         scope?.launch {
             try {
                 val info = ReceptionistApi.getForwarding(ctx)
-                AlertDialog.Builder(ctx)
+                val content = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(24, 8, 24, 0)
+                }
+                content.addView(TextView(ctx).apply {
+                    text = "Numer AI Recepcjonistki: ${info.forwardingNumber}\n\n" +
+                        "Gdy nie odbierasz: ${info.codeWhenNoAnswer}\n" +
+                        "Wszystkie połączenia: ${info.codeAlways}\n" +
+                        "Wyłączenie: ${info.disableCode}\n\n" +
+                        "Po ustawieniu kodu zadzwoń z innego telefonu na swój numer firmowy. Następnie sprawdź, czy połączenie dotarło do AI."
+                    textSize = 14f
+                    setTextColor(Color.parseColor("#1F2937"))
+                })
+                val verifyButton = Button(ctx).apply {
+                    text = "Sprawdź przekierowanie"
+                    isAllCaps = false
+                    setTextColor(Color.WHITE)
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#2563EB"))
+                        cornerRadius = 12f
+                    }
+                }
+                content.addView(verifyButton)
+                val dialog = AlertDialog.Builder(ctx)
                     .setTitle("Przekierowanie połączeń Twilio")
-                    .setMessage(
-                        "Numer AI Recepcjonistki: ${info.forwardingNumber}\n\n" +
-                            "Gdy nie odbierasz: ${info.codeWhenNoAnswer}\n" +
-                            "Wszystkie połączenia: ${info.codeAlways}\n" +
-                            "Wyłączenie: ${info.disableCode}"
-                    )
+                    .setView(content)
                     .setPositiveButton("Ustaw przekierowanie, gdy nie odbierasz") { _, _ ->
                         val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp forwarding", info.codeWhenNoAnswer))
-                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(info.codeWhenNoAnswer)}"))
-                        startActivity(intent)
+                        startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(info.codeWhenNoAnswer)}")))
                     }
                     .setNeutralButton("Przekieruj wszystkie połączenia") { _, _ ->
                         val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp forwarding", info.codeAlways))
-                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(info.codeAlways)}"))
-                        startActivity(intent)
+                        startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(info.codeAlways)}")))
                     }
                     .setNegativeButton("Zamknij", null)
-                    .show()
+                    .create()
+                verifyButton.setOnClickListener {
+                    verifyButton.isEnabled = false
+                    verifyButton.text = "Sprawdzam połączenie…"
+                    scope?.launch {
+                        try {
+                            val since = System.currentTimeMillis() - 15 * 60 * 1000L
+                            var verified = false
+                            repeat(36) {
+                                verified = ReceptionistApi.verifyForwarding(ctx, since)
+                                if (verified) return@repeat
+                                kotlinx.coroutines.delay(5000L)
+                            }
+                            if (verified) {
+                                verifyButton.text = "Przekierowanie aktywne"
+                                Toast.makeText(ctx, "Połączenie testowe dotarło do AI Recepcjonistki.", Toast.LENGTH_LONG).show()
+                            } else {
+                                verifyButton.text = "Nie wykryto połączenia — spróbuj ponownie"
+                                Toast.makeText(ctx, "Nie wykryto jeszcze połączenia. Sprawdź kod operatora i zadzwoń ponownie z innego telefonu.", Toast.LENGTH_LONG).show()
+                            }
+                        } catch (e: Exception) {
+                            verifyButton.text = "Sprawdź przekierowanie"
+                            Toast.makeText(ctx, "Weryfikacja: ${e.message}", Toast.LENGTH_LONG).show()
+                        } finally {
+                            verifyButton.isEnabled = true
+                        }
+                    }
+                }
+                dialog.show()
             } catch (e: Exception) {
                 Toast.makeText(ctx, "Nie udało się pobrać kodów: ${e.message}", Toast.LENGTH_SHORT).show()
             }
