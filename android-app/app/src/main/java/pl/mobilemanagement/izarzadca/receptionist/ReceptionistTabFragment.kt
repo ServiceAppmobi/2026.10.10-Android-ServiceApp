@@ -71,6 +71,8 @@ class ReceptionistTabFragment : TabFragment() {
     private var receptionistPixPlan: ReceptionistApi.Plan? = null
     private var receptionistPixSession: ReceptionistApi.PixSession? = null
     private var verifyingReceptionistPix = false
+    private var creatingReceptionistPix = false
+    private var nativeSubscriptionCheckoutInProgress = false
     private val receptionistPixHandler = Handler(Looper.getMainLooper())
     private val receptionistPixPoll = object : Runnable {
         override fun run() {
@@ -595,6 +597,9 @@ class ReceptionistTabFragment : TabFragment() {
                     Toast.makeText(ctx, "Enter a name, valid email and valid CPF/CNPJ.", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
+                if (creatingReceptionistPix) return@setOnClickListener
+                creatingReceptionistPix = true
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 dialog.dismiss()
                 scope?.launch {
                     try {
@@ -615,8 +620,10 @@ class ReceptionistTabFragment : TabFragment() {
                         }
                     } catch (e: Exception) {
                         Toast.makeText(ctx, "PIX payment failed: ${e.message}", Toast.LENGTH_LONG).show()
+                    } finally {
+                        creatingReceptionistPix = false
                     }
-                }
+                } ?: run { creatingReceptionistPix = false }
             }
         }
         dialog.show()
@@ -624,6 +631,9 @@ class ReceptionistTabFragment : TabFragment() {
 
     private fun showPixPaymentSession(plan: ReceptionistApi.Plan, session: ReceptionistApi.PixSession) {
         val ctx = context ?: return
+        receptionistPixHandler.removeCallbacks(receptionistPixPoll)
+        receptionistPixDialog?.dismiss()
+        receptionistPixDialog = null
         receptionistPixPlan = plan
         receptionistPixSession = session
         val content = LinearLayout(ctx).apply {
@@ -731,6 +741,7 @@ class ReceptionistTabFragment : TabFragment() {
                 var selected = plans.indexOfFirst { it.id == activeUsage?.plan }.coerceAtLeast(0)
                 val region = plans.firstOrNull()?.region
                     ?: ReceptionistApi.regionForCountry(ReceptionistApi.deviceCountry())
+                val isBrazil = ReceptionistApi.deviceCountry().equals("BR", ignoreCase = true)
                 val header = buildString {
                     activeUsage?.let { u ->
                         append("Current: ${u.plan ?: "free"} (${u.minutesLeft} min left)")
@@ -751,7 +762,6 @@ class ReceptionistTabFragment : TabFragment() {
                 val canCancel = activeUsage == null ||
                     (activeUsage?.plan != null && activeUsage?.plan != "free" &&
                         activeUsage?.cancelAtPeriodEnd != true)
-                val isBrazil = ReceptionistApi.deviceCountry().equals("BR", ignoreCase = true)
                 val builder = AlertDialog.Builder(ctx)
                     .setTitle(ReceptionistStrings.tr(
                         "AI Receptionist — monthly subscription",
@@ -804,6 +814,8 @@ class ReceptionistTabFragment : TabFragment() {
     /** Native Stripe PaymentSheet subscription, matching iOS (no browser checkout). */
     private fun startNativeCardCheckout(plan: ReceptionistApi.Plan) {
         val ctx = context ?: return
+        if (nativeSubscriptionCheckoutInProgress) return
+        nativeSubscriptionCheckoutInProgress = true
         scope?.launch {
             try {
                 val subscription = ReceptionistApi.createNativeSubscription(ctx, plan)
@@ -831,9 +843,10 @@ class ReceptionistTabFragment : TabFragment() {
                 receptionistPaymentSheet?.presentWithPaymentIntent(secret, configuration)
                     ?: throw IllegalStateException("Stripe PaymentSheet is not ready.")
             } catch (e: Exception) {
+                nativeSubscriptionCheckoutInProgress = false
                 Toast.makeText(ctx, "Stripe checkout failed: ${e.message}", Toast.LENGTH_LONG).show()
             }
-        }
+        } ?: run { nativeSubscriptionCheckoutInProgress = false }
     }
 
     private fun onNativePaymentSheetResult(result: PaymentSheetResult) {
@@ -855,15 +868,19 @@ class ReceptionistTabFragment : TabFragment() {
                         }
                     } catch (e: Exception) {
                         Toast.makeText(ctx, "Nie udało się potwierdzić płatności: ${e.message}", Toast.LENGTH_LONG).show()
+                    } finally {
+                        nativeSubscriptionCheckoutInProgress = false
                     }
                 }
             }
             is PaymentSheetResult.Canceled -> {
+                nativeSubscriptionCheckoutInProgress = false
                 pendingSubscriptionPlan = null
                 pendingNativeSubscription = null
                 Toast.makeText(ctx, "Płatność anulowana.", Toast.LENGTH_LONG).show()
             }
             is PaymentSheetResult.Failed -> {
+                nativeSubscriptionCheckoutInProgress = false
                 pendingSubscriptionPlan = null
                 pendingNativeSubscription = null
                 Toast.makeText(ctx, "Płatność nie powiodła się: ${result.error.message}", Toast.LENGTH_LONG).show()
