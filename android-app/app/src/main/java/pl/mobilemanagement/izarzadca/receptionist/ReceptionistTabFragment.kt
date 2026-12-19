@@ -821,6 +821,7 @@ class ReceptionistTabFragment : TabFragment() {
                 val subscription = ReceptionistApi.createNativeSubscription(ctx, plan)
                 val status = subscription.status.orEmpty()
                 if (status.equals("active", true) || status.equals("trialing", true)) {
+                    nativeSubscriptionCheckoutInProgress = false
                     val verified = ReceptionistApi.verifyReceptionistPayment(ctx, null, subscription.subscriptionId, plan)
                     if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
                         Toast.makeText(ctx, "Subskrypcja aktywowana.", Toast.LENGTH_LONG).show()
