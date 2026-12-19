@@ -121,7 +121,6 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             12f, false, "#6B7280"
         ).apply { setPadding(0, dp(4), 0, dp(8)) })
         calendarCard.addView(makeButton("Connect Google Calendar", "#EFF6FF", "#1D4ED8") {
-            previewBtn.isEnabled = false
             scope.launch {
                 try {
                     ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
@@ -129,8 +128,6 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(authUrl)))
                 } catch (e: Exception) {
                     Toast.makeText(this@ReceptionistSettingsActivity, "Google Calendar: ${e.message}", Toast.LENGTH_LONG).show()
-                } finally {
-                    previewBtn.isEnabled = true
                 }
             }
         })
