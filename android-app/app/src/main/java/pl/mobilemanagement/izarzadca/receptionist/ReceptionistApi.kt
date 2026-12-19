@@ -1143,6 +1143,22 @@ object ReceptionistApi {
         }
     }
 
+    /** Google Calendar OAuth URL (same endpoint and contract as iOS). */
+    suspend fun googleCalendarAuthUrl(context: Context): String = withContext(Dispatchers.IO) {
+        authedExecute(context) { tid ->
+            authedRequestBuilder(context, "api/tenants/$tid/calendar/google/url").get().build()
+        }.use { resp ->
+            if (!resp.isSuccessful) throw httpError(resp)
+            val payload = gson.fromJson(resp.body?.string(), Map::class.java)
+            val url = payload["url"] as? String ?: throw IOException("Missing Google Calendar authorization URL")
+            val parsed = URI(url)
+            if (parsed.scheme != "https" || parsed.host !in setOf("accounts.google.com", "oauth2.googleapis.com")) {
+                throw IOException("Invalid Google Calendar authorization URL")
+            }
+            url
+        }
+    }
+
     suspend fun requestLiveToken(context: Context): LiveTokenResponse = withContext(Dispatchers.IO) {
         authedExecute(context) { tid ->
             authedRequestBuilder(context, "api/tenants/$tid/live-token")
