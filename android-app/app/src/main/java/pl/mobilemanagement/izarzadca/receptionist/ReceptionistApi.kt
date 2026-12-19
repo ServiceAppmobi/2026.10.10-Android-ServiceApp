@@ -91,8 +91,16 @@ object ReceptionistApi {
      */
     internal fun normalizeLoginToken(raw: String?): String? {
         var token = raw?.trim()?.trim('"')?.trim() ?: return null
-        while (token.startsWith("Bearer ", ignoreCase = true)) {
-            token = token.substring(7).trim().trim('"').trim()
+        // A stored value containing only the scheme is not a usable token.
+        // Check the exact scheme too because trim() removes its trailing space.
+        while (token.equals("Bearer", ignoreCase = true) ||
+            token.startsWith("Bearer ", ignoreCase = true)
+        ) {
+            token = if (token.equals("Bearer", ignoreCase = true)) {
+                ""
+            } else {
+                token.substring(7).trim().trim('"').trim()
+            }
         }
         return token.takeIf { it.isNotBlank() }
     }
