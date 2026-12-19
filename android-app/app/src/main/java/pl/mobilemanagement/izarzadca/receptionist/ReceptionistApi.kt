@@ -999,6 +999,7 @@ object ReceptionistApi {
                 .put(jsonBody(gson.toJson(config))).build()
         }.use { resp ->
             if (!resp.isSuccessful) throw httpError(resp)
+            applyRemoteConfig(context, config)
             prefs(context).edit().putString(KEY_CACHED_CONFIG, gson.toJson(config)).apply()
         }
     }
