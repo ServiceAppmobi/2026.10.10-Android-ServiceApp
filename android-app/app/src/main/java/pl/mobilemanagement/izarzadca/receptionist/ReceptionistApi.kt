@@ -1339,8 +1339,12 @@ object ReceptionistApi {
     fun registerCurrentFcmToken(context: Context) {
         val appContext = context.applicationContext
         val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
-        if (isFcmLogoutPending(appContext, tenantId)) return
-        val epoch = bumpPushTokenEpoch(appContext, tenantId)
+        // Check the logout tombstone and allocate the registration epoch as one
+        // atomic transition; otherwise logout can be overtaken between the two.
+        val epoch = synchronized(pushTokenEpochLock) {
+            if (isFcmLogoutPending(appContext, tenantId)) return
+            bumpPushTokenEpoch(appContext, tenantId)
+        }
         try {
             FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
                 if (task.isSuccessful) {
@@ -1384,7 +1388,7 @@ object ReceptionistApi {
                 return@withLock
             }
             val body = gson.toJson(mapOf("token" to fcmToken, "platform" to "android"))
-            authedExecute(context) { tid ->
+            authedExecute(context, allowStaleRecovery = false) { tid ->
                 if (tid != tenantId) throw IllegalStateException("Receptionist tenant changed during token registration.")
                 authedRequestBuilder(context, "api/tenants/$tid/push-token")
                     .post(jsonBody(body)).build()
@@ -1403,8 +1407,12 @@ object ReceptionistApi {
         val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
         val tenantKey = getApiKey(appContext)?.takeIf { it.isNotBlank() } ?: return
         val bearer = loginToken(appContext)
-        val epoch = bumpPushTokenEpoch(appContext, tenantId)
-        prefs(appContext).edit().putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true).apply()
+        // Advance the epoch and set the tombstone atomically with registration.
+        val epoch = synchronized(pushTokenEpochLock) {
+            val next = bumpPushTokenEpoch(appContext, tenantId)
+            prefs(appContext).edit().putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true).apply()
+            next
+        }
         try {
             FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
                 val token = if (task.isSuccessful) task.result else null
