@@ -700,19 +700,16 @@ class ReceptionistTabFragment : TabFragment() {
                 }
                 val secret = subscription.paymentIntentClientSecret
                     ?: throw IllegalStateException("Stripe did not return a PaymentIntent client secret.")
-                if (subscription.customerId.isBlank() || subscription.ephemeralKeySecret.isNullOrBlank()) {
-                    throw IllegalStateException("Stripe customer details are incomplete.")
-                }
                 PaymentConfiguration.init(ctx, BuildConfig.STRIPE_PUBLISHABLE_KEY)
                 pendingSubscriptionPlan = plan
                 pendingNativeSubscription = subscription
-                receptionistPaymentSheet?.presentWithPaymentIntent(
-                    secret,
-                    PaymentSheet.Configuration(
-                        "ServiceApp",
-                        PaymentSheet.CustomerConfiguration(subscription.customerId, subscription.ephemeralKeySecret)
-                    )
-                ) ?: throw IllegalStateException("Stripe PaymentSheet is not ready.")
+                val configuration = PaymentSheet.Configuration.Builder("ServiceApp").apply {
+                    if (subscription.customerId.isNotBlank() && !subscription.ephemeralKeySecret.isNullOrBlank()) {
+                        customer(PaymentSheet.CustomerConfiguration(subscription.customerId, subscription.ephemeralKeySecret))
+                    }
+                }.build()
+                receptionistPaymentSheet?.presentWithPaymentIntent(secret, configuration)
+                    ?: throw IllegalStateException("Stripe PaymentSheet is not ready.")
             } catch (e: Exception) {
                 Toast.makeText(ctx, "Stripe checkout failed: ${e.message}", Toast.LENGTH_LONG).show()
             }
