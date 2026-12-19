@@ -153,6 +153,24 @@ class ReceptionistApiTest {
     }
 
     @Test
+    fun backendVoiceCatalogAndForwardingVerificationDeserialize() {
+        val voices = gson.fromJson(
+            """[{"id":"Aoede","name":"Sofia (Aoede) — Warm & Natural","gender":"female","style":"warm","languages":["pt-BR","en-US"]}]""",
+            object : com.google.gson.reflect.TypeToken<List<ReceptionistApi.VoiceOption>>() {}.type
+        ) as List<ReceptionistApi.VoiceOption>
+        assertEquals(1, voices.size)
+        assertEquals("Aoede", voices.first().id)
+        assertEquals("Sofia (Aoede) — Warm & Natural", voices.first().name)
+        assertTrue(voices.first().languages.contains("pt-BR"))
+
+        val verification = gson.fromJson(
+            """{"verified":true}""",
+            ReceptionistApi.ForwardingVerification::class.java
+        )
+        assertTrue(verification.verified)
+    }
+
+    @Test
     fun brazilianTaxIdValidationSupportsCpfAndCnpjChecksums() {
         assertEquals("52998224725", ReceptionistApi.normalizeBrazilianTaxId("529.982.247-25"))
         assertEquals("11222333000181", ReceptionistApi.normalizeBrazilianTaxId("11.222.333/0001-81"))
