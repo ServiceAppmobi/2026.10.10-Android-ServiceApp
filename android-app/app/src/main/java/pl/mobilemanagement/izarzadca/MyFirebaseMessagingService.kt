@@ -11,6 +11,7 @@ import androidx.core.app.NotificationCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import pl.mobilemanagement.izarzadca.tabs.MainActivity
+import pl.mobilemanagement.izarzadca.receptionist.ReceptionistApi
 import java.util.Locale
 
 /**
@@ -88,6 +89,9 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             if (component != null && component.provideTokenDataSource().hasToken()) {
                 component.provideNotificationRegisterService().register(true, null)
             }
+            // AI Receptionist has its own tenant-scoped push subscription
+            // in addition to the app-wide device registration.
+            ReceptionistApi.registerCurrentFcmToken(applicationContext)
         } catch (error: Exception) {
             // A later authenticated app start will retry registration.
             android.util.Log.e("ServiceAppFCM", "Unable to register refreshed FCM token", error)
