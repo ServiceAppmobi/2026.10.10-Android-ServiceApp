@@ -114,6 +114,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     public MainActivityViewModel viewModel;
 
     private Fragment selectedTab;
+    private Intent pendingNotificationIntent;
 
     private MediaPlayer adsViewMediaPlayer;
 
@@ -185,6 +186,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             actionBar.setHomeAsUpIndicator(R.drawable.arror_blue);
         }
 
+        pendingNotificationIntent = hasNotificationPayload(getIntent()) ? getIntent() : null;
         observe(savedInstanceState);
 
         viewModel.loginIntercom();
@@ -305,6 +307,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 bottom.getMenu().getItem(4).setVisible(Boolean.TRUE.equals(enabled));
             }
         });
+        viewModel.getAiReceptionistLoaded().observe(this, loaded -> tryRoutePendingNotification());
         viewModel.isProfessional().observe(this, isProfessional -> {
             navigationView.getMenu().findItem(R.id.files).setVisible(isProfessional);
         });
@@ -553,14 +556,37 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                     bottom.setSelectedItemId(R.id.home);
                 break;
         }
-        if (Objects.equals(getIntent().getStringExtra(MyFirebaseMessagingService.ALERT), "6")) {
-            openItemInDrawer('a', false);
-        }
-        routeNotificationIntent(getIntent());
+        tryRoutePendingNotification();
+    }
+
+    private boolean hasNotificationPayload(Intent intent) {
+        if (intent == null || intent.getExtras() == null) return false;
+        Bundle extras = intent.getExtras();
+        return extras.containsKey(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE)
+                || extras.containsKey(MyFirebaseMessagingService.ALERT)
+                || extras.containsKey("ProviderServicePending")
+                || extras.containsKey("ClientServiceAccepted")
+                || extras.containsKey("ProviderServiceClosed")
+                || extras.containsKey("ProviderServiceRating")
+                || extras.containsKey("ServicePromotion");
+    }
+
+    private void tryRoutePendingNotification() {
+        if (pendingNotificationIntent == null || bottom == null || viewModel == null) return;
+        if (viewModel.getUserType().getValue() == null
+                || !Boolean.TRUE.equals(viewModel.getAiReceptionistLoaded().getValue())) return;
+        Intent intent = pendingNotificationIntent;
+        pendingNotificationIntent = null;
+        routeNotificationIntent(intent);
     }
 
     private void routeNotificationIntent(Intent intent) {
         if (intent == null || bottom == null) return;
+        if (Objects.equals(intent.getStringExtra(MyFirebaseMessagingService.ALERT), "6")) {
+            openItemInDrawer('a', false);
+            intent.removeExtra(MyFirebaseMessagingService.ALERT);
+            return;
+        }
         String rawType = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE);
         if (rawType == null || rawType.trim().isEmpty()) {
             // FCM's system tray path forwards data keys directly to the launch intent
@@ -631,7 +657,10 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        routeNotificationIntent(intent);
+        if (hasNotificationPayload(intent)) {
+            pendingNotificationIntent = intent;
+            tryRoutePendingNotification();
+        }
     }
 
     public void setToolbarVisibility(boolean visibility) {
