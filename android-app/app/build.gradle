@@ -46,9 +46,9 @@ android {
         versionName versions.name
         multiDexEnabled true
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        // https://api-mobile-ca.propertiesplatform.com/api/
+        // All Android variants use the existing shared EU WebService.
         // http://localhost:58291/api/
-        buildConfigField "String", "BASE_URL", "\"https://api-mobile-ca.propertiesplatform.com/api/\""
+        buildConfigField "String", "BASE_URL", "\"https://api-mobile-eu.propertiesplatform.com/api/\""
     }
 
     buildTypes {
@@ -65,12 +65,12 @@ android {
 
     productFlavors {
         staging {
-            buildConfigField 'String', 'BASE_URL', "\"http://propertiesplatformmobile-test.ca-central-1.elasticbeanstalk.com/api/\""
+            buildConfigField 'String', 'BASE_URL', "\"https://api-mobile-eu.propertiesplatform.com/api/\""
             buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_test_51RaEuqR4EpCnJRTWAap0lUZdnMrXcp3J9WvlrKOdPEaTe16r6cduoSQOmBo7FKtDVnNdLhXW1Gr24vscZGuYyaHF00vVrbBnvj\""
         }
 
         production {
-            buildConfigField 'String', 'BASE_URL', "\"https://api-mobile-ca.propertiesplatform.com/api/\""
+            buildConfigField 'String', 'BASE_URL', "\"https://api-mobile-eu.propertiesplatform.com/api/\""
             buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_live_51RaEuhJfsGTuLiItehzBCpSwFQdwaoWEFfOnGPk3CpTU6kHYWvqjLy9e2K3rkqTYAroKWsQJ7dIwn2OfeAcZWdN800B3Lk9vDF\""
         }
     }
