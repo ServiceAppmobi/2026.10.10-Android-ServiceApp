@@ -467,25 +467,28 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
         form.addView(name);
         form.addView(email);
         form.addView(taxId);
-        new AlertDialog.Builder(requireContext())
+        AlertDialog dialog = new AlertDialog.Builder(requireContext())
                 .setTitle("Dane do płatności PIX")
                 .setMessage("Podaj dane płatnika, aby wygenerować kod PIX.")
                 .setView(form)
-                .setPositiveButton("Generuj QR", (dialog, which) -> {
-                    String payerName = name.getText().toString().trim();
-                    String payerEmail = email.getText().toString().trim();
-                    String normalizedTaxId = normalizeBrazilianTaxId(taxId.getText().toString());
-                    if (payerName.isEmpty() || !android.util.Patterns.EMAIL_ADDRESS.matcher(payerEmail).matches() || normalizedTaxId == null) {
-                        Toast.makeText(requireContext(), "Wprowadź poprawne imię, e-mail i CPF/CNPJ.", Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    createAcceptancePix(payerName, payerEmail, normalizedTaxId);
-                })
-                .setNeutralButton("Zapłać kartą", (dialog, which) -> {
+                .setPositiveButton("Generuj QR", null)
+                .setNeutralButton("Zapłać kartą", (d, which) -> {
                     if (currentAcceptanceCheckout != null) presentAcceptanceCard(currentAcceptanceCheckout);
                 })
-                .setNegativeButton("Anuluj", (dialog, which) -> cancelAcceptancePayment())
-                .show();
+                .setNegativeButton("Anuluj", (d, which) -> cancelAcceptancePayment())
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String payerName = name.getText().toString().trim();
+            String payerEmail = email.getText().toString().trim();
+            String normalizedTaxId = normalizeBrazilianTaxId(taxId.getText().toString());
+            if (payerName.isEmpty() || !android.util.Patterns.EMAIL_ADDRESS.matcher(payerEmail).matches() || normalizedTaxId == null) {
+                Toast.makeText(requireContext(), "Wprowadź poprawne imię, e-mail i CPF/CNPJ.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            dialog.dismiss();
+            createAcceptancePix(payerName, payerEmail, normalizedTaxId);
+        }));
+        dialog.show();
     }
 
     private String normalizeBrazilianTaxId(String raw) {
