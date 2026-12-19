@@ -1225,8 +1225,7 @@ object ReceptionistApi {
             timeZone = java.util.TimeZone.getTimeZone("UTC")
         }.format(java.util.Date(sinceMillis))
         authedExecute(context) { tid ->
-            val url = "${getBaseUrl(context)}/api/tenants/$"+"tid/forwarding/verify?since=${android.net.Uri.encode(iso)}"
-            authedRequestBuilder(context, "api/tenants/$"+"tid/forwarding/verify?since=${android.net.Uri.encode(iso)}")
+            authedRequestBuilder(context, "api/tenants/$tid/forwarding/verify?since=${android.net.Uri.encode(iso)}")
                 .get().build()
         }.use { resp ->
             if (!resp.isSuccessful) return@withContext false
