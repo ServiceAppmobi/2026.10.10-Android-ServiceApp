@@ -97,6 +97,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
 
     private String selectedOrderId;
     private String selectedAcceptanceId;
+    private ProviderOrdersApi.AcceptanceCheckoutResponse currentAcceptanceCheckout;
     private AlertDialog pixDialog;
     private String currentPixCode;
     private boolean verifyingPix;
@@ -394,6 +395,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                         completeAcceptance();
                         return;
                     }
+                    currentAcceptanceCheckout = checkout;
                     selectedAcceptanceId = checkout.resolvedAcceptanceId();
                     if (selectedAcceptanceId == null || selectedAcceptanceId.isEmpty()) {
                         ApiErrorDialogHelper.show(getContext(), new IllegalStateException("Missing acceptance ID from checkout."));
@@ -480,14 +482,11 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                     }
                     createAcceptancePix(payerName, payerEmail, normalizedTaxId);
                 })
-                .setNegativeButton("Wróć", (dialog, which) -> showPixOrCardChoiceAgain())
+                .setNeutralButton("Zapłać kartą", (dialog, which) -> {
+                    if (currentAcceptanceCheckout != null) presentAcceptanceCard(currentAcceptanceCheckout);
+                })
+                .setNegativeButton("Anuluj", (dialog, which) -> cancelAcceptancePayment())
                 .show();
-    }
-
-    private void showPixOrCardChoiceAgain() {
-        // The user can reopen the payment choice without losing the pending acceptance.
-        // Card checkout is requested again from the same backend acceptance session.
-        Toast.makeText(requireContext(), "Możesz ponownie wybrać metodę płatności.", Toast.LENGTH_SHORT).show();
     }
 
     private String normalizeBrazilianTaxId(String raw) {
