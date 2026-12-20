@@ -1,69 +1,247 @@
 package pl.mobilemanagement.izarzadca
 
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import pl.mobilemanagement.izarzadca.tabs.MainActivity
+import java.util.Locale
 
-
+/**
+ * ServiceApp notification delivery.
+ *
+ * Keeps the existing FCM registration contract and mirrors the iOS notification
+ * categories, foreground banner event, deduplication and tap payload routing.
+ */
 class MyFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
 
-        val alert = message.data[ALERT]
+        val payload = HashMap<String, String>()
+        payload.putAll(message.data)
+        message.messageId?.let { payload.putIfAbsent("messageId", it) }
 
-        val intent = Intent(this, MainActivity::class.java).apply {
-            putExtra(ALERT, alert)
+        val rawTitle = message.notification?.title
+            ?: first(payload, "title", "Title")
+        val rawBody = message.notification?.body
+            ?: first(payload, "body", "message", "Body", "Message")
+
+        val type = normalizedType(payload)
+        if (!shouldPresent(payload, type)) return
+
+        val resolved = resolveContent(payload, type, rawTitle, rawBody)
+        if (resolved.first.isBlank() && resolved.second.isBlank()) return
+
+        val notificationId = stableNotificationId(payload, type)
+        val tapIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(ALERT, payload["alert"] ?: payload["Alert"])
+            putExtra(EXTRA_NOTIFICATION_TYPE, type)
+            putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+            putExtra(EXTRA_NOTIFICATION_PAYLOAD, payload)
         }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+        val pendingIntent = PendingIntent.getActivity(this, notificationId, tapIntent, pendingFlags)
 
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
+        val channelId = channelFor(type)
+        ensureChannels()
+        val builder = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(resolved.first.ifBlank { getString(R.string.app_name) })
+            .setContentText(resolved.second)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(resolved.second))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setColor(ContextCompat.getColor(this, R.color.colorPrimary))
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .setGroup(NOTIFICATION_GROUP)
+            .setOnlyAlertOnce(false)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+
+        NotificationManagerCompat.from(this).notify(notificationId, builder.build())
+
+        // iOS displays the matching Premium Blue banner while the app is active.
+        val foreground = Intent(ACTION_IN_APP_NOTIFICATION).setPackage(packageName).apply {
+            putExtra(EXTRA_TITLE, resolved.first.ifBlank { getString(R.string.app_name) })
+            putExtra(EXTRA_BODY, resolved.second)
+            putExtra(EXTRA_NOTIFICATION_TYPE, type)
+            putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+            putExtra(EXTRA_NOTIFICATION_PAYLOAD, payload)
         }
-        val pendingIntent = PendingIntent.getActivity(this, 0, intent, flags)
-
-        message.notification?.let {
-            val notification = NotificationCompat.Builder(this, DEFAULT_CHANNEL_ID)
-                    .setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle(it.title)
-                    .setContentText(it.body)
-                    .setPriority(Notification.PRIORITY_HIGH)
-                    .setContentIntent(pendingIntent)
-                    .setAutoCancel(true)
-                    .build()
-
-            val notificationId = message.messageId?.hashCode() ?: 1
-            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(notificationId, notification)
-        }
+        sendBroadcast(foreground)
     }
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
+        // Device-token registration remains owned by NotificationRegisterService,
+        // which is invoked by MainActivity and preserves the existing backend API.
     }
 
-    companion object {
-        private const val TAG = "MyFirebaseMessagingServ"
-        private const val DEFAULT_CHANNEL_ID = "default_channel"
-        private const val DEFAULT_CHANNEL_NAME = "notifications"
-        const val ALERT = "alert"
+    private fun shouldPresent(data: Map<String, String>, type: String): Boolean {
+        val prefs = getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        val isInvite = type == "whatsappinvite" || type == "whatsapp_invite"
+        val token = prefs.getString("token", null)
+        if (!isInvite && (token.isNullOrBlank() || token == "null")) return false
 
-        @JvmStatic
-        fun createNotificationChannel(context: Context) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val channel = NotificationChannel(DEFAULT_CHANNEL_ID, DEFAULT_CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH)
-                (context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+        val accountType = prefs.getString("account_type", "") ?: ""
+        val providerOnly = type in setOf(
+            "geofence_demand", "demand", "newenquiry", "new_enquiry",
+            "promotionreminder", "promotion_reminder"
+        )
+        if (providerOnly && !accountType.contains(PROVIDER_ID)) return false
+
+        val messageId = first(data, "messageId", "notificationId", "gcm.message_id")
+        val orderId = first(data, "orderId", "serviceRequestId", "id", "OrderId")
+        val stage = first(data, "stage", "radiusMeters", "distanceMeters", "Stage").lowercase(Locale.ROOT)
+        val arrival = type == "geofence_arrival" || type == "arrival"
+        val seen = prefs.getStringSet(KEY_SEEN, emptySet())?.toMutableSet() ?: mutableSetOf()
+
+        if (arrival && orderId.isNotBlank()) {
+            val is200 = stage == "200" || stage.contains("200m") || stage == "arrived"
+            val is2000 = stage == "2000" || stage.contains("2000") || stage.contains("approaching")
+            val shown200 = prefs.getStringSet(KEY_ARRIVAL_200, emptySet()) ?: emptySet()
+            if (is2000 && orderId in shown200) return false
+            val key = "arrival_${orderId}_${if (is200) "200" else if (is2000) "2000" else stage}"
+            if (!seen.add(key)) return false
+            if (is200) {
+                val updated = shown200.toMutableSet().apply { add(orderId) }.takeLast(80).toSet()
+                prefs.edit().putStringSet(KEY_ARRIVAL_200, updated).apply()
+                val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+                manager.cancel(stableId("arrival_${orderId}_2000"))
             }
+        }
+        if (messageId.isNotBlank() && !seen.add("msg_$messageId")) return false
+        prefs.edit().putStringSet(KEY_SEEN, seen.takeLast(120).toSet()).apply()
+        return true
+    }
+
+    private fun resolveContent(
+        data: Map<String, String>,
+        type: String,
+        suppliedTitle: String,
+        suppliedBody: String
+    ): Pair<String, String> {
+        val title = suppliedTitle.ifBlank {
+            when (type) {
+                "geofence_arrival", "arrival" -> getString(R.string.notif_arrival_title)
+                "geofence_demand", "demand" -> getString(R.string.notif_demand_title)
+                "servicepromotion", "service_promotion", "partner_proximity" -> getString(R.string.notif_promo_title)
+                "promotionreminder", "promotion_reminder" -> getString(R.string.notif_promo_reminder_title)
+                "savedsearchavailable", "saved_search_available" -> getString(R.string.notif_saved_search_title)
+                "newenquiry", "new_enquiry" -> getString(R.string.notif_new_enquiry_title)
+                "orderaccepted", "order_accepted" -> getString(R.string.notif_order_accepted_title)
+                "ordercompleted", "order_completed" -> getString(R.string.notif_order_completed_title)
+                "orderexpired", "order_expired" -> getString(R.string.notif_order_expired_title)
+                "servicecalendarreminder", "calendar_reminder" -> getString(R.string.notif_calendar_title)
+                "whatsappinvite", "whatsapp_invite" -> getString(R.string.notif_whatsapp_title)
+                else -> getString(R.string.app_name)
+            }
+        }
+        val body = suppliedBody.ifBlank {
+            when (type) {
+                "geofence_arrival", "arrival" -> getString(R.string.notif_arrival_body)
+                "geofence_demand", "demand" -> getString(R.string.notif_demand_body, first(data, "openRequestsCount", "count", "requestsCount").ifBlank { "1+" })
+                "promotionreminder", "promotion_reminder" -> getString(R.string.notif_promo_reminder_body)
+                "savedsearchavailable", "saved_search_available" -> getString(R.string.notif_saved_search_body, first(data, "serviceName", "service", "ServiceName").ifBlank { "ServiceApp" })
+                else -> ""
+            }
+        }
+        return title to body
+    }
+
+    private fun normalizedType(data: Map<String, String>): String =
+        first(data, "type", "Type", "notificationType", "NotificationType", "eventType", "action")
+            .trim().lowercase(Locale.ROOT)
+
+    private fun first(data: Map<String, String>, vararg keys: String): String =
+        keys.firstNotNullOfOrNull { key -> data[key]?.takeIf { it.isNotBlank() } }.orEmpty()
+
+    private fun channelFor(type: String): String = when (type) {
+        "geofence_arrival", "arrival", "arrival_wakeup" -> CHANNEL_ARRIVAL
+        "geofence_demand", "demand" -> CHANNEL_DEMAND
+        "servicepromotion", "service_promotion", "promotionreminder", "promotion_reminder" -> CHANNEL_PROMOTIONS
+        "savedsearchavailable", "saved_search_available" -> CHANNEL_SAVED_SEARCH
+        "servicecalendarreminder", "calendar_reminder" -> CHANNEL_CALENDAR
+        "whatsappinvite", "whatsapp_invite" -> CHANNEL_SOCIAL
+        else -> CHANNEL_ORDERS
+    }
+
+    private fun stableNotificationId(data: Map<String, String>, type: String): Int {
+        val orderId = first(data, "orderId", "serviceRequestId", "id", "OrderId")
+        val stage = first(data, "stage", "radiusMeters", "distanceMeters", "Stage")
+        val key = if ((type == "geofence_arrival" || type == "arrival") && orderId.isNotBlank()) {
+            val is200 = stage == "200" || stage.contains("200m", true) || stage.equals("arrived", true)
+            "arrival_${orderId}_${if (is200) "200" else "2000"}"
+        } else {
+            first(data, "messageId", "notificationId", "gcm.message_id").ifBlank { "$type:${data.hashCode()}" }
+        }
+        return stableId(key)
+    }
+
+    private fun stableId(value: String): Int = value.hashCode().let { if (it == 0) 1 else it }
+
+    private fun ensureChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        val channels = listOf(
+            NotificationChannel(CHANNEL_ARRIVAL, getString(R.string.notif_channel_arrival), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL_DEMAND, getString(R.string.notif_channel_demand), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL_ORDERS, getString(R.string.notif_channel_orders), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL_PROMOTIONS, getString(R.string.notif_channel_promotions), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CHANNEL_SAVED_SEARCH, getString(R.string.notif_channel_saved_search), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL_CALENDAR, getString(R.string.notif_channel_calendar), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL_SOCIAL, getString(R.string.notif_channel_social), NotificationManager.IMPORTANCE_DEFAULT)
+        )
+        channels.forEach { channel ->
+            channel.enableVibration(true)
+            channel.enableLights(true)
+            channel.lightColor = 0xFF3F9CFF.toInt()
+            manager.createNotificationChannel(channel)
         }
     }
 
+    companion object {
+        const val ALERT = "alert"
+        const val ACTION_IN_APP_NOTIFICATION = "pl.mobilemanagement.izarzadca.ACTION_IN_APP_NOTIFICATION"
+        const val EXTRA_TITLE = "serviceapp.notification.title"
+        const val EXTRA_BODY = "serviceapp.notification.body"
+        const val EXTRA_NOTIFICATION_TYPE = "serviceapp.notification.type"
+        const val EXTRA_NOTIFICATION_ID = "serviceapp.notification.id"
+        const val EXTRA_NOTIFICATION_PAYLOAD = "serviceapp.notification.payload"
+
+        private const val PREFERENCES_NAME = "izarzadca_preference"
+        private const val PROVIDER_ID = "100000006"
+        private const val KEY_SEEN = "serviceapp_seen_notification_ids"
+        private const val KEY_ARRIVAL_200 = "serviceapp_arrival_200_shown"
+        private const val NOTIFICATION_GROUP = "serviceapp_notifications"
+        private const val CHANNEL_ARRIVAL = "serviceapp_arrival"
+        private const val CHANNEL_DEMAND = "serviceapp_demand"
+        private const val CHANNEL_ORDERS = "serviceapp_orders"
+        private const val CHANNEL_PROMOTIONS = "serviceapp_promotions"
+        private const val CHANNEL_SAVED_SEARCH = "serviceapp_saved_search"
+        private const val CHANNEL_CALENDAR = "serviceapp_calendar"
+        private const val CHANNEL_SOCIAL = "serviceapp_social"
+
+        @JvmStatic
+        fun createNotificationChannel(context: Context) {
+            (context as? MyFirebaseMessagingService)?.ensureChannels()
+                ?: run {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        val channel = NotificationChannel(CHANNEL_ORDERS, context.getString(R.string.notif_channel_orders), NotificationManager.IMPORTANCE_HIGH)
+                        manager.createNotificationChannel(channel)
+                    }
+                }
+        }
+    }
 }
