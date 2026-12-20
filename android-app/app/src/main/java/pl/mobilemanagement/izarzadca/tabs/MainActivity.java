@@ -4,6 +4,17 @@ import pl.mobilemanagement.izarzadca.presupuesto.PresupuestoFragment;
 import pl.mobilemanagement.izarzadca.receptionist.ReceptionistTabFragment;
 import android.Manifest;
 import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.MediaPlayer;
@@ -118,6 +129,15 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     private MediaPlayer adsViewMediaPlayer;
 
     private EarthlyLoadingDialog earthlyDialog;
+    private View activeNotificationBanner;
+    private final Handler notificationBannerHandler = new Handler(Looper.getMainLooper());
+    private Runnable dismissNotificationBanner;
+    private boolean notificationReceiverRegistered = false;
+    private final BroadcastReceiver notificationReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            showPremiumBlueNotificationBanner(intent);
+        }
+    };
 
     public static void startActivity(Context context, TabToMove tabToMove) {
         Intent startIntent = new Intent(context, MainActivity.class);
@@ -252,6 +272,37 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         {
             ActivityCompat.requestPermissions(this, new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
         }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!notificationReceiverRegistered) {
+            IntentFilter filter = new IntentFilter(MyFirebaseMessagingService.ACTION_IN_APP_NOTIFICATION);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(notificationReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(notificationReceiver, filter);
+            }
+            notificationReceiverRegistered = true;
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (notificationReceiverRegistered) {
+            unregisterReceiver(notificationReceiver);
+            notificationReceiverRegistered = false;
+        }
+        dismissPremiumBlueNotificationBanner();
+        super.onStop();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        routeNotificationIntent(intent);
     }
 
     @Override
@@ -555,6 +606,167 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         }
         if (Objects.equals(getIntent().getStringExtra(MyFirebaseMessagingService.ALERT), "6")) {
             openItemInDrawer('a', false);
+        }
+    }
+
+    private int notificationDp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void showPremiumBlueNotificationBanner(Intent source) {
+        if (source == null || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return;
+        String title = source.getStringExtra(MyFirebaseMessagingService.EXTRA_TITLE);
+        String body = source.getStringExtra(MyFirebaseMessagingService.EXTRA_BODY);
+        if ((title == null || title.isEmpty()) && (body == null || body.isEmpty())) return;
+        FrameLayout root = findViewById(android.R.id.content);
+        if (root == null) return;
+        dismissPremiumBlueNotificationBanner();
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(notificationDp(16), notificationDp(14), notificationDp(16), notificationDp(14));
+        GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.rgb(11, 22, 48), Color.rgb(19, 42, 78), Color.rgb(8, 24, 54)});
+        background.setCornerRadius(notificationDp(18));
+        background.setStroke(notificationDp(1), Color.rgb(0, 198, 255));
+        card.setBackground(background);
+        card.setElevation(notificationDp(14));
+        card.setAlpha(0f);
+        card.setTranslationY(-notificationDp(110));
+
+        TextView logo = new TextView(this);
+        logo.setText("⬡");
+        logo.setTextColor(Color.rgb(0, 198, 255));
+        logo.setTextSize(30);
+        logo.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(notificationDp(42), notificationDp(48));
+        logoParams.rightMargin = notificationDp(12);
+        card.addView(logo, logoParams);
+
+        LinearLayout copy = new LinearLayout(this);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading = new TextView(this);
+        heading.setText(title == null || title.isEmpty() ? getString(R.string.app_name) : title);
+        heading.setTextColor(Color.WHITE);
+        heading.setTextSize(14);
+        heading.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_bold));
+        heading.setMaxLines(1);
+        heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        copy.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView message = new TextView(this);
+        message.setText(body == null ? "" : body);
+        message.setTextColor(Color.rgb(220, 232, 247));
+        message.setTextSize(12);
+        message.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_regular));
+        message.setMaxLines(2);
+        message.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(-1, -2);
+        messageParams.topMargin = notificationDp(3);
+        copy.addView(message, messageParams);
+        card.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        params.leftMargin = notificationDp(14);
+        params.rightMargin = notificationDp(14);
+        params.topMargin = notificationDp(8);
+        root.addView(card, params);
+        activeNotificationBanner = card;
+        card.animate().alpha(1f).translationY(0).setDuration(360).start();
+
+        card.setOnClickListener(v -> {
+            dismissPremiumBlueNotificationBanner();
+            routeNotificationIntent(source);
+        });
+        card.setOnTouchListener(new View.OnTouchListener() {
+            private float downY;
+            @Override public boolean onTouch(View view, MotionEvent event) {
+                if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                    downY = event.getRawY();
+                    return false;
+                }
+                if (event.getAction() == MotionEvent.ACTION_UP && downY - event.getRawY() > notificationDp(36)) {
+                    dismissPremiumBlueNotificationBanner();
+                    return true;
+                }
+                return false;
+            }
+        });
+        dismissNotificationBanner = this::dismissPremiumBlueNotificationBanner;
+        notificationBannerHandler.postDelayed(dismissNotificationBanner, 5000);
+    }
+
+    private void dismissPremiumBlueNotificationBanner() {
+        if (dismissNotificationBanner != null) {
+            notificationBannerHandler.removeCallbacks(dismissNotificationBanner);
+            dismissNotificationBanner = null;
+        }
+        if (activeNotificationBanner != null) {
+            View banner = activeNotificationBanner;
+            activeNotificationBanner = null;
+            banner.animate().alpha(0f).translationY(-notificationDp(60)).setDuration(220)
+                    .withEndAction(() -> {
+                        if (banner.getParent() instanceof ViewGroup) {
+                            ((ViewGroup) banner.getParent()).removeView(banner);
+                        }
+                    }).start();
+        }
+    }
+
+    private void routeNotificationIntent(Intent source) {
+        if (source == null || bottom == null) return;
+        String type = source.getStringExtra(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE);
+        if (type == null) type = "";
+        type = type.toLowerCase(java.util.Locale.ROOT);
+        if ("6".equals(source.getStringExtra(MyFirebaseMessagingService.ALERT))) {
+            openItemInDrawer('a', false);
+            return;
+        }
+        switch (type) {
+            case "geofence_arrival":
+            case "arrival":
+            case "arrival_wakeup":
+            case "orderaccepted":
+            case "order_accepted":
+            case "ordercompleted":
+            case "order_completed":
+            case "orderexpired":
+            case "order_expired":
+            case "servicecalendarreminder":
+            case "calendar_reminder":
+                bottom.setSelectedItemId(R.id.orders);
+                break;
+            case "newenquiry":
+            case "new_enquiry":
+            case "geofence_demand":
+            case "demand":
+                bottom.setSelectedItemId(R.id.my_services);
+                break;
+            case "servicepromotion":
+            case "service_promotion":
+            case "partner_proximity":
+            case "savedsearchavailable":
+            case "saved_search_available":
+                bottom.setSelectedItemId(R.id.request);
+                break;
+            case "receptionist":
+            case "receptionist_call":
+            case "receptionistcall":
+            case "ai_receptionist":
+            case "new_call":
+            case "missed_call":
+                if (bottom.getMenu().findItem(R.id.receptionist) != null
+                        && bottom.getMenu().findItem(R.id.receptionist).isVisible()) {
+                    bottom.setSelectedItemId(R.id.receptionist);
+                }
+                break;
+            default:
+                break;
         }
     }
 
