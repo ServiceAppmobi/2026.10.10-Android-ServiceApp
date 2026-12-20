@@ -2,6 +2,7 @@ package pl.mobilemanagement.izarzadca.tabs.profile.promote;
 
 import android.content.Context;
 import android.content.Intent;
+import android.app.Activity;
 import android.os.Bundle;
 import android.view.MenuItem;
 import android.widget.ArrayAdapter;
@@ -260,8 +261,15 @@ public class PromoteServiceActivity extends AppCompatActivity {
             return;
         }
         if ("brl".equalsIgnoreCase(quoteCurrency)) {
-            updatePayButton();
-            showMessage("Płatność PIX dla promocji wymaga jeszcze integracji ekranu QR w Androidzie. Kampania nie została opłacona.");
+            if (campaignId == null || campaignId.isEmpty()) {
+                updatePayButton();
+                showMessage(getString(R.string.promotion_error_generic));
+                return;
+            }
+            PromotionPixActivity.startForResult(this, campaignId,
+                    profile == null ? "" : profile.companyName,
+                    profile == null ? "" : profile.email,
+                    profile == null ? "" : profile.nip);
             return;
         }
         if (paymentIntentClientSecret == null || paymentIntentClientSecret.isEmpty()) {
@@ -299,7 +307,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         }
     }
 
-    private void verifyCampaign() {
+    @Override\n    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {\n        super.onActivityResult(requestCode, resultCode, data);\n        if (requestCode == PromotionPixActivity.REQUEST_CODE) {\n            if (resultCode == Activity.RESULT_OK) verifyCampaign();\n            else { cancelCampaign(); updatePayButton(); }\n        }\n    }\n\n    private void verifyCampaign() {
         if (campaignId == null || campaignId.isEmpty()) {
             showMessage(getString(R.string.promotion_error_generic));
             return;
