@@ -61,6 +61,7 @@ import pl.mobilemanagement.izarzadca.MyFirebaseMessagingService;
 import pl.mobilemanagement.izarzadca.R;
 import pl.mobilemanagement.izarzadca.common.BackHandlerInterface;
 import pl.mobilemanagement.izarzadca.common.invite.InviteFriendActivity;
+import pl.mobilemanagement.izarzadca.common.notification.ServiceAppCalendarReminderReceiver;
 import pl.mobilemanagement.izarzadca.common.invite.contact.InviteType;
 import pl.mobilemanagement.izarzadca.common.di.DaggerViewModelFactory;
 import pl.mobilemanagement.izarzadca.common.notification.api.NotificationRegisterService;
@@ -263,7 +264,13 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         return false;
     }
 
+    private void clearNotificationSessionState() {
+        ServiceAppCalendarReminderReceiver.clearAll(this);
+        MyFirebaseMessagingService.clearSessionNotificationState(this);
+    }
+
     private void logout() {
+        clearNotificationSessionState();
         Intercom.client().logout();
         logoutService.clearPersonalData();
         LoginOrRegisterActivity.startOnTop(this);
@@ -413,6 +420,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void unregisterAndLogout() {
+        clearNotificationSessionState();
         notificationRegisterService.register(false, new Action0() {
             @Override
             public void call() {
