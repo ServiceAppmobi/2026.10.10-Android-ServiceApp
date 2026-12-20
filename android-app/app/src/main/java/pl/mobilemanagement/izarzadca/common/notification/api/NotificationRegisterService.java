@@ -102,6 +102,19 @@ public class NotificationRegisterService {
         return logoutPending && previousFingerprint != null && previousFingerprint.equals(currentFingerprint);
     }
 
+    /** Detect an interrupted logout before MainActivity exposes the signed-in UI. */
+    public static boolean hasPendingLogoutForSession(Context context, String accessToken) {
+        if (accessToken == null || accessToken.trim().isEmpty()) return false;
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            android.content.SharedPreferences preferences = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
+            return shouldBlockAuthenticatedSession(
+                    preferences.getBoolean(KEY_LOGOUT_PENDING, false),
+                    preferences.getString(KEY_ACTIVE_SESSION_FINGERPRINT, null),
+                    fingerprint(accessToken));
+        }
+    }
+
     private static String fingerprint(String token) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
