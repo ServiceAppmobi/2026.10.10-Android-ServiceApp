@@ -53,6 +53,7 @@ object ReceptionistApi {
     private const val KEY_GOOGLE_CALENDAR_CONNECTED = "google_calendar_connected"
     private const val KEY_FCM_EPOCH_PREFIX = "fcm_registration_epoch_"
     private const val KEY_FCM_LOGOUT_PENDING_PREFIX = "fcm_logout_pending_"
+    private const val KEY_FCM_REGISTERED_TOKEN_PREFIX = "fcm_registered_token_"
     private const val KEY_SESSION_GENERATION = "auth_session_generation"
 
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
@@ -1460,7 +1461,13 @@ object ReceptionistApi {
                 if (tid != tenantId) throw IllegalStateException("Receptionist tenant changed during token registration.")
                 authedRequestBuilder(context, "api/tenants/$tid/push-token")
                     .post(jsonBody(body)).build()
-            }.close()
+            }.use { response ->
+                if (!response.isSuccessful) throw httpError(response)
+                // Persist only the exact token confirmed by the server.
+                prefs(context).edit()
+                    .putString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, fcmToken)
+                    .apply()
+            }
         }
     }
 
@@ -1475,37 +1482,39 @@ object ReceptionistApi {
         val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
         val tenantKey = getApiKey(appContext)?.takeIf { it.isNotBlank() } ?: return
         val bearer = loginToken(appContext)
-        // Advance the epoch and set the tombstone atomically with registration.
         val epoch = synchronized(pushTokenEpochLock) {
             val next = bumpPushTokenEpoch(appContext, tenantId)
             prefs(appContext).edit().putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true).apply()
             next
         }
-        try {
-            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-                val token = if (task.isSuccessful) task.result else null
-                if (token.isNullOrBlank()) return@addOnCompleteListener
-                CoroutineScope(Dispatchers.IO).launch {
-                    tenantPushTokenMutex.withLock {
-                        if (currentPushTokenEpoch(appContext, tenantId) != epoch) return@withLock
-                        val body = gson.toJson(mapOf("token" to token, "platform" to "android"))
-                        val request = Request.Builder()
-                            .url("$PRODUCTION_BASE_URL/api/tenants/$tenantId/push-token")
-                            .header("Api-Key", APP_API_KEY)
-                            .header("x-api-key", tenantKey)
-                            .apply { bearer?.let { header("Authorization", "Bearer $it") } }
-                            .delete(jsonBody(body))
-                            .build()
-                        try {
-                            httpClient.newCall(request).execute().use { /* best-effort logout cleanup */ }
-                        } catch (_: Exception) {
-                            // Logout is never blocked by an unavailable network.
+        CoroutineScope(Dispatchers.IO).launch {
+            tenantPushTokenMutex.withLock {
+                if (currentPushTokenEpoch(appContext, tenantId) != epoch) return@withLock
+                // Delete only the last token whose registration POST succeeded.
+                // Firebase's current token may have rotated since that POST.
+                val registeredToken = prefs(appContext)
+                    .getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, null)
+                    ?.takeIf { it.isNotBlank() } ?: return@withLock
+                val body = gson.toJson(mapOf("token" to registeredToken, "platform" to "android"))
+                val request = Request.Builder()
+                    .url("$PRODUCTION_BASE_URL/api/tenants/$tenantId/push-token")
+                    .header("Api-Key", APP_API_KEY)
+                    .header("x-api-key", tenantKey)
+                    .apply { bearer?.let { header("Authorization", "Bearer $it") } }
+                    .delete(jsonBody(body))
+                    .build()
+                try {
+                    httpClient.newCall(request).execute().use { response ->
+                        if (response.isSuccessful || response.code == 404) {
+                            prefs(appContext).edit()
+                                .remove(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId)
+                                .apply()
                         }
                     }
+                } catch (_: Exception) {
+                    // Retain the token so cleanup can be retried later.
                 }
             }
-        } catch (_: Exception) {
-            // FCM may be unavailable; continue local logout.
         }
     }
 
