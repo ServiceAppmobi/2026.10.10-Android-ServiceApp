@@ -2,6 +2,7 @@ package pl.mobilemanagement.izarzadca.receptionist
 
 import android.Manifest
 import android.content.ContentValues
+import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -16,6 +17,7 @@ import java.util.TimeZone
  */
 object ReceptionistCalendarSync {
     private const val PREFS = "serviceapp_receptionist_prefs"
+    private const val DEVICE_PREFS = "serviceapp_receptionist_calendar_device_prefs"
     private const val SYNCED_IDS = "device_calendar_synced_booking_ids"
     private const val EVENT_URIS = "device_calendar_event_uris_json"
 
@@ -55,9 +57,10 @@ object ReceptionistCalendarSync {
         } ?: return 0
 
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val devicePrefs = context.getSharedPreferences(DEVICE_PREFS, Context.MODE_PRIVATE)
         val legacySynced = prefs.getStringSet(SYNCED_IDS, emptySet())?.toMutableSet() ?: mutableSetOf()
         val eventUris = try {
-            JSONObject(prefs.getString(EVENT_URIS, "{}") ?: "{}")
+            JSONObject(devicePrefs.getString(EVENT_URIS, "{}") ?: "{}")
         } catch (_: Exception) {
             JSONObject()
         }
@@ -67,7 +70,23 @@ object ReceptionistCalendarSync {
         for (booking in bookings) {
             val id = booking.id.trim()
             if (id.isEmpty()) continue
-            val storedUri = eventUris.optString(id).takeIf { it.isNotBlank() && it != "null" }
+            var storedUri = eventUris.optString(id).takeIf { it.isNotBlank() && it != "null" }
+            // Device calendar URIs are not portable across restore or calendar
+            // providers. Reconnect restored bookings by the stable ServiceApp
+            // booking ID embedded in the event description instead.
+            if (storedUri == null && id in legacySynced) {
+                val lookup = findEventByBookingId(resolver, calendarId, id)
+                if (!lookup.first) continue
+                if (lookup.second != null) {
+                    storedUri = lookup.second.toString()
+                    eventUris.put(id, storedUri)
+                    changed = true
+                } else {
+                    // The calendar provider restored no matching event. It is now
+                    // safe to create one rather than trusting a stale device URI.
+                    legacySynced.remove(id)
+                }
+            }
             val confirmed = booking.status.equals("confirmed", true) ||
                 booking.status.equals("booked", true) ||
                 booking.status.equals("scheduled", true)
@@ -148,11 +167,48 @@ object ReceptionistCalendarSync {
         }
 
         if (changed) {
-            prefs.edit()
-                .putString(EVENT_URIS, eventUris.toString())
-                .putStringSet(SYNCED_IDS, legacySynced)
-                .apply()
+            devicePrefs.edit().putString(EVENT_URIS, eventUris.toString()).apply()
+            prefs.edit().putStringSet(SYNCED_IDS, legacySynced).apply()
         }
         return inserted
+    }
+
+    /**
+     * A restored Calendar provider may already contain the event while the local
+     * URI was correctly excluded from backup. Match by the stable booking marker
+     * before inserting so restore cannot create duplicates.
+     *
+     * Pair.first is false only when the provider query failed; callers then defer
+     * the booking instead of risking a duplicate insert.
+     */
+    private fun findEventByBookingId(
+        resolver: android.content.ContentResolver,
+        calendarId: Long,
+        bookingId: String
+    ): Pair<Boolean, Uri?> {
+        val marker = "ServiceAppBookingId:" + bookingId
+        return try {
+            val projection = arrayOf(CalendarContract.Events._ID, CalendarContract.Events.DESCRIPTION)
+            resolver.query(
+                CalendarContract.Events.CONTENT_URI,
+                projection,
+                CalendarContract.Events.CALENDAR_ID + "=? AND " +
+                    CalendarContract.Events.DESCRIPTION + " LIKE ?",
+                arrayOf(calendarId.toString(), "%$marker%"),
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val description = cursor.getString(1) ?: ""
+                    if (description.contains(marker)) {
+                        return Pair(true, ContentUris.withAppendedId(
+                            CalendarContract.Events.CONTENT_URI, cursor.getLong(0)
+                        ))
+                    }
+                }
+                Pair(true, null)
+            } ?: Pair(false, null)
+        } catch (_: Exception) {
+            Pair(false, null)
+        }
     }
 }
