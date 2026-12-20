@@ -1,12 +1,15 @@
 package pl.mobilemanagement.izarzadca.tabs.parity;
 
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -37,6 +40,7 @@ public class ParityModulesFragment extends Fragment {
     private static final int TEXT = Color.rgb(51, 65, 85);
     private static final int MUTED = Color.rgb(100, 116, 139);
     private static final int LINE = Color.rgb(226, 232, 240);
+    private static final int CHEVRON = Color.rgb(203, 213, 225);
     private static final int TILE = Color.rgb(241, 245, 249);
     private static final int SOFT = Color.rgb(248, 250, 252);
     private static final int FAINT = Color.rgb(148, 163, 184);
@@ -105,10 +109,19 @@ public class ParityModulesFragment extends Fragment {
 
     private void renderSelected() {
         content.removeAllViews();
-        if (selectedTab == 0) renderVoting();
-        else if (selectedTab == 1) renderGuests();
-        else if (selectedTab == 2) renderBooking(tr("Basen", "Pool"));
-        else renderBooking(tr("Siłownia", "Gym"));
+        if (selectedTab == 0) {
+            requireActivity().setTitle(tr("Głosowania", "Voting"));
+            renderVoting();
+        } else if (selectedTab == 1) {
+            requireActivity().setTitle(tr("Goście QR + Paczki", "Guests QR + Parcels"));
+            renderGuests();
+        } else if (selectedTab == 2) {
+            requireActivity().setTitle(tr("Basen", "Pool"));
+            renderBooking(tr("Basen", "Pool"));
+        } else {
+            requireActivity().setTitle(tr("Siłownia", "Gym"));
+            renderBooking(tr("Siłownia", "Gym"));
+        }
     }
 
     private void renderVoting() {
@@ -171,7 +184,7 @@ public class ParityModulesFragment extends Fragment {
         if (choice) {
             TextView vote = label(tr("Głosuj", "Vote"), 13, Color.WHITE, true);
             vote.setGravity(Gravity.CENTER);
-            vote.setBackground(round(MUTED, 12, MUTED));
+            vote.setBackground(round(CHEVRON, 16, CHEVRON));
             card.addView(vote, params(-1, dp(48)));
             if (!multiple) {
                 addGap(card, 2);
@@ -258,7 +271,7 @@ public class ParityModulesFragment extends Fragment {
 
     private void inviteRow(LinearLayout parent, String name, String detail, String status,
                            int statusColor, int statusBackground) {
-        LinearLayout item = panel(SOFT, 16, Color.TRANSPARENT);
+        LinearLayout item = panel(Color.WHITE, 16, LINE);
         LinearLayout head = row();
         head.addView(label(name, 14, NAVY, true), params(0, -2, 1));
         head.addView(pill(status, statusBackground, statusColor), params(-2, -2));
@@ -278,19 +291,23 @@ public class ParityModulesFragment extends Fragment {
 
     private void renderGuestScan() {
         section(tr("Skanuj QR", "Scan QR"), null);
-        LinearLayout scanner = new LinearLayout(requireContext());
-        scanner.setOrientation(LinearLayout.VERTICAL);
-        scanner.setGravity(Gravity.CENTER);
+        FrameLayout scanner = new FrameLayout(requireContext());
         scanner.setBackground(round(NAVY, 22, NAVY));
         scanner.setClipToOutline(true);
-        scanner.setPadding(dp(24), dp(20), dp(24), dp(20));
-        scanner.addView(label("⌗", 36, Color.WHITE, true));
+        LinearLayout scannerInfo = new LinearLayout(requireContext());
+        scannerInfo.setOrientation(LinearLayout.VERTICAL);
+        scannerInfo.setGravity(Gravity.CENTER);
+        scannerInfo.setPadding(dp(32), dp(20), dp(32), dp(20));
+        scannerInfo.addView(label("▦", 38, Color.rgb(203, 213, 225), true));
         TextView scanTitle = label(tr("Skieruj kamerę na kod QR gościa", "Point the camera at the guest's QR code"), 13, Color.WHITE, true);
         scanTitle.setGravity(Gravity.CENTER);
-        scanner.addView(scanTitle);
+        scannerInfo.addView(scanTitle);
         TextView scanState = label(tr("Latarka wyłączona", "Flashlight off"), 11, Color.rgb(203, 213, 225), false);
         scanState.setGravity(Gravity.CENTER);
-        scanner.addView(scanState);
+        scannerInfo.addView(scanState);
+        FrameLayout.LayoutParams infoLp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+        scanner.addView(scannerInfo, infoLp);
+        scanner.addView(new ScannerOverlayView(), new FrameLayout.LayoutParams(-1, -1));
         content.addView(scanner, params(-1, dp(240)));
         addGap(content, 10);
         LinearLayout controls = row();
@@ -381,6 +398,40 @@ public class ParityModulesFragment extends Fragment {
         if (value.contains("W ŚRODKU") || value.contains("INSIDE") || value.contains("DOSTARCZ") || value.contains("DELIVERED"))
             return new int[]{BLUE, PALE_BLUE};
         return new int[]{MUTED, TILE};
+    }
+
+    private final class ScannerOverlayView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        ScannerOverlayView() {
+            super(requireContext());
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            paint.setColor(Color.WHITE);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(4));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            float inset = dp(20);
+            float length = dp(28);
+            float right = getWidth() - inset;
+            float bottom = getHeight() - inset;
+            canvas.drawLine(inset, inset + length, inset, inset, paint);
+            canvas.drawLine(inset, inset, inset + length, inset, paint);
+            canvas.drawLine(right - length, inset, right, inset, paint);
+            canvas.drawLine(right, inset, right, inset + length, paint);
+            canvas.drawLine(inset, bottom - length, inset, bottom, paint);
+            canvas.drawLine(inset, bottom, inset + length, bottom, paint);
+            canvas.drawLine(right - length, bottom, right, bottom, paint);
+            canvas.drawLine(right, bottom - length, right, bottom, paint);
+            paint.setColor(CYAN);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setStrokeWidth(dp(3));
+            canvas.drawRoundRect(dp(32), dp(40), getWidth() - dp(32), dp(43), dp(2), dp(2), paint);
+        }
     }
 
     private interface TabSelection { void onSelected(int index); }
