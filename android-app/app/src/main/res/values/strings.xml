@@ -523,4 +523,5 @@
     <string name="notif_prompt_later">Maybe later</string>
     <string name="notif_whatsapp_prompt_body">Invite friends to ServiceApp and share the app with people you know.</string>
     <string name="notif_whatsapp_invite_action">Invite friends</string>
+    <string name="notif_saved_search_order_action">Order service</string>
 </resources>
