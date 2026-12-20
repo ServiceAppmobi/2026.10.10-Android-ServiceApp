@@ -3,6 +3,7 @@ package pl.mobilemanagement.izarzadca.tabs;
 import pl.mobilemanagement.izarzadca.presupuesto.PresupuestoFragment;
 import pl.mobilemanagement.izarzadca.receptionist.ReceptionistTabFragment;
 import android.Manifest;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.BroadcastReceiver;
 import android.content.IntentFilter;
@@ -13,6 +14,8 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -267,11 +270,9 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     protected void onResume() {
         super.onResume();
         initAdsBanner();
-        if(
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-        {
-            ActivityCompat.requestPermissions(this, new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            showNotificationPermissionPromptIfNeeded();
         }
     }
 
@@ -606,6 +607,99 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 break;
         }
         routeNotificationIntent(getIntent());
+    }
+
+    private void showNotificationPermissionPromptIfNeeded() {
+        android.content.SharedPreferences prefs = getSharedPreferences("serviceapp_notification_preferences", MODE_PRIVATE);
+        if (prefs.getBoolean("pre_prompt_shown", false) || isFinishing() || isDestroyed()) return;
+        prefs.edit().putBoolean("pre_prompt_shown", true).apply();
+
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(notificationDp(24), notificationDp(22), notificationDp(24), notificationDp(22));
+        GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.rgb(11, 22, 48), Color.rgb(19, 42, 78)});
+        background.setCornerRadius(notificationDp(18));
+        background.setStroke(notificationDp(1), Color.rgb(63, 156, 255));
+        card.setBackground(background);
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.serviceapp_logo);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        card.addView(logo, new LinearLayout.LayoutParams(notificationDp(54), notificationDp(54)));
+
+        TextView title = new TextView(this);
+        title.setText(getString(R.string.app_name));
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(20);
+        title.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_bold));
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
+        titleParams.topMargin = notificationDp(12);
+        card.addView(title, titleParams);
+
+        TextView body = new TextView(this);
+        body.setText(R.string.notif_prompt_body);
+        body.setTextColor(Color.rgb(230, 235, 244));
+        body.setTextSize(14);
+        body.setGravity(Gravity.CENTER);
+        body.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_regular));
+        LinearLayout.LayoutParams bodyParams = new LinearLayout.LayoutParams(-1, -2);
+        bodyParams.topMargin = notificationDp(10);
+        card.addView(body, bodyParams);
+
+        android.widget.Button allow = new android.widget.Button(this);
+        allow.setText(R.string.notif_prompt_allow);
+        allow.setTextColor(Color.WHITE);
+        allow.setAllCaps(false);
+        allow.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_medium));
+        GradientDrawable allowBackground = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.rgb(63, 156, 255), Color.rgb(0, 198, 255)});
+        allowBackground.setCornerRadius(notificationDp(10));
+        allow.setBackground(allowBackground);
+        LinearLayout.LayoutParams allowParams = new LinearLayout.LayoutParams(-1, notificationDp(48));
+        allowParams.topMargin = notificationDp(18);
+        card.addView(allow, allowParams);
+
+        TextView later = new TextView(this);
+        later.setText(R.string.notif_prompt_later);
+        later.setTextColor(Color.rgb(190, 205, 225));
+        later.setTextSize(13);
+        later.setGravity(Gravity.CENTER);
+        later.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_medium));
+        LinearLayout.LayoutParams laterParams = new LinearLayout.LayoutParams(-1, notificationDp(42));
+        laterParams.topMargin = notificationDp(4);
+        card.addView(later, laterParams);
+
+        dialog.setContentView(card);
+        dialog.setCancelable(true);
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams();
+            lp.copyFrom(window.getAttributes());
+            lp.width = getResources().getDisplayMetrics().widthPixels - notificationDp(40);
+            lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            lp.dimAmount = 0.60f;
+            window.setAttributes(lp);
+        }
+        allow.setOnClickListener(v -> {
+            dialog.dismiss();
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+        });
+        later.setOnClickListener(v -> dialog.dismiss());
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(getResources().getDisplayMetrics().widthPixels - notificationDp(40),
+                    WindowManager.LayoutParams.WRAP_CONTENT);
+        }
     }
 
     private int notificationDp(float value) {
