@@ -84,7 +84,7 @@ public class NotificationRegisterService {
             // fingerprints existed. A successful authenticated MainActivity launch
             // with a token is then the first reliable signal of a new login.
             // When a fingerprint exists, require a different token as before.
-            if (logoutPending && previousFingerprint != null && previousFingerprint.equals(fingerprint)) {
+            if (shouldBlockAuthenticatedSession(logoutPending, previousFingerprint, fingerprint)) {
                 Timber.d("Skipping FCM registration while the same authenticated session is logging out");
                 return;
             }
@@ -96,6 +96,10 @@ public class NotificationRegisterService {
             requestGeneration = DEVICE_REGISTRATION_GENERATION.incrementAndGet();
         }
         enqueueRegistration(true, action, requestGeneration);
+    }
+
+    static boolean shouldBlockAuthenticatedSession(boolean logoutPending, String previousFingerprint, String currentFingerprint) {
+        return logoutPending && previousFingerprint != null && previousFingerprint.equals(currentFingerprint);
     }
 
     private static String fingerprint(String token) {
