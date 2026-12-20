@@ -12,6 +12,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -54,6 +60,7 @@ object ReceptionistApi {
     private const val KEY_FCM_EPOCH_PREFIX = "fcm_registration_epoch_"
     private const val KEY_FCM_LOGOUT_PENDING_PREFIX = "fcm_logout_pending_"
     private const val KEY_FCM_REGISTERED_TOKEN_PREFIX = "fcm_registered_token_"
+    private const val FCM_UNREGISTER_WORK_PREFIX = "serviceapp_fcm_unregister_"
     private const val KEY_SESSION_GENERATION = "auth_session_generation"
 
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
@@ -617,10 +624,14 @@ object ReceptionistApi {
             // Keep the last confirmed tenant token until the queued remote
             // unregister completes. Clearing it here races the asynchronous
             // DELETE request and can leave a logged-out device subscribed.
-            val pushLifecycleState = preferences.all.filterKeys {
-                it.startsWith(KEY_FCM_EPOCH_PREFIX) ||
-                    it.startsWith(KEY_FCM_LOGOUT_PENDING_PREFIX) ||
-                    it.startsWith(KEY_FCM_REGISTERED_TOKEN_PREFIX)
+            val pendingTenantId = preferences.getString(KEY_TENANT_ID, null)
+            val keepTenantCredentials = !pendingTenantId.isNullOrBlank() &&
+                preferences.getBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + pendingTenantId, false)
+            val pushLifecycleState = preferences.all.filterKeys { key ->
+                key.startsWith(KEY_FCM_EPOCH_PREFIX) ||
+                    key.startsWith(KEY_FCM_LOGOUT_PENDING_PREFIX) ||
+                    key.startsWith(KEY_FCM_REGISTERED_TOKEN_PREFIX) ||
+                    (keepTenantCredentials && (key == KEY_TENANT_ID || key == KEY_API_KEY))
             }
             val editor = preferences.edit().clear()
                 .putLong(KEY_SESSION_GENERATION, nextSessionGeneration)
@@ -1490,40 +1501,84 @@ object ReceptionistApi {
     fun unregisterCurrentFcmToken(context: Context) {
         val appContext = context.applicationContext
         val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
-        val tenantKey = getApiKey(appContext)?.takeIf { it.isNotBlank() } ?: return
-        val bearer = loginToken(appContext)
-        val epoch = synchronized(pushTokenEpochLock) {
-            val next = bumpPushTokenEpoch(appContext, tenantId)
-            prefs(appContext).edit().putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true).apply()
-            next
+        if (getApiKey(appContext).isNullOrBlank()) return
+
+        synchronized(pushTokenEpochLock) {
+            bumpPushTokenEpoch(appContext, tenantId)
+            // Persist the logout intent before local tenant state is cleared.
+            // WorkManager will retry the DELETE after process death or loss of network.
+            prefs(appContext).edit()
+                .putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true)
+                .apply()
         }
-        CoroutineScope(Dispatchers.IO).launch {
-            tenantPushTokenMutex.withLock {
-                if (currentPushTokenEpoch(appContext, tenantId) != epoch) return@withLock
-                // Delete only the last token whose registration POST succeeded.
-                // Firebase's current token may have rotated since that POST.
-                val registeredToken = prefs(appContext)
-                    .getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, null)
-                    ?.takeIf { it.isNotBlank() } ?: return@withLock
-                val body = gson.toJson(mapOf("token" to registeredToken, "platform" to "android"))
-                val request = Request.Builder()
-                    .url("$PRODUCTION_BASE_URL/api/tenants/$tenantId/push-token")
-                    .header("Api-Key", APP_API_KEY)
-                    .header("x-api-key", tenantKey)
-                    .apply { bearer?.let { header("Authorization", "Bearer $it") } }
-                    .delete(jsonBody(body))
-                    .build()
-                try {
-                    httpClient.newCall(request).execute().use { response ->
-                        if (response.isSuccessful || response.code == 404) {
-                            prefs(appContext).edit()
-                                .remove(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId)
-                                .apply()
-                        }
-                    }
+        schedulePendingFcmUnregistration(appContext)
+    }
+
+    /** Enqueue/re-enqueue cleanup even when the user is already logged out. */
+    fun schedulePendingFcmUnregistration(context: Context) {
+        val appContext = context.applicationContext
+        val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
+        if (!isFcmLogoutPending(appContext, tenantId) || getApiKey(appContext).isNullOrBlank()) return
+
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = OneTimeWorkRequestBuilder<ReceptionistFcmUnregisterWorker>()
+            .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(appContext).enqueueUniqueWork(
+            FCM_UNREGISTER_WORK_PREFIX + tenantId,
+            ExistingWorkPolicy.KEEP,
+            request
+        )
+    }
+
+    /** Called by the persistent worker. Returns false for retryable failures. */
+    suspend fun retryPendingFcmUnregistration(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return@withContext true
+        val tenantKey = getApiKey(appContext)?.takeIf { it.isNotBlank() } ?: return@withContext true
+        if (!isFcmLogoutPending(appContext, tenantId)) return@withContext true
+
+        tenantPushTokenMutex.withLock {
+            if (!isFcmLogoutPending(appContext, tenantId)) return@withLock true
+
+            // The token cache was introduced after some users had already
+            // registered. For those legacy installs, try the current Firebase
+            // token instead of silently skipping the server-side removal.
+            val registeredToken = prefs(appContext)
+                .getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, null)
+                ?.takeIf { it.isNotBlank() }
+                ?: try {
+                    com.google.android.gms.tasks.Tasks.await(
+                        FirebaseMessaging.getInstance().token, 15, TimeUnit.SECONDS
+                    ).takeIf { it.isNotBlank() }
                 } catch (_: Exception) {
-                    // Retain the token so cleanup can be retried later.
+                    null
+                } ?: return@withLock false
+
+            val body = gson.toJson(mapOf("token" to registeredToken, "platform" to "android"))
+            val request = Request.Builder()
+                .url("$PRODUCTION_BASE_URL/api/tenants/$tenantId/push-token")
+                .header("Api-Key", APP_API_KEY)
+                .header("x-api-key", tenantKey)
+                .delete(jsonBody(body))
+                .build()
+
+            try {
+                httpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful && response.code != 404) return@withLock false
                 }
+                prefs(appContext).edit()
+                    .remove(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId)
+                    .remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
+                    .remove(KEY_TENANT_ID)
+                    .remove(KEY_API_KEY)
+                    .apply()
+                true
+            } catch (_: Exception) {
+                false
             }
         }
     }
