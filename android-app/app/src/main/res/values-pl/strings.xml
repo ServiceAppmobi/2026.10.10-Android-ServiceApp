@@ -501,4 +501,5 @@
     <string name="notif_prompt_later">Może później</string>
     <string name="notif_whatsapp_prompt_body">Zaproś znajomych do ServiceApp i poleć im nasze usługi.</string>
     <string name="notif_whatsapp_invite_action">Zaproś znajomych</string>
+    <string name="notif_saved_search_order_action">Zamów usługę</string>
 </resources>
