@@ -261,7 +261,7 @@ public class ParityModulesFragment extends Fragment {
         inviteRow(active, "Maria Silva",
                 tr("Dzisiaj, 18:00–22:00 · Gość · 1 os. · Mieszkanie 402",
                         "Today, 18:00–22:00 · Guest · 1 person · Apartment 402"),
-                tr("QR AKTYWNY", "QR ACTIVE"), GREEN, GREEN_SOFT);
+                tr("QR aktywny", "QR active"), GREEN, GREEN_SOFT);
         inviteRow(active, "João Pereira",
                 tr("Jutro, 10:00–12:00 · Gość · 2 os. · Mieszkanie 402",
                         "Tomorrow, 10:00–12:00 · Guest · 2 people · Apartment 402"),
@@ -332,11 +332,11 @@ public class ParityModulesFragment extends Fragment {
     private void renderGuestToday() {
         section(tr("Goście dziś", "Guests today"), tr("3 gości na liście.", "3 guests on the list."));
         guestStatusCard("Maria Silva", tr("Mieszkanie 402 · Dzisiaj, 18:00–22:00", "Apartment 402 · Today, 18:00–22:00"),
-                tr("QR AKTYWNY", "QR ACTIVE"), tr("Wpuść", "Admit"), tr("Szczegóły", "Details"));
+                tr("QR aktywny", "QR active"), tr("Wpuść", "Admit"), tr("Szczegóły", "Details"));
         guestStatusCard("João Pereira", tr("Mieszkanie 402 · Jutro, 10:00–12:00", "Apartment 402 · Tomorrow, 10:00–12:00"),
-                tr("W ŚRODKU", "INSIDE"), tr("Wyjście", "Mark as left"), tr("Szczegóły", "Details"));
+                tr("W środku", "Inside"), tr("Wyjście", "Mark as left"), tr("Szczegóły", "Details"));
         guestStatusCard("Anna Kowalska", tr("Mieszkanie 402 · Sobota, 14:00", "Apartment 402 · Saturday, 14:00"),
-                tr("OCZEKUJE", "PENDING"), tr("Wpuść", "Admit"), tr("Szczegóły", "Details"));
+                tr("Oczekuje", "Pending"), tr("Wpuść", "Admit"), tr("Szczegóły", "Details"));
     }
 
     private void guestStatusCard(String name, String detail, String status, String primary, String secondary) {
@@ -363,13 +363,13 @@ public class ParityModulesFragment extends Fragment {
         section(tr("Historia", "History"), tr("Wejścia, wyjścia i paczki.", "Entries, exits and parcels."));
         historyCard(tr("Paczka Mercado Libre przyjęta", "Mercado Libre parcel received"),
                 tr("Paczka #ML-8841 · Mieszkanie 402 · Portiernia", "Parcel #ML-8841 · Apartment 402 · Concierge"),
-                tr("Dziś, 12:40", "Today, 12:40"), tr("OCZEKUJE", "PENDING"));
+                tr("Dziś, 12:40", "Today, 12:40"), tr("Oczekuje", "Pending"));
         historyCard(tr("Paczka Amazon odebrana", "Amazon parcel collected"),
                 tr("Paczka #AMZ-2290 · Mieszkanie 402", "Parcel #AMZ-2290 · Apartment 402"),
-                tr("Dziś, 11:05", "Today, 11:05"), tr("ODEBRANA", "COLLECTED"));
+                tr("Dziś, 11:05", "Today, 11:05"), tr("Odebrana", "Collected"));
         historyCard(tr("Zaproszenie utworzone", "Invitation created"),
                 "Maria Silva · 21.12.2026 · 18:00–22:00",
-                tr("Dziś, 09:00", "Today, 09:00"), tr("QR AKTYWNY", "QR ACTIVE"));
+                tr("Dziś, 09:00", "Today, 09:00"), tr("QR aktywny", "QR active"));
     }
 
     private void historyCard(String title, String detail, String time, String status) {
@@ -522,17 +522,17 @@ public class ParityModulesFragment extends Fragment {
                 guestRole == 1
                         ? tr("Mieszkanie 402 · Przyjęta dzisiaj, 12:40", "Apartment 402 · Received today, 12:40")
                         : tr("Paczka #ML-8841 · Mieszkanie 402\nPrzyjęta przez portiernię dzisiaj, 12:40", "Parcel #ML-8841 · Apartment 402\nReceived by concierge today, 12:40"),
-                tr("CZEKA NA ODBIÓR", "AWAITING PICKUP"), true);
+                tr("Czeka na odbiór", "Awaiting pickup"), true);
         parcelCard("Amazon", "AMZ-2290",
                 guestRole == 1
                         ? tr("Mieszkanie 402 · Przyjęta dzisiaj, 10:15", "Apartment 402 · Received today, 10:15")
                         : tr("Paczka #AMZ-2290 · Mieszkanie 402\nOdebrana przez portiernię dzisiaj, 10:15", "Parcel #AMZ-2290 · Apartment 402\nReceived by concierge today, 10:15"),
-                tr("ODEBRANA", "COLLECTED"), false);
+                tr("Odebrana", "Collected"), false);
         parcelCard("iFood / Rappi", "FOOD-118",
                 guestRole == 1
                         ? tr("Mieszkanie 402 · Dostawa dzisiaj, 09:20", "Apartment 402 · Delivered today, 09:20")
                         : tr("Mieszkanie 402 · Dostawa dzisiaj, 09:20", "Apartment 402 · Delivered today, 09:20"),
-                tr("DOSTARCZONA DO DRZWI", "DELIVERED TO DOOR"), false);
+                tr("Dostarczona do drzwi", "Delivered to door"), false);
     }
 
     private void parcelCard(String sender, String tracking, String detail, String status, boolean waiting) {
@@ -691,7 +691,7 @@ public class ParityModulesFragment extends Fragment {
         addGap(left, 2);
         left.addView(label(activity, 12, MUTED, false));
         line.addView(left, params(0, -2, 1));
-        line.addView(full ? pill(tr("BRAK MIEJSC", "FULL"), TILE, FAINT)
+        line.addView(full ? pill(tr("Brak miejsc", "Full"), TILE, FAINT)
                 : primaryAction(tr("Rezerwuj", "Book"), 36), params(-2, dp(36)));
         box.addView(line);
         content.addView(box);
@@ -700,8 +700,10 @@ public class ParityModulesFragment extends Fragment {
 
     private void section(String title, String subtitle) {
         content.addView(label(title, 20, NAVY, true));
-        addGap(content, 4);
-        content.addView(label(subtitle, 12, MUTED, false));
+        if (subtitle != null && !subtitle.isEmpty()) {
+            addGap(content, 2);
+            content.addView(label(subtitle, 12, MUTED, false));
+        }
         addGap(content, 14);
     }
 
@@ -710,11 +712,16 @@ public class ParityModulesFragment extends Fragment {
         scroll.setHorizontalScrollBarEnabled(false);
         LinearLayout line = row();
         for (int i = 0; i < values.length; i++) {
-            TextView chip = label(values[i], 11, i == selected ? Color.WHITE : MUTED, true);
+            TextView chip = label(values[i], 12, i == selected ? Color.WHITE : MUTED, true);
             chip.setGravity(Gravity.CENTER);
-            chip.setPadding(dp(15), dp(9), dp(15), dp(9));
-            chip.setBackground(round(i == selected ? BLUE : Color.WHITE, 20, i == selected ? BLUE : LINE));
-            LinearLayout.LayoutParams lp = params(-2, -2);
+            chip.setPadding(dp(14), 0, dp(14), 0);
+            GradientDrawable background = i == selected
+                    ? new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{BLUE, CYAN})
+                    : round(Color.WHITE, 18, LINE);
+            background.setCornerRadius(dp(18));
+            if (i == selected) chip.setElevation(dp(3));
+            chip.setBackground(background);
+            LinearLayout.LayoutParams lp = params(-2, dp(36));
             lp.rightMargin = dp(8);
             line.addView(chip, lp);
         }
@@ -738,7 +745,7 @@ public class ParityModulesFragment extends Fragment {
     private LinearLayout card() {
         LinearLayout box = panel(Color.WHITE, 22, TILE);
         box.setPadding(dp(16), dp(16), dp(16), dp(16));
-        box.setElevation(dp(2));
+        box.setElevation(dp(3));
         return box;
     }
 
