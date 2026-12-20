@@ -243,10 +243,10 @@ public class ParityModulesFragment extends Fragment {
         heading.addView(label(tr("Aktywne zaproszenia", "Active invitations"), 16, NAVY, true), params(0, -2, 1));
         heading.addView(pill("2", PALE_BLUE, BLUE), params(-2, -2));
         card.addView(heading);
-        addGap(card, 12);
+        content.addView(card);
+        addGap(content, 12);
         inviteCard("Maria Silva", tr("Dzisiaj · 18:00–22:00 · Gość · 1 os. · Mieszkanie 402", "Today · 6–10 PM · Guest · 1 person · Apartment 402"), tr("QR AKTYWNY", "QR ACTIVE"));
         inviteCard("João Pereira", tr("Jutro · 10:00–12:00 · Gość · 2 os. · Mieszkanie 402", "Tomorrow · 10 AM–12 PM · Guest · 2 people · Apartment 402"), tr("OCZEKUJE", "PENDING"));
-        content.addView(card);
         addGap(content, 10);
         LinearLayout form = card();
         form.addView(label(tr("Nowe zaproszenie", "New invitation"), 16, NAVY, true));
