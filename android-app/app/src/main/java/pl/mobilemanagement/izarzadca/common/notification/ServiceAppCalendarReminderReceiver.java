@@ -145,6 +145,29 @@ public class ServiceAppCalendarReminderReceiver extends BroadcastReceiver {
         }
     }
 
+    public static void clearAll(Context context) {
+        android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        Set<String> ids = new HashSet<>(prefs.getStringSet(IDS, new HashSet<>()));
+        AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        for (String id : ids) {
+            for (String stage : new String[]{"1h", "start"}) {
+                Intent alarm = new Intent(context, ServiceAppCalendarReminderReceiver.class)
+                        .setAction(ACTION_REMINDER)
+                        .setData(Uri.parse("serviceapp://calendar/" + Uri.encode(id) + "/" + stage));
+                int requestCode = notificationId(id, stage);
+                int flags = PendingIntent.FLAG_NO_CREATE;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+                PendingIntent pending = PendingIntent.getBroadcast(context, requestCode, alarm, flags);
+                if (pending != null) {
+                    if (manager != null) manager.cancel(pending);
+                    pending.cancel();
+                }
+                NotificationManagerCompat.from(context).cancel(requestCode);
+            }
+        }
+        prefs.edit().clear().apply();
+    }
+
     private static void rescheduleAll(Context context) {
         android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Set<String> ids = prefs.getStringSet(IDS, new HashSet<>());
