@@ -77,6 +77,15 @@ object ReceptionistApi {
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
 
+    internal fun isTerminalFcmCleanupStatus(statusCode: Int): Boolean =
+        statusCode in 400..499 && statusCode !in setOf(408, 425, 429)
+
+    internal fun isMatchingFcmCleanupEpoch(
+        pending: Boolean,
+        storedEpoch: Long,
+        expectedEpoch: Long
+    ): Boolean = pending && storedEpoch == expectedEpoch
+
     private val gson = Gson()
     private val tenantPushTokenMutex = Mutex()
     private val pushTokenEpochLock = Any()
@@ -1794,7 +1803,7 @@ object ReceptionistApi {
                 httpClient.newCall(request).execute().use { response ->
                     when {
                         response.isSuccessful || response.code == 404 -> Unit
-                        response.code in 400..499 -> {
+                        isTerminalFcmCleanupStatus(response.code) -> {
                             // Client errors are terminal: replaying an unchanged request
                             // cannot repair it. In particular, HTTP 405 confirms that the
                             // current API contract does not expose this DELETE route.
@@ -1823,8 +1832,11 @@ object ReceptionistApi {
             val lifecycle = fcmPrefs(context)
             val pendingKey = KEY_FCM_CLEANUP_PENDING_PREFIX + tenantId
             val epochKey = KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId
-            if (!lifecycle.getBoolean(pendingKey, false) ||
-                lifecycle.getLong(epochKey, -1L) != expectedEpoch) {
+            if (!isMatchingFcmCleanupEpoch(
+                    lifecycle.getBoolean(pendingKey, false),
+                    lifecycle.getLong(epochKey, -1L),
+                    expectedEpoch
+                )) {
                 return@synchronized true
             }
             lifecycle.edit()
