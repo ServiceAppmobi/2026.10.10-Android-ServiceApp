@@ -886,8 +886,13 @@ object ReceptionistApi {
         // belongs to the same session never clears the logout tombstone.
         synchronized(sessionLifecycleLock) {
             val ordinary = prefs(context)
+            val lifecycle = fcmPrefs(context)
             val previousTenantId = ordinary.getString(KEY_TENANT_ID, null)
-            if (isNewAuthenticatedSession) {
+            // A legacy logout migration invalidates the old link even if this
+            // provisioning call originally entered through the recovery path.
+            val startsNewSession = isNewAuthenticatedSession ||
+                lifecycle.getBoolean(KEY_ACTIVE_LINK_INVALIDATED, false)
+            if (startsNewSession) {
                 bumpPushTokenEpoch(context, tenantId)
             }
             val editor = ordinary.edit()
@@ -900,8 +905,7 @@ object ReceptionistApi {
                 .putString(KEY_BASE_URL, PRODUCTION_BASE_URL)
             check(editor.commit()) { "Unable to persist Receptionist tenant link" }
 
-            if (isNewAuthenticatedSession) {
-                val lifecycle = fcmPrefs(context)
+            if (startsNewSession) {
                 check(lifecycle.edit()
                     .remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
                     .remove(KEY_FCM_MIGRATED_EPOCH_PREFIX + tenantId)
