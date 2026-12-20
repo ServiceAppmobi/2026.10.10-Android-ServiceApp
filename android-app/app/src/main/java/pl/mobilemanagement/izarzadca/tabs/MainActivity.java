@@ -420,13 +420,13 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void unregisterAndLogout() {
-        clearNotificationSessionState();
         notificationRegisterService.register(false, new Action0() {
             @Override
             public void call() {
                 logoutService.logoutRemovePushKey()
                         .compose(Rx.applySchedulersCompletable())
                         .subscribe(() -> {
+                            clearNotificationSessionState();
                             Intercom.client().logout();
                             LoginOrRegisterActivity.startOnTop(MainActivity.this);
                             finish();
