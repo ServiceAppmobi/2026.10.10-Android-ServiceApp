@@ -137,6 +137,11 @@ class MainActivityViewModel @Inject constructor(
             providerEligibleForReceptionist = false
             receptionistProvisioningStarted = false
             receptionistAuthenticatedSession = null
+            // Clear prior-account UI eligibility before loading the new profile.
+            // If the request fails or the session changes, stale provider/Receptionist
+            // visibility must not leak into the newly authenticated account.
+            _isProfessional.postValue(false)
+            _aiReceptionist.postValue(false)
             _aiReceptionistLoaded.postValue(false)
             try {
                 Intercom.client().logout()
@@ -146,6 +151,7 @@ class MainActivityViewModel @Inject constructor(
                 val userData = homeApi.getUserData()
                 if (profileRequestSession == null ||
                     !ReceptionistApi.isAuthenticatedSessionCurrent(appContext, profileRequestSession)) {
+                    _isProfessional.postValue(false)
                     _aiReceptionist.postValue(false)
                     _aiReceptionistLoaded.postValue(true)
                     return@launch
