@@ -3,34 +3,42 @@ package pl.mobilemanagement.izarzadca.arrival;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
-import android.os.Bundle;
 import android.widget.Toast;
 
-import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
-/** Explicit, revocable opt-in for provider arrival-location geofencing. */
-public class ArrivalTrackingConsentActivity extends AppCompatActivity {
-    private static final int REQUEST_FOREGROUND = 7410;
-    private static final int REQUEST_BACKGROUND = 7411;
+/** Consent and runtime-permission flow. Permission callbacks are delegated by MainActivity. */
+public final class ArrivalTrackingConsentActivity {
+    public static final int REQUEST_FOREGROUND = 7410;
+    public static final int REQUEST_BACKGROUND = 7411;
+    private static final String ASKED_HASH = "arrival_consent_asked_token_hash";
+
+    private ArrivalTrackingConsentActivity() {}
 
     public static void maybePrompt(Activity activity, boolean providerAccount) {
-        if (!providerAccount || ArrivalGeofenceManager.hasCurrentConsent(activity)) {
-            if (providerAccount) ArrivalGeofenceManager.start(activity);
+        if (!providerAccount) return;
+        if (ArrivalGeofenceManager.hasCurrentConsent(activity)) {
+            ArrivalGeofenceManager.start(activity);
             return;
         }
-        if (activity.isFinishing() || activity.isDestroyed()) return;
+        String token = ArrivalGeofenceManager.token(activity);
+        if (token == null || token.isEmpty()) return;
+        String tokenHash = ArrivalGeofenceManager.fingerprint(token);
+        String asked = activity.getSharedPreferences(ArrivalGeofenceManager.PREFS, Activity.MODE_PRIVATE)
+                .getString(ASKED_HASH, null);
+        if (tokenHash.equals(asked) || activity.isFinishing() || activity.isDestroyed()) return;
+
         new AlertDialog.Builder(activity)
                 .setTitle("Śledzenie przyjazdu")
-                .setMessage("Możesz dobrowolnie włączyć lokalizację, aby ServiceApp informował o zbliżaniu się do klienta. Lokalizacja będzie wysyłana tylko dla aktywnych zleceń i tylko po udzieleniu zgody. Możesz ją wyłączyć w każdej chwili w ustawieniach aplikacji.")
-                .setNegativeButton("Nie teraz", (d, w) -> {})
-                .setNeutralButton("Wyłącz", (d, w) -> ArrivalGeofenceManager.revokeConsent(activity))
+                .setMessage("Możesz dobrowolnie włączyć lokalizację, aby ServiceApp wykrywał zbliżanie się do klienta. Lokalizacja będzie wysyłana wyłącznie dla aktywnych zleceń i tylko po udzieleniu zgody. Zgodę możesz wycofać w ustawieniach aplikacji.")
+                .setNegativeButton("Nie teraz", (d, w) -> activity.getSharedPreferences(ArrivalGeofenceManager.PREFS, Activity.MODE_PRIVATE)
+                        .edit().putString(ASKED_HASH, tokenHash).apply())
                 .setPositiveButton("Zgadzam się", (d, w) -> {
+                    activity.getSharedPreferences(ArrivalGeofenceManager.PREFS, Activity.MODE_PRIVATE)
+                            .edit().putString(ASKED_HASH, tokenHash).apply();
                     ArrivalGeofenceManager.grantConsent(activity);
                     requestPermissions(activity);
                 }).show();
@@ -39,30 +47,27 @@ public class ArrivalTrackingConsentActivity extends AppCompatActivity {
     private static void requestPermissions(Activity activity) {
         if (ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(activity, new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQUEST_FOREGROUND);
-            return;
-        }
-        requestBackground(activity);
+        } else requestBackground(activity);
     }
 
     private static void requestBackground(Activity activity) {
         if (Build.VERSION.SDK_INT >= 29 &&
                 ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(activity, new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, REQUEST_BACKGROUND);
-        } else {
-            ArrivalGeofenceManager.start(activity);
-        }
+        } else ArrivalGeofenceManager.start(activity);
     }
 
-    @Override protected void onCreate(@Nullable Bundle state) { super.onCreate(state); finish(); }
-
-    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    public static void handlePermissionResult(Activity activity, int requestCode, int[] grantResults) {
+        boolean granted = grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
         if (requestCode == REQUEST_FOREGROUND) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) requestBackground(this);
-            else { ArrivalGeofenceManager.revokeConsent(this); Toast.makeText(this, "Bez uprawnienia lokalizacji śledzenie przyjazdu pozostaje wyłączone.", Toast.LENGTH_LONG).show(); }
+            if (granted) requestBackground(activity);
+            else {
+                ArrivalGeofenceManager.revokeConsent(activity);
+                Toast.makeText(activity, "Bez uprawnienia lokalizacji śledzenie przyjazdu pozostaje wyłączone.", Toast.LENGTH_LONG).show();
+            }
         } else if (requestCode == REQUEST_BACKGROUND) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) ArrivalGeofenceManager.start(this);
-            else Toast.makeText(this, "Aby wykrywać przyjazd w tle, włącz lokalizację w tle w ustawieniach systemu.", Toast.LENGTH_LONG).show();
+            if (granted) ArrivalGeofenceManager.start(activity);
+            else Toast.makeText(activity, "Aby wykrywać przyjazd w tle, włącz lokalizację w tle w ustawieniach systemu.", Toast.LENGTH_LONG).show();
         }
     }
 }
