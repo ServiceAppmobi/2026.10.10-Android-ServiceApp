@@ -320,8 +320,7 @@
     <string name="total_price_text">Total price</string>
     <string name="pay_now_button">Pay now</string>
     <string name="make_me_service_provider">Make me service provider</string>
-    <string name="promote_my_service">Promote my service</string>
-    <string name="profile_address">Address: </string>
+        <string name="profile_address">Address: </string>
 
     <string name="server_client_id" translatable="false">678055923177-6o49p1disfsmlkhs3hd0bc5uu1dajpat.apps.googleusercontent.com</string>
 
