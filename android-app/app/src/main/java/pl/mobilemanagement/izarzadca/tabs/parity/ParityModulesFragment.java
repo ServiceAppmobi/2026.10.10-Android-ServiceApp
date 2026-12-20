@@ -112,9 +112,11 @@ public class ParityModulesFragment extends Fragment {
     }
 
     private void renderVoting() {
-        section(tr("Głosowania", "Voting"),
-                tr("Głosowania wspólnoty i wyniki", "Community polls and results"));
+        section(tr("Głosowania", "Voting"), tr("3 głosowania", "3 votings"));
         chips(new String[]{tr("Wszystkie", "All"), tr("Aktywne", "Active"), tr("Zakończone", "Finished")}, 0);
+        content.addView(label(tr("Wyświetlane wszystkie 3 głosowania · Filtr: Wszystkie",
+                "Showing all 3 votings · Filter: All"), 11, MUTED, false));
+        addGap(content, 12);
         pollCard(tr("Nazwa głosowania #1", "Voting name #1"),
                 tr("Treść pytania?", "Question body?"), tr("WYNIKI", "RESULTS"),
                 new String[]{tr("Tak", "Yes"), tr("Nie", "No")}, new int[]{25, 75}, 165, false, false);
@@ -134,7 +136,8 @@ public class ParityModulesFragment extends Fragment {
         LinearLayout card = card();
         LinearLayout head = row();
         head.addView(label(title, 15, NAVY, true), params(0, -2, 1));
-        head.addView(pill(kind, PALE_BLUE, BLUE), params(-2, -2));
+        boolean finished = kind.equalsIgnoreCase(tr("WYNIKI", "RESULTS"));
+        head.addView(pill(kind, finished ? TILE : PALE_BLUE, finished ? MUTED : BLUE), params(-2, -2));
         card.addView(head);
         addGap(card, 4);
         card.addView(label(question, choice ? 12 : 13, choice ? MUTED : TEXT, !choice));
@@ -146,11 +149,13 @@ public class ParityModulesFragment extends Fragment {
         for (int i = 0; i < options.length; i++) {
             if (choice) {
                 LinearLayout option = row();
-                option.setPadding(dp(14), dp(12), dp(14), dp(12));
-                option.setBackground(round(Color.WHITE, 15, LINE));
-                TextView mark = label(multiple ? "□" : "○", 20, MUTED, false);
-                option.addView(mark, params(dp(28), dp(24)));
-                option.addView(label(options[i], 14, TEXT, true), params(0, -2, 1));
+                option.setPadding(dp(14), dp(14), dp(14), dp(14));
+                option.setBackground(round(Color.WHITE, 16, LINE));
+                TextView mark = label(multiple ? "□" : "○", 20, FAINT, false);
+                option.addView(mark, params(dp(20), dp(20)));
+                LinearLayout.LayoutParams optionText = params(0, -2, 1);
+                optionText.leftMargin = dp(12);
+                option.addView(label(options[i], 14, TEXT, true), optionText);
                 card.addView(option);
                 addGap(card, 8);
             } else {
@@ -159,7 +164,7 @@ public class ParityModulesFragment extends Fragment {
                 line.addView(label(values[i] + "%", 12, NAVY, true), params(-2, -2));
                 card.addView(line);
                 addGap(card, 5);
-                card.addView(progress(values[i]));
+                card.addView(progress(values[i], i == 0 ? BLUE : FAINT));
                 if (i < options.length - 1) addGap(card, 10);
             }
         }
@@ -309,11 +314,11 @@ public class ParityModulesFragment extends Fragment {
 
     private void renderGuestToday() {
         section(tr("Goście dziś", "Guests today"), tr("3 gości na liście.", "3 guests on the list."));
-        guestStatusCard("Maria Silva", tr("Dzisiaj · 18:00–22:00 · Gość · Mieszkanie 402", "Today · 6–10 PM · Guest · Apartment 402"),
+        guestStatusCard("Maria Silva", tr("Mieszkanie 402 · Dzisiaj, 18:00–22:00", "Apartment 402 · Today, 18:00–22:00"),
                 tr("QR AKTYWNY", "QR ACTIVE"), tr("Wpuść", "Admit"), tr("Szczegóły", "Details"));
-        guestStatusCard("João Pereira", tr("Dzisiaj · 10:00–12:00 · 2 osoby · Mieszkanie 402", "Today · 10 AM–12 PM · 2 people · Apartment 402"),
+        guestStatusCard("João Pereira", tr("Mieszkanie 402 · Jutro, 10:00–12:00", "Apartment 402 · Tomorrow, 10:00–12:00"),
                 tr("W ŚRODKU", "INSIDE"), tr("Wyjście", "Mark as left"), tr("Szczegóły", "Details"));
-        guestStatusCard("Anna Kowalska", tr("Dzisiaj · 14:00 · Mieszkanie 402", "Today · 2 PM · Apartment 402"),
+        guestStatusCard("Anna Kowalska", tr("Mieszkanie 402 · Sobota, 14:00", "Apartment 402 · Saturday, 14:00"),
                 tr("OCZEKUJE", "PENDING"), tr("Wpuść", "Admit"), tr("Szczegóły", "Details"));
     }
 
@@ -321,13 +326,14 @@ public class ParityModulesFragment extends Fragment {
         LinearLayout box = card();
         LinearLayout head = row();
         head.addView(label(name, 14, NAVY, true), params(0, -2, 1));
-        head.addView(pill(status, PALE_BLUE, BLUE), params(-2, -2));
+        int[] statusStyle = statusStyle(status);
+        head.addView(pill(status, statusStyle[1], statusStyle[0]), params(-2, -2));
         box.addView(head);
         addGap(box, 6);
         box.addView(label(detail, 12, MUTED, false));
         addGap(box, 10);
         LinearLayout actions = row();
-        actions.addView(softAction(primary + " · " + tr("podgląd", "preview")), params(0, dp(40), 1));
+        actions.addView(softAction(primary), params(0, dp(40), 1));
         LinearLayout.LayoutParams second = params(0, dp(40), 1);
         second.leftMargin = dp(8);
         actions.addView(softAction(secondary), second);
@@ -353,7 +359,8 @@ public class ParityModulesFragment extends Fragment {
         LinearLayout box = card();
         LinearLayout head = row();
         head.addView(label(title, 14, NAVY, true), params(0, -2, 1));
-        head.addView(pill(status, PALE_BLUE, BLUE), params(-2, -2));
+        int[] statusStyle = statusStyle(status);
+        head.addView(pill(status, statusStyle[1], statusStyle[0]), params(-2, -2));
         box.addView(head);
         addGap(box, 6);
         box.addView(label(detail, 12, TEXT, false));
@@ -361,6 +368,19 @@ public class ParityModulesFragment extends Fragment {
         box.addView(label(time, 11, MUTED, false));
         content.addView(box);
         addGap(content, 10);
+    }
+
+    private int[] statusStyle(String status) {
+        String value = status.toUpperCase(Locale.ROOT);
+        if (value.contains("AKTYWNY") || value.contains("ACTIVE") || value.contains("ODEBRANA") || value.contains("COLLECTED"))
+            return new int[]{GREEN, GREEN_SOFT};
+        if (value.contains("OCZEKUJE") || value.contains("PENDING") || value.contains("CZEKA") || value.contains("WAITING"))
+            return new int[]{AMBER, AMBER_SOFT};
+        if (value.contains("ANULOW") || value.contains("CANCEL"))
+            return new int[]{RED, RED_SOFT};
+        if (value.contains("W ŚRODKU") || value.contains("INSIDE") || value.contains("DOSTARCZ") || value.contains("DELIVERED"))
+            return new int[]{BLUE, PALE_BLUE};
+        return new int[]{MUTED, TILE};
     }
 
     private interface TabSelection { void onSelected(int index); }
@@ -508,7 +528,8 @@ public class ParityModulesFragment extends Fragment {
         LinearLayout heading = row();
         LinearLayout title = new LinearLayout(requireContext());
         title.setOrientation(LinearLayout.VERTICAL);
-        title.addView(label(tr("Grafik ", " ") + facility, 20, NAVY, true));
+        title.addView(label(facility.equalsIgnoreCase(tr("Basen", "Pool"))
+                ? tr("Grafik basenu", "Pool schedule") : tr("Grafik siłowni", "Gym schedule"), 20, NAVY, true));
         title.addView(label(tr("Wybierz dzień, a potem zarezerwuj termin.", "Tap a day, then book a slot."), 12, MUTED, false));
         heading.addView(title, params(0, -2, 1));
         heading.addView(primaryAction(tr("Rezerwuj", "Book"), 38), params(-2, dp(38)));
@@ -589,7 +610,9 @@ public class ParityModulesFragment extends Fragment {
 
     private void renderMyBookings(String facility) {
         section(tr("Moje rezerwacje", "My Bookings"),
-                tr("0 rezerwacji basenu · Anulowanie zwalnia termin", "0 pool bookings · Cancelling frees the slot"));
+                facility.equalsIgnoreCase(tr("Basen", "Pool"))
+                        ? tr("0 rezerwacji basenu · Anulowanie zwalnia termin", "0 pool bookings · Cancelling frees the slot")
+                        : tr("0 rezerwacji siłowni · Anulowanie zwalnia termin", "0 gym bookings · Cancelling frees the slot"));
         LinearLayout empty = new LinearLayout(requireContext());
         empty.setOrientation(LinearLayout.VERTICAL);
         empty.setGravity(Gravity.CENTER);
@@ -692,16 +715,16 @@ public class ParityModulesFragment extends Fragment {
         return view;
     }
 
-    private View progress(int percent) {
+    private View progress(int percent, int tint) {
         LinearLayout track = new LinearLayout(requireContext());
         track.setOrientation(LinearLayout.HORIZONTAL);
         track.setBackground(round(LINE, 8, LINE));
         track.setClipToOutline(true);
         View fill = new View(requireContext());
-        fill.setBackground(round(BLUE, 8, BLUE));
-        track.addView(fill, new LinearLayout.LayoutParams(0, dp(7), percent));
+        fill.setBackground(round(tint, 8, tint));
+        track.addView(fill, new LinearLayout.LayoutParams(0, dp(10), percent));
         View remainder = new View(requireContext());
-        track.addView(remainder, new LinearLayout.LayoutParams(0, dp(7), 100 - percent));
+        track.addView(remainder, new LinearLayout.LayoutParams(0, dp(10), 100 - percent));
         return track;
     }
 
