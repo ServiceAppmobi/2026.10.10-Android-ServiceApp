@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.location.Location;
+import pl.mobilemanagement.izarzadca.BuildConfig;
 
 import androidx.core.content.ContextCompat;
 
@@ -16,7 +17,10 @@ import com.google.android.gms.location.LocationServices;
 import org.json.JSONObject;
 
 import java.io.IOException;
-import java.time.Instant;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
@@ -30,7 +34,7 @@ import okhttp3.Response;
 
 /** Receives an entry transition and reports a fresh-enough device fix to the existing API. */
 public class ArrivalGeofenceReceiver extends BroadcastReceiver {
-    private static final String BASE_URL = "https://api-mobile-eu.propertiesplatform.com/api/";
+    private static final String BASE_URL = BuildConfig.BASE_URL;
     private static final OkHttpClient HTTP = new OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build();
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
 
@@ -38,7 +42,8 @@ public class ArrivalGeofenceReceiver extends BroadcastReceiver {
         if (!ArrivalGeofenceManager.hasCurrentConsent(context)) return;
         GeofencingEvent event = GeofencingEvent.fromIntent(intent);
         if (event == null || event.hasError() || event.getGeofenceTransition() != Geofence.GEOFENCE_TRANSITION_ENTER) return;
-        String requestId = event.getTriggeringGeofences().isEmpty() ? "" : event.getTriggeringGeofences().get(0).getRequestId();
+        if (event.getTriggeringGeofences() == null || event.getTriggeringGeofences().isEmpty()) return;
+        String requestId = event.getTriggeringGeofences().get(0).getRequestId();
         String[] parts = requestId.split(":", 3);
         if (parts.length != 3 || !"arrival".equals(parts[0])) return;
         String orderId = parts[2];
@@ -64,8 +69,10 @@ public class ArrivalGeofenceReceiver extends BroadcastReceiver {
             body.put("latitude", location.getLatitude());
             body.put("longitude", location.getLongitude());
             body.put("accuracy", location.getAccuracy());
-            body.put("capturedUtc", Instant.ofEpochMilli(location.getTime()).toString());
-            body.put("mock", false);
+            SimpleDateFormat utc = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+            utc.setTimeZone(TimeZone.getTimeZone("UTC"));
+            body.put("capturedUtc", utc.format(new Date(location.getTime())));
+            body.put("mock", android.os.Build.VERSION.SDK_INT >= 18 && location.isFromMockProvider());
             Request request = new Request.Builder().url(BASE_URL + "Provider/Arrival/" + java.net.URLEncoder.encode(orderId, "UTF-8") + "/Location")
                     .header("Authorization", token).post(RequestBody.create(JSON, body.toString())).build();
             HTTP.newCall(request).enqueue(new Callback() {
