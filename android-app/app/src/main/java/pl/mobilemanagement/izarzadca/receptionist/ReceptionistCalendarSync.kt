@@ -91,9 +91,11 @@ object ReceptionistCalendarSync {
                     eventUris.put(id, storedUri)
                     changed = true
                 } else {
-                    // The calendar provider restored no matching event. It is now
-                    // safe to create one rather than trusting a stale device URI.
-                    legacySynced.remove(id)
+                    // A legacy synced ID without a matching event marker is
+                    // intentionally left alone. Its original event may have been
+                    // created by an older app version without our booking marker;
+                    // inserting here could duplicate it.
+                    continue
                 }
             }
             val confirmed = booking.status.equals("confirmed", true) ||
