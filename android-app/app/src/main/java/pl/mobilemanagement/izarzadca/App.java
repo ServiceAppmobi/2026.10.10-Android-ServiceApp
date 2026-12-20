@@ -36,6 +36,9 @@ public class App extends MultiDexApplication {
                 .start(this);
 
         MyFirebaseMessagingService.createNotificationChannel(this);
+        // Retry pending Receptionist push-token removal after a prior logout.
+        pl.mobilemanagement.izarzadca.receptionist.ReceptionistApi.INSTANCE
+                .schedulePendingFcmUnregistration(this);
 
         Intercom.initialize(this, "android_sdk-d096484e3f57a5f3445bbf47e8a2bc5ab6169953", "p47trxpc");
     }
