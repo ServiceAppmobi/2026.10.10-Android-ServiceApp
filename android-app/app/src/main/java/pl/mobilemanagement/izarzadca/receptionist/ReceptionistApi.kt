@@ -111,6 +111,16 @@ object ReceptionistApi {
             AuthenticatedSession(token, currentSessionGeneration(context))
         }
 
+    /** Pure guard used by automatic provisioning and covered by unit tests. */
+    internal fun matchesAuthenticatedSession(
+        expectedToken: String?,
+        actualToken: String?,
+        expectedGeneration: Long,
+        actualGeneration: Long
+    ): Boolean = !expectedToken.isNullOrBlank() &&
+        expectedToken == actualToken &&
+        expectedGeneration == actualGeneration
+
     /** True only when a non-empty normalized account access token exists. */
     fun hasAuthenticatedLogin(context: Context): Boolean = loginToken(context) != null
 
@@ -897,7 +907,10 @@ object ReceptionistApi {
         val expectedLoginToken = expectedAuthenticatedSession?.token
         synchronized(sessionLifecycleLock) {
             if (currentSessionGeneration(context) != expectedSessionGeneration ||
-                (expectedAuthenticatedSession != null && loginToken(context) != expectedLoginToken)) {
+                (expectedAuthenticatedSession != null && !matchesAuthenticatedSession(
+                    expectedLoginToken, loginToken(context), expectedSessionGeneration,
+                    currentSessionGeneration(context)
+                ))) {
                 throw IllegalStateException("Login session changed before AI Receptionist provisioning.")
             }
         }
@@ -988,7 +1001,10 @@ object ReceptionistApi {
     ): TenantInfo {
         synchronized(sessionLifecycleLock) {
             if (currentSessionGeneration(context) != expectedSessionGeneration ||
-                (requireAuthenticatedSession && loginToken(context) != expectedLoginToken)) {
+                (requireAuthenticatedSession && !matchesAuthenticatedSession(
+                    expectedLoginToken, loginToken(context), expectedSessionGeneration,
+                    currentSessionGeneration(context)
+                ))) {
                 throw IllegalStateException("Login session ended before tenant provisioning.")
             }
         }
@@ -1085,8 +1101,10 @@ object ReceptionistApi {
     ): TenantInfo {
         synchronized(sessionLifecycleLock) {
             if (currentSessionGeneration(context) != expectedSessionGeneration ||
-                (requireAuthenticatedSession &&
-                    (expectedLoginToken.isNullOrBlank() || loginToken(context) != expectedLoginToken))) {
+                (requireAuthenticatedSession && !matchesAuthenticatedSession(
+                    expectedLoginToken, loginToken(context), expectedSessionGeneration,
+                    currentSessionGeneration(context)
+                ))) {
                 throw IllegalStateException("Authenticated login changed before Receptionist provisioning request.")
             }
         }
