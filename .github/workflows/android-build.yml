@@ -1,7 +1,7 @@
 name: Build Android ServiceApp
 on:
   push:
-    branches: [ main, feat/ai-receptionist-gemini-live, feature/android-ios-parity-20261219 ]
+    branches: [ main, feat/ai-receptionist-gemini-live, feature/android-ios-parity-20261219, feature/android-google-pay-es-20261220 ]
   workflow_dispatch:
 
 # Keep only the newest build for a branch; every code change is still pushed to GitHub.
