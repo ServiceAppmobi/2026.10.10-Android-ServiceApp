@@ -22,9 +22,12 @@ public class LogoutService {
     public void clearPersonalData() {
         // Capture tenant credentials and start best-effort token removal before
         // local credentials are wiped. The request runs independently of logout.
-        // Stop delayed Firebase refresh callbacks before clearing account credentials.
-        NotificationRegisterService.markLogoutPending(context, tokenDataSource.getTokenInfo());
+        // First commit the durable server-cleanup record. If the process dies before
+        // the next step, the account credentials are still intact and startup can
+        // safely resume the authenticated session while WorkManager retries cleanup.
         ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context);
+        // Then block delayed Firebase refresh callbacks before clearing credentials.
+        NotificationRegisterService.markLogoutPending(context, tokenDataSource.getTokenInfo());
         tokenDataSource.clear();
         userDataSource.clear();
         ReceptionistApi.INSTANCE.clearOnLogout(context);
