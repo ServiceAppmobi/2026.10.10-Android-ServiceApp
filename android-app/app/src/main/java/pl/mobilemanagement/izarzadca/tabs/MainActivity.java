@@ -159,7 +159,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         if (accountIsInvalid() || isNeedToLogout()) {
             return;
         }
-        notificationRegisterService.register(true, null);
+        notificationRegisterService.registerAuthenticatedSession(tokenDataSource.getTokenInfo(), null);
         addNavigationItemClickLister();
         instance = this;
 
