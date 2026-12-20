@@ -97,6 +97,9 @@ object ReceptionistApi {
         return normalizeLoginToken(raw)
     }
 
+    /** True only when a non-empty normalized account access token exists. */
+    fun hasAuthenticatedLogin(context: Context): Boolean = loginToken(context) != null
+
     /**
      * Raw login token with every leading "Bearer " prefix removed
      * (iOS Helper.rawToken parity). TokenDataSource stores the raw
