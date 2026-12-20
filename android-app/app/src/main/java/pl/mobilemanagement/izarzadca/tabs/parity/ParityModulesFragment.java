@@ -86,6 +86,7 @@ public class ParityModulesFragment extends Fragment {
             securityGuestSection = savedInstanceState.getInt(STATE_SECURITY_GUEST_TAB, 0);
             poolBookingSection = savedInstanceState.getInt(STATE_POOL_BOOKING_TAB, 0);
             gymBookingSection = savedInstanceState.getInt(STATE_GYM_BOOKING_TAB, 0);
+            guestSection = guestRole == 0 ? residentGuestSection : securityGuestSection;
         }
         LinearLayout root = new LinearLayout(requireContext());
         root.setOrientation(LinearLayout.VERTICAL);
