@@ -489,4 +489,28 @@
     <string name="meters_saved">Reading saved</string>
     <string name="meters_updated">Reading updated</string>
     <string name="presupuesto_title">Presupuesto</string>
+
+    <!-- ServiceApp Premium Blue notification categories -->
+    <string name="notif_channel_arrival">Arrival updates</string>
+    <string name="notif_channel_demand">New service demand</string>
+    <string name="notif_channel_orders">Orders and requests</string>
+    <string name="notif_channel_promotions">Promotions</string>
+    <string name="notif_channel_saved_search">Saved searches</string>
+    <string name="notif_channel_calendar">Calendar reminders</string>
+    <string name="notif_channel_social">Invitations</string>
+    <string name="notif_arrival_title">Service provider nearby</string>
+    <string name="notif_arrival_body">Your service provider is approaching.</string>
+    <string name="notif_demand_title">New service requests nearby</string>
+    <string name="notif_demand_body">There are %1$s open service requests in your area.</string>
+    <string name="notif_promo_title">Service promotion nearby</string>
+    <string name="notif_promo_reminder_title">Promotion reminder</string>
+    <string name="notif_promo_reminder_body">Your service promotion is ready to be renewed.</string>
+    <string name="notif_saved_search_title">Saved service available</string>
+    <string name="notif_saved_search_body">A new service matching your saved search is available: %1$s.</string>
+    <string name="notif_new_enquiry_title">New service enquiry</string>
+    <string name="notif_order_accepted_title">Your request was accepted</string>
+    <string name="notif_order_completed_title">Service completed</string>
+    <string name="notif_order_expired_title">Service request expired</string>
+    <string name="notif_calendar_title">Service visit reminder</string>
+    <string name="notif_whatsapp_title">Invite your friends to ServiceApp</string>
 </resources>
