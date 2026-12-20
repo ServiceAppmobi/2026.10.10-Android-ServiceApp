@@ -1795,6 +1795,14 @@ object ReceptionistApi {
             } ?: return@withLock true
             val tenantKey = p.getString(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId, null)
                 ?.takeIf { it.isNotBlank() }
+            // App startup may schedule this worker after a process died between
+            // persisting logout intent and clearing the account token. Never send
+            // tenant DELETE while any authenticated account token is still active;
+            // MainActivity will finish that logout first.
+            if (loginToken(appContext) != null) {
+                Timber.d("Deferring Receptionist FCM cleanup until local logout completes")
+                return@withLock false
+            }
             if (tenantKey == null) {
                 Timber.w("Retiring unusable FCM cleanup record without tenant credentials")
                 return@withLock clearFcmCleanupRecord(appContext, tenantId, cleanupEpoch)
