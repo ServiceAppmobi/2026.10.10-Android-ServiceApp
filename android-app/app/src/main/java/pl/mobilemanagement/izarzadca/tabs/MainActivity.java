@@ -46,6 +46,7 @@ import pl.mobilemanagement.izarzadca.R;
 import pl.mobilemanagement.izarzadca.common.BackHandlerInterface;
 import pl.mobilemanagement.izarzadca.common.di.DaggerViewModelFactory;
 import pl.mobilemanagement.izarzadca.common.notification.api.NotificationRegisterService;
+import pl.mobilemanagement.izarzadca.receptionist.ReceptionistApi;
 import pl.mobilemanagement.izarzadca.common.user.LogoutService;
 import pl.mobilemanagement.izarzadca.common.user.token.AccountTypeDataSource;
 import pl.mobilemanagement.izarzadca.common.user.token.TokenDataSource;
@@ -163,7 +164,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         // but before the account token was cleared. Finish that logout before
         // presenting the authenticated UI or attempting push registration.
         if (NotificationRegisterService.hasPendingLogoutForSession(
-                this, tokenDataSource.getTokenInfo())) {
+                this, tokenDataSource.getTokenInfo()) ||
+                ReceptionistApi.INSTANCE.hasPendingLogoutForCurrentTenant(this)) {
             logout();
             return;
         }
