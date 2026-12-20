@@ -137,14 +137,14 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             val key = "arrival_${orderId}_${if (is200) "200" else if (is2000) "2000" else stage}"
             if (!seen.add(key)) return false
             if (is200) {
-                val updated = shown200.toMutableSet().apply { add(orderId) }.takeLast(80).toSet()
+                val updated = shown200.toMutableSet().apply { add(orderId) }.toList().takeLast(80).toSet()
                 prefs.edit().putStringSet(KEY_ARRIVAL_200, updated).apply()
                 val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
                 manager.cancel(stableId("arrival_${orderId}_2000"))
             }
         }
         if (messageId.isNotBlank() && !seen.add("msg_$messageId")) return false
-        prefs.edit().putStringSet(KEY_SEEN, seen.takeLast(120).toSet()).apply()
+        prefs.edit().putStringSet(KEY_SEEN, seen.toList().takeLast(120).toSet()).apply()
         return true
     }
 
