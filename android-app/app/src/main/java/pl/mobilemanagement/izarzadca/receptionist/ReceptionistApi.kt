@@ -614,8 +614,13 @@ object ReceptionistApi {
         synchronized(sessionLifecycleLock) {
             val preferences = prefs(context)
             val nextSessionGeneration = preferences.getLong(KEY_SESSION_GENERATION, 0L) + 1L
+            // Keep the last confirmed tenant token until the queued remote
+            // unregister completes. Clearing it here races the asynchronous
+            // DELETE request and can leave a logged-out device subscribed.
             val pushLifecycleState = preferences.all.filterKeys {
-                it.startsWith(KEY_FCM_EPOCH_PREFIX) || it.startsWith(KEY_FCM_LOGOUT_PENDING_PREFIX)
+                it.startsWith(KEY_FCM_EPOCH_PREFIX) ||
+                    it.startsWith(KEY_FCM_LOGOUT_PENDING_PREFIX) ||
+                    it.startsWith(KEY_FCM_REGISTERED_TOKEN_PREFIX)
             }
             val editor = preferences.edit().clear()
                 .putLong(KEY_SESSION_GENERATION, nextSessionGeneration)
