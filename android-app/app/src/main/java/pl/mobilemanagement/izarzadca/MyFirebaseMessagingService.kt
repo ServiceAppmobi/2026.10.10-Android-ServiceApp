@@ -43,6 +43,14 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             ?: first(payload, "body", "message", "Body", "Message")
 
         val type = normalizedType(payload)
+        if (type == "arrival_wakeup") return
+        val fallbackTypes = setOf("geofence_arrival", "arrival", "geofence_demand", "demand",
+            "promotionreminder", "promotion_reminder", "savedsearchavailable", "saved_search_available",
+            "servicepromotion", "service_promotion", "partner_proximity", "partner_nearby",
+            "newenquiry", "new_enquiry", "orderaccepted", "order_accepted", "ordercompleted",
+            "order_completed", "orderexpired", "order_expired", "servicecalendarreminder",
+            "calendar_reminder", "whatsappinvite", "whatsapp_invite")
+        if (rawTitle.isBlank() && rawBody.isBlank() && type !in fallbackTypes) return
         if (!shouldPresent(payload, type)) return
 
         val resolved = resolveContent(payload, type, rawTitle, rawBody)
@@ -147,9 +155,13 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
     ): Pair<String, String> {
         val title = suppliedTitle.ifBlank {
             when (type) {
-                "geofence_arrival", "arrival" -> getString(R.string.notif_arrival_title)
+                "geofence_arrival", "arrival" -> {
+                    val stage = first(data, "stage", "radiusMeters", "distanceMeters", "Stage").lowercase(Locale.ROOT)
+                    val is200 = stage == "200" || stage.contains("200m") || stage == "arrived"
+                    getString(if (is200) R.string.notif_arrival_200_title else R.string.notif_arrival_2000_title)
+                }
                 "geofence_demand", "demand" -> getString(R.string.notif_demand_title)
-                "servicepromotion", "service_promotion", "partner_proximity" -> getString(R.string.notif_promo_title)
+                "servicepromotion", "service_promotion", "partner_proximity", "partner_nearby" -> getString(R.string.notif_promo_title)
                 "promotionreminder", "promotion_reminder" -> getString(R.string.notif_promo_reminder_title)
                 "savedsearchavailable", "saved_search_available" -> getString(R.string.notif_saved_search_title)
                 "newenquiry", "new_enquiry" -> getString(R.string.notif_new_enquiry_title)
@@ -163,7 +175,11 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         }
         val body = suppliedBody.ifBlank {
             when (type) {
-                "geofence_arrival", "arrival" -> getString(R.string.notif_arrival_body)
+                "geofence_arrival", "arrival" -> {
+                    val stage = first(data, "stage", "radiusMeters", "distanceMeters", "Stage").lowercase(Locale.ROOT)
+                    val is200 = stage == "200" || stage.contains("200m") || stage == "arrived"
+                    getString(if (is200) R.string.notif_arrival_200_body else R.string.notif_arrival_2000_body)
+                }
                 "geofence_demand", "demand" -> getString(R.string.notif_demand_body, first(data, "openRequestsCount", "count", "requestsCount").ifBlank { "1+" })
                 "promotionreminder", "promotion_reminder" -> getString(R.string.notif_promo_reminder_body)
                 "savedsearchavailable", "saved_search_available" -> getString(R.string.notif_saved_search_body, first(data, "serviceName", "service", "ServiceName").ifBlank { "ServiceApp" })
@@ -188,7 +204,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
     private fun channelFor(type: String): String = when (type) {
         "geofence_arrival", "arrival", "arrival_wakeup" -> CHANNEL_ARRIVAL
         "geofence_demand", "demand" -> CHANNEL_DEMAND
-        "servicepromotion", "service_promotion", "promotionreminder", "promotion_reminder" -> CHANNEL_PROMOTIONS
+        "servicepromotion", "service_promotion", "partner_proximity", "partner_nearby", "promotionreminder", "promotion_reminder" -> CHANNEL_PROMOTIONS
         "savedsearchavailable", "saved_search_available" -> CHANNEL_SAVED_SEARCH
         "servicecalendarreminder", "calendar_reminder" -> CHANNEL_CALENDAR
         "whatsappinvite", "whatsapp_invite" -> CHANNEL_SOCIAL
