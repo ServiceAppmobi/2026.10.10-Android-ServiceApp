@@ -29,14 +29,17 @@ import java.util.Locale;
 public class ParityModulesFragment extends Fragment {
     private static final String STATE_TAB = "property_preview_selected_tab";
     private static final int NAVY = Color.rgb(19, 53, 91);
-    private static final int BLUE = Color.rgb(37, 99, 180);
-    private static final int PALE_BLUE = Color.rgb(232, 241, 252);
-    private static final int SURFACE = Color.rgb(246, 248, 251);
-    private static final int TEXT = Color.rgb(38, 51, 68);
-    private static final int MUTED = Color.rgb(111, 124, 141);
-    private static final int LINE = Color.rgb(229, 234, 241);
+    private static final int BLUE = Color.rgb(47, 128, 255);
+    private static final int PALE_BLUE = Color.rgb(239, 246, 255);
+    private static final int SURFACE = Color.rgb(247, 248, 250);
+    private static final int TEXT = Color.rgb(51, 65, 85);
+    private static final int MUTED = Color.rgb(100, 116, 139);
+    private static final int LINE = Color.rgb(226, 232, 240);
     private LinearLayout content;
     private int selectedTab;
+    private int guestRole;
+    private int guestSection;
+    private int bookingSection;
 
     private String tr(String pl, String en) {
         return "pl".equals(Locale.getDefault().getLanguage()) ? pl : en;
@@ -70,9 +73,9 @@ public class ParityModulesFragment extends Fragment {
         tabs.setTabTextColors(MUTED, BLUE);
         tabs.setBackgroundColor(Color.TRANSPARENT);
         tabs.addTab(tabs.newTab().setText(tr("Głosowania", "Voting")));
-        tabs.addTab(tabs.newTab().setText(tr("Goście", "Guests")));
-        tabs.addTab(tabs.newTab().setText(tr("Paczki", "Parcels")));
-        tabs.addTab(tabs.newTab().setText(tr("Rezerwacje", "Booking")));
+        tabs.addTab(tabs.newTab().setText(tr("Goście QR + Paczki", "Guests QR + Parcels")));
+        tabs.addTab(tabs.newTab().setText(tr("Basen", "Pool")));
+        tabs.addTab(tabs.newTab().setText(tr("Siłownia", "Gym")));
         LinearLayout.LayoutParams tabLp = params(-1, dp(48));
         tabLp.topMargin = dp(8);
         root.addView(tabs, tabLp);
@@ -110,8 +113,8 @@ public class ParityModulesFragment extends Fragment {
         content.removeAllViews();
         if (selectedTab == 0) renderVoting();
         else if (selectedTab == 1) renderGuests();
-        else if (selectedTab == 2) renderParcels();
-        else renderBooking();
+        else if (selectedTab == 2) renderBooking(tr("Basen", "Pool"));
+        else renderBooking(tr("Siłownia", "Gym"));
     }
 
     private void renderVoting() {
@@ -159,29 +162,122 @@ public class ParityModulesFragment extends Fragment {
     }
 
     private void renderGuests() {
+        TabLayout roles = subTabs(new String[]{tr("Mieszkaniec", "Resident"), tr("Security / Portier", "Security / Concierge")}, guestRole);
+        content.addView(roles, params(-1, dp(44)));
+        roles.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override public void onTabSelected(TabLayout.Tab tab) { guestRole = tab.getPosition(); guestSection = 0; rerenderGuests(); }
+            @Override public void onTabUnselected(TabLayout.Tab tab) { }
+            @Override public void onTabReselected(TabLayout.Tab tab) { }
+        });
+        String[] sections = guestRole == 0
+                ? new String[]{tr("Goście", "Guests"), tr("Paczki", "Parcels"), tr("Historia", "History")}
+                : new String[]{tr("Skanuj QR", "Scan QR"), tr("Goście dziś", "Guests today"), tr("Paczki", "Parcels"), tr("Historia", "History")};
+        if (guestSection >= sections.length) guestSection = 0;
+        TabLayout inner = subTabs(sections, guestSection);
+        LinearLayout.LayoutParams innerLp = params(-1, dp(44));
+        innerLp.topMargin = dp(6);
+        content.addView(inner, innerLp);
+        inner.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override public void onTabSelected(TabLayout.Tab tab) { guestSection = tab.getPosition(); rerenderGuests(); }
+            @Override public void onTabUnselected(TabLayout.Tab tab) { }
+            @Override public void onTabReselected(TabLayout.Tab tab) { }
+        });
+        addGap(content, 12);
+        LinearLayout host = content;
+        LinearLayout body = new LinearLayout(requireContext());
+        body.setOrientation(LinearLayout.VERTICAL);
+        content = body;
+        if (guestRole == 0 && guestSection == 0) renderResidentInvites();
+        else if (guestRole == 0 && guestSection == 1) renderParcels();
+        else if (guestRole == 0) renderGuestHistory();
+        else if (guestSection == 0) renderGuestScan();
+        else if (guestSection == 1) renderGuestToday();
+        else if (guestSection == 2) renderParcels();
+        else renderGuestHistory();
+        content = host;
+        host.addView(body, params(-1, -2));
+    }
+
+    private void rerenderGuests() {
+        if (selectedTab == 1) {
+            content.removeAllViews();
+            renderGuests();
+        }
+    }
+
+    private void renderResidentInvites() {
         section(tr("Goście QR", "Guests QR"),
-                tr("Zaproszenia dla Twoich gości", "Invitations for your guests"));
+                tr("Zaproszenia dla Twoich gości.", "Invitations for your guests."));
+        LinearLayout card = card();
         LinearLayout heading = row();
-        heading.addView(label(tr("Aktywne zaproszenia", "Active invitations"), 15, NAVY, true),
-                params(0, -2, 1));
+        heading.addView(label(tr("Aktywne zaproszenia", "Active invitations"), 16, NAVY, true), params(0, -2, 1));
         heading.addView(pill("2", PALE_BLUE, BLUE), params(-2, -2));
-        content.addView(heading);
+        card.addView(heading);
+        addGap(card, 12);
+        inviteCard("Maria Silva", tr("Dzisiaj · 18:00–22:00 · Gość · 1 os. · Mieszkanie 402", "Today · 6–10 PM · Guest · 1 person · Apartment 402"), tr("QR AKTYWNY", "QR ACTIVE"));
+        inviteCard("João Pereira", tr("Jutro · 10:00–12:00 · Gość · 2 os. · Mieszkanie 402", "Tomorrow · 10 AM–12 PM · Guest · 2 people · Apartment 402"), tr("OCZEKUJE", "PENDING"));
+        content.addView(card);
         addGap(content, 10);
-        inviteCard("Maria Silva", tr("Dzisiaj, 14:30 · Gość · 2 os. · Mieszkanie 402", "Today, 2:30 PM · Guest · 2 people · Apartment 402"),
-                tr("QR AKTYWNY", "QR ACTIVE"));
-        inviteCard("João Costa", tr("Jutro, 10:00 · Serwis · 1 os. · Mieszkanie 402", "Tomorrow, 10 AM · Service · 1 person · Apartment 402"),
-                tr("OCZEKUJE", "PENDING"));
         LinearLayout form = card();
-        form.addView(label(tr("Nowe zaproszenie", "New invitation"), 15, NAVY, true));
+        form.addView(label(tr("Nowe zaproszenie", "New invitation"), 16, NAVY, true));
         addGap(form, 12);
         fieldPreview(form, tr("Imię i nazwisko gościa", "Guest full name"), "Maria Silva");
-        fieldPreview(form, tr("Data i godzina wizyty", "Visit date and time"), "21.12.2026 · 14:30");
+        fieldPreview(form, tr("Data i godzina wizyty", "Visit date and time"), "21.12.2026 · 18:00–22:00");
         fieldPreview(form, tr("Typ wizyty", "Visit type"), tr("Gość", "Guest"));
-        fieldPreview(form, tr("Liczba osób", "Number of people"), "2");
+        fieldPreview(form, tr("Liczba osób", "Number of people"), "1");
+        fieldPreview(form, tr("Mieszkanie", "Apartment"), "402");
         content.addView(form);
-        addGap(content, 8);
-        content.addView(label(tr("Elementy formularza pokazane poglądowo — bez generowania przepustki.",
-                "Form fields shown for layout preview — no pass is generated."), 11, MUTED, false));
+        content.addView(label(tr("Podgląd formularza — bez generowania przepustki QR.", "Form preview — no QR pass is generated."), 11, MUTED, false));
+    }
+
+    private void renderGuestScan() {
+        section(tr("Skanuj QR", "Scan QR"), tr("Weryfikacja przepustki gościa", "Guest pass verification"));
+        LinearLayout scanner = card();
+        TextView qr = label("▦", 64, BLUE, true);
+        qr.setGravity(Gravity.CENTER);
+        scanner.addView(qr, params(-1, dp(180)));
+        scanner.addView(label(tr("Obszar skanera QR", "QR scanner area"), 14, NAVY, true));
+        addGap(scanner, 6);
+        scanner.addView(label(tr("Podgląd interfejsu — aparat nie jest uruchamiany.", "Interface preview — camera is not started."), 11, MUTED, false));
+        addGap(scanner, 12);
+        scanner.addView(softAction(tr("Włącz latarkę · podgląd", "Turn flashlight on · preview")));
+        content.addView(scanner);
+        addGap(content, 10);
+        LinearLayout manual = card();
+        manual.addView(label(tr("Wpisz kod ręcznie", "Enter code manually"), 15, NAVY, true));
+        addGap(manual, 8);
+        fieldPreview(manual, tr("Kod gościa", "Guest code"), "SA-4821");
+        manual.addView(softAction(tr("Szukaj · podgląd", "Search · preview")));
+        content.addView(manual);
+    }
+
+    private void renderGuestToday() {
+        section(tr("Goście dziś", "Guests today"), tr("Goście na liście: 3", "3 guests on the list"));
+        inviteCard("Maria Silva", tr("Dzisiaj · 18:00–22:00 · Mieszkanie 402", "Today · 6–10 PM · Apartment 402"), tr("QR AKTYWNY", "QR ACTIVE"));
+        inviteCard("João Pereira", tr("Dzisiaj · 10:00–12:00 · Mieszkanie 402", "Today · 10 AM–12 PM · Apartment 402"), tr("W ŚRODKU", "INSIDE"));
+        inviteCard("Anna Kowalska", tr("Dzisiaj · 14:00 · Mieszkanie 402", "Today · 2 PM · Apartment 402"), tr("OCZEKUJE", "PENDING"));
+    }
+
+    private void renderGuestHistory() {
+        section(tr("Historia", "History"), tr("Wejścia, wyjścia i paczki.", "Entries, exits and parcels."));
+        inviteCard(tr("Paczka Mercado Libre przyjęta", "Mercado Libre parcel received"),
+                tr("Paczka #ML-8841 · Mieszkanie 402 · Portiernia · Dziś 12:40", "Parcel #ML-8841 · Apartment 402 · Concierge · Today 12:40"), tr("OCZEKUJE", "PENDING"));
+        inviteCard(tr("Paczka Amazon odebrana", "Amazon parcel collected"),
+                tr("Paczka #AMZ-2290 · Mieszkanie 402 · Dziś 11:05", "Parcel #AMZ-2290 · Apartment 402 · Today 11:05"), tr("ODEBRANA", "COLLECTED"));
+        inviteCard(tr("Zaproszenie utworzone", "Invitation created"),
+                "Maria Silva · 21.12.2026 · 18:00–22:00 · 09:00", tr("QR AKTYWNY", "QR ACTIVE"));
+    }
+
+    private TabLayout subTabs(String[] titles, int selected) {
+        TabLayout tabs = new TabLayout(requireContext());
+        tabs.setTabMode(TabLayout.MODE_SCROLLABLE);
+        tabs.setSelectedTabIndicatorColor(BLUE);
+        tabs.setSelectedTabIndicatorHeight(dp(2));
+        tabs.setTabTextColors(MUTED, BLUE);
+        tabs.setBackgroundColor(Color.TRANSPARENT);
+        for (String title : titles) tabs.addTab(tabs.newTab().setText(title));
+        if (selected > 0 && selected < tabs.getTabCount()) tabs.getTabAt(selected).select();
+        return tabs;
     }
 
     private void inviteCard(String name, String detail, String status) {
@@ -238,51 +334,78 @@ public class ParityModulesFragment extends Fragment {
         addGap(content, 10);
     }
 
-    private void renderBooking() {
-        section(tr("Grafik basenu", "Pool schedule"),
-                tr("Wybierz dzień, a potem termin", "Choose a day, then a time slot"));
+    private void renderBooking(String facility) {
+        TabLayout tabs = subTabs(new String[]{tr("Grafik", "Schedule"), tr("Rezerwacje", "Bookings")}, bookingSection);
+        content.addView(tabs, params(-1, dp(44)));
+        tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override public void onTabSelected(TabLayout.Tab tab) { bookingSection = tab.getPosition(); renderSelected(); }
+            @Override public void onTabUnselected(TabLayout.Tab tab) { }
+            @Override public void onTabReselected(TabLayout.Tab tab) { }
+        });
+        addGap(content, 12);
+        if (bookingSection == 0) renderBookingSchedule(facility);
+        else renderMyBookings(facility);
+    }
+
+    private void renderBookingSchedule(String facility) {
+        section(tr("Grafik", "Schedule") + " " + facility.toLowerCase(Locale.getDefault()),
+                tr("Wybierz dzień, a potem zarezerwuj termin.", "Tap a day, then book a slot."));
         LinearLayout month = card();
         LinearLayout monthHead = row();
-        monthHead.addView(label("‹", 23, BLUE, true), params(dp(28), -2));
-        monthHead.addView(label(tr("Grudzień 2026", "December 2026"), 15, NAVY, true),
+        monthHead.addView(label("‹", 22, BLUE, true), params(dp(32), dp(34)));
+        monthHead.addView(label(tr("Czerwiec 2023", "June 2023"), 15, NAVY, true),
                 new LinearLayout.LayoutParams(0, -2, 1));
-        monthHead.addView(label("›", 23, BLUE, true), params(dp(28), -2));
+        monthHead.addView(label("›", 22, BLUE, true), params(dp(32), dp(34)));
         month.addView(monthHead);
-        addGap(month, 12);
-        String[] days = {"Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"};
+        addGap(month, 10);
+        String[] days = {tr("Pn", "Mo"), tr("Wt", "Tu"), tr("Śr", "We"), tr("Cz", "Th"), tr("Pt", "Fr"), tr("So", "Sa"), tr("Nd", "Su")};
         LinearLayout week = row();
         for (String day : days) week.addView(label(day, 10, MUTED, true), new LinearLayout.LayoutParams(0, dp(26), 1));
         month.addView(week);
-        for (int w = 0; w < 5; w++) {
+        int[][] dates = {{0,0,0,1,2,3,4},{5,6,7,8,9,10,11},{12,13,14,15,16,17,18},{19,20,21,22,23,24,25},{26,27,28,29,30,0,0}};
+        for (int w = 0; w < dates.length; w++) {
             LinearLayout weekRow = row();
-            for (int d = 1; d <= 7; d++) {
-                int number = w * 7 + d - 1;
-                String value = number < 31 ? String.valueOf(number + 1) : "";
-                TextView cell = label(value, 12, number == 20 ? Color.WHITE : TEXT, number == 20);
+            for (int d = 0; d < 7; d++) {
+                int value = dates[w][d];
+                TextView cell = label(value == 0 ? "" : String.valueOf(value), 12, value == 12 ? Color.WHITE : TEXT, value == 12);
                 cell.setGravity(Gravity.CENTER);
-                if (number == 20) cell.setBackground(round(BLUE, 18, BLUE));
+                if (value == 12) cell.setBackground(round(BLUE, 18, BLUE));
                 weekRow.addView(cell, new LinearLayout.LayoutParams(0, dp(38), 1));
             }
             month.addView(weekRow);
         }
         addGap(month, 8);
-        month.addView(label(tr("Wybrano: 21 grudnia 2026  ·  • rezerwacja", "Selected: 21 December 2026  ·  • booking"),
-                10, MUTED, false));
+        month.addView(label(tr("Wybrano: 12 czerwca 2023  ·  • rezerwacja", "Selected: 12 June 2023  ·  • booking"), 10, MUTED, false));
         content.addView(month);
-        addGap(content, 14);
-        content.addView(label(tr("Terminy · Poniedziałek, 21 grudnia", "Slots · Monday, 21 December"), 15, NAVY, true));
+        addGap(content, 16);
+        content.addView(label(tr("Terminy · Poniedziałek, 12 czerwca", "Slots · Monday, 12 June"), 16, NAVY, true));
         addGap(content, 8);
-        slotCard("09:00 – 10:00", tr("Basen · 1 miejsce", "Pool · 1 space"), true);
-        slotCard("10:00 – 11:00", tr("Basen · Brak miejsc", "Pool · Full"), false);
-        slotCard("11:00 – 12:00", tr("Basen · 3 miejsca", "Pool · 3 spaces"), true);
-        slotCard("16:00 – 17:00", tr("Basen · 2 miejsca", "Pool · 2 spaces"), true);
-        addGap(content, 10);
-        LinearLayout mine = card();
-        mine.addView(label(tr("Moje rezerwacje", "My bookings"), 15, NAVY, true));
-        addGap(mine, 8);
-        mine.addView(label(tr("21 grudnia · 09:00 – 10:00 · Basen", "21 December · 9–10 AM · Pool"), 12, TEXT, true));
-        mine.addView(pill(tr("ZAREZERWOWANO · DANE PRZYKŁADOWE", "BOOKED · SAMPLE DATA"), PALE_BLUE, BLUE));
-        content.addView(mine);
+        boolean pool = facility.equalsIgnoreCase(tr("Basen", "Pool"));
+        String[] activities = pool
+                ? new String[]{tr("Pływanie torowe", "Lap Swimming"), tr("Aqua aerobik", "Aqua Aerobics"), tr("Pływanie rodzinne", "Family Swim")}
+                : new String[]{tr("Joga", "Yoga"), "CrossFit", "Pilates", "Spinning"};
+        String[] hours = {"09:00 – 10:00", "10:00 – 11:00", "11:00 – 12:00", "11:00 – 12:00", "11:00 – 12:00"};
+        for (int i = 0; i < hours.length; i++) {
+            String activity = activities[i % activities.length];
+            slotCard(hours[i], activity + " · " + (i == 1 ? tr("Brak miejsc", "Full") : tr("Dostępne", "Available")),
+                    i != 1);
+        }
+    }
+
+    private void renderMyBookings(String facility) {
+        section(tr("Moje rezerwacje", "My Bookings"),
+                tr("0 rezerwacji · Anulowanie zwalnia termin", "0 bookings · Cancelling frees the slot"));
+        LinearLayout empty = card();
+        TextView icon = label("▦", 40, MUTED, true);
+        icon.setGravity(Gravity.CENTER);
+        empty.addView(icon, params(-1, dp(80)));
+        TextView title = label(tr("Brak rezerwacji", "No bookings"), 15, NAVY, true);
+        title.setGravity(Gravity.CENTER);
+        empty.addView(title);
+        TextView detail = label(tr("Twoje rezerwacje pojawią się tutaj.", "Your bookings will appear here."), 12, MUTED, false);
+        detail.setGravity(Gravity.CENTER);
+        empty.addView(detail);
+        content.addView(empty);
     }
 
     private void slotCard(String time, String detail, boolean available) {
