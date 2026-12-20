@@ -1698,10 +1698,11 @@ object ReceptionistApi {
                 // only when a new authenticated link is established.
                 synchronized(pushTokenEpochLock) {
                     val currentCleanupEpoch = p.getLong(KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId, -1L)
-                    val activeEpoch = currentPushTokenEpoch(appContext, tenantId)
-                    if (p.getBoolean(pendingKey, false) &&
-                        currentCleanupEpoch == cleanupEpoch &&
-                        activeEpoch == cleanupEpoch) {
+                    // Retire this completed record if it is still the same logout.
+                    // A newer login may already have advanced the active epoch; the
+                    // matching old record must still be removed, while newer token
+                    // state and the logout tombstone remain untouched.
+                    if (p.getBoolean(pendingKey, false) && currentCleanupEpoch == cleanupEpoch) {
                         clearFcmCleanupRecord(appContext, tenantId)
                     }
                 }
