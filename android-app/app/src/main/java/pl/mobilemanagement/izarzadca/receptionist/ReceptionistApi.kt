@@ -649,7 +649,9 @@ object ReceptionistApi {
                     is String -> editor.putString(key, value)
                 }
             }
-            editor.apply()
+            // Commit the logout snapshot before returning: if Android kills the process
+            // immediately afterwards, the durable cleanup record must survive restart.
+            check(editor.commit()) { "Unable to persist Receptionist logout state" }
         }
     }
 
@@ -1530,7 +1532,9 @@ object ReceptionistApi {
                 .putString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, bearer)
                 .putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, registeredToken)
                 .putLong(KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId, next)
-                .apply()
+                // Synchronous persistence is intentional: logout may kill this process
+                // immediately. App startup scans this record and re-enqueues the worker.
+                .commit()
             next
         }
         schedulePendingFcmUnregistration(appContext, tenantId)
@@ -1539,10 +1543,41 @@ object ReceptionistApi {
     /** Enqueue cleanup from its isolated record, even after the active link is cleared. */
     fun schedulePendingFcmUnregistration(context: Context) {
         val appContext = context.applicationContext
+        migrateLegacyPendingFcmUnregistrations(appContext)
         val tenantIds = prefs(appContext).all.keys
             .filter { it.startsWith(KEY_FCM_CLEANUP_PENDING_PREFIX) }
             .map { it.removePrefix(KEY_FCM_CLEANUP_PENDING_PREFIX) }
         tenantIds.forEach { schedulePendingFcmUnregistration(appContext, it) }
+    }
+
+    /**
+     * Upgrade bridge for installations that wrote the old logout tombstone before
+     * immutable cleanup records existed. Older versions intentionally retained the
+     * tenant link while that tombstone was pending, so migrate it before any login
+     * can replace the active link.
+     */
+    private fun migrateLegacyPendingFcmUnregistrations(context: Context) {
+        val p = prefs(context)
+        val activeTenantId = getTenantId(context)?.takeIf { it.isNotBlank() } ?: return
+        val tenantKey = getApiKey(context)?.takeIf { it.isNotBlank() } ?: return
+        val legacyPendingKey = KEY_FCM_LOGOUT_PENDING_PREFIX + activeTenantId
+        val cleanupPendingKey = KEY_FCM_CLEANUP_PENDING_PREFIX + activeTenantId
+        if (!p.getBoolean(legacyPendingKey, false) || p.getBoolean(cleanupPendingKey, false)) return
+
+        val token = p.getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + activeTenantId, null)
+            ?.takeIf { it.isNotBlank() }
+        val bearer = loginToken(context)
+        val epoch = currentPushTokenEpoch(context, activeTenantId)
+        val committed = p.edit()
+            .putBoolean(cleanupPendingKey, true)
+            .putString(KEY_FCM_CLEANUP_API_KEY_PREFIX + activeTenantId, tenantKey)
+            .putString(KEY_FCM_CLEANUP_BEARER_PREFIX + activeTenantId, bearer)
+            .putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + activeTenantId, token)
+            .putLong(KEY_FCM_CLEANUP_EPOCH_PREFIX + activeTenantId, epoch)
+            .commit()
+        if (!committed) {
+            Timber.w("Could not migrate legacy Receptionist FCM logout marker for tenant %s", activeTenantId)
+        }
     }
 
     private fun schedulePendingFcmUnregistration(context: Context, tenantId: String) {
