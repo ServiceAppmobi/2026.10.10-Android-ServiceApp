@@ -16,10 +16,25 @@ import java.util.TimeZone
  * Uses the writable default calendar on the device (Google, Outlook, Samsung, etc.).
  */
 object ReceptionistCalendarSync {
-    private const val PREFS = "serviceapp_receptionist_prefs"
+    private const val PREFS = "serviceapp_receptionist_portable_prefs"
+    private const val LEGACY_PREFS = "serviceapp_receptionist_prefs"
     private const val DEVICE_PREFS = "serviceapp_receptionist_calendar_device_prefs"
     private const val SYNCED_IDS = "device_calendar_synced_booking_ids"
     private const val EVENT_URIS = "device_calendar_event_uris_json"
+
+    /**
+     * Move provider-specific Calendar event URIs out of the legacy mixed
+     * preferences before the portable file becomes eligible for backup.
+     */
+    fun migrateLegacyDeviceUris(context: Context): Boolean {
+        val legacy = context.applicationContext.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
+        val device = context.applicationContext.getSharedPreferences(DEVICE_PREFS, Context.MODE_PRIVATE)
+        val oldUris = legacy.getString(EVENT_URIS, null) ?: return true
+        if (!device.contains(EVENT_URIS) && !device.edit().putString(EVENT_URIS, oldUris).commit()) {
+            return false
+        }
+        return legacy.edit().remove(EVENT_URIS).commit()
+    }
 
     fun hasPermissions(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
@@ -56,17 +71,9 @@ object ReceptionistCalendarSync {
             null
         } ?: return 0
 
+        if (!migrateLegacyDeviceUris(context)) return 0
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val devicePrefs = context.getSharedPreferences(DEVICE_PREFS, Context.MODE_PRIVATE)
-        // Older app versions stored provider-specific event URIs beside portable
-        // booking IDs. Move them to a device-only file before the old file becomes
-        // eligible for backup; retain the old value if either commit fails.
-        val legacyEventUris = prefs.getString(EVENT_URIS, null)
-        if (legacyEventUris != null) {
-            if (!devicePrefs.contains(EVENT_URIS) &&
-                !devicePrefs.edit().putString(EVENT_URIS, legacyEventUris).commit()) return 0
-            if (!prefs.edit().remove(EVENT_URIS).commit()) return 0
-        }
         val legacySynced = prefs.getStringSet(SYNCED_IDS, emptySet())?.toMutableSet() ?: mutableSetOf()
         val eventUris = try {
             JSONObject(devicePrefs.getString(EVENT_URIS, "{}") ?: "{}")
