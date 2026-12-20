@@ -39,6 +39,10 @@ public class App extends MultiDexApplication {
         // Retry pending Receptionist push-token removal after a prior logout.
         pl.mobilemanagement.izarzadca.receptionist.ReceptionistApi.INSTANCE
                 .schedulePendingFcmUnregistration(this);
+        if (!pl.mobilemanagement.izarzadca.receptionist.ReceptionistCalendarSync.INSTANCE
+                .migrateLegacyDeviceUris(this)) {
+            Timber.w("Could not migrate legacy device-calendar event URIs yet");
+        }
 
         Intercom.initialize(this, "android_sdk-d096484e3f57a5f3445bbf47e8a2bc5ab6169953", "p47trxpc");
     }
