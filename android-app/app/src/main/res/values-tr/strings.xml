@@ -419,7 +419,7 @@
     <string name="notif_order_completed_title">Hizmet tamamlandı</string>
     <string name="notif_order_expired_title">Hizmet talebinin süresi doldu</string>
     <string name="notif_calendar_title">Randevu hatırlatması</string>
-    <string name="notif_whatsapp_title">Arkadaşlarınızı ServiceApp'e davet edin</string>
+    <string name="notif_whatsapp_title">Arkadaşlarınızı ServiceApp uygulamasına davet edin</string>
     <string name="notif_now_label">Şimdi</string>
     <string name="notif_prompt_body">Yeni talepler, varış uyarıları ve iş güncellemeleri için ServiceApp bildirimlerini açın.</string>
     <string name="notif_prompt_allow">Bildirimleri aç</string>
