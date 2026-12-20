@@ -13,6 +13,7 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import pl.mobilemanagement.izarzadca.tabs.MainActivity
 import java.util.Locale
+import javax.inject.Inject
 
 /**
  * ServiceApp notification delivery.
@@ -21,6 +22,13 @@ import java.util.Locale
  * categories, foreground banner event, deduplication and tap payload routing.
  */
 class MyFirebaseMessagingService : FirebaseMessagingService() {
+
+    @Inject lateinit var notificationRegisterService: pl.mobilemanagement.izarzadca.common.notification.api.NotificationRegisterService
+
+    override fun onCreate() {
+        super.onCreate()
+        App.component.inject(this)
+    }
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
@@ -87,8 +95,10 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        // Device-token registration remains owned by NotificationRegisterService,
-        // which is invoked by MainActivity and preserves the existing backend API.
+        // Re-register refreshed FCM tokens using the existing backend contract.
+        if (::notificationRegisterService.isInitialized) {
+            notificationRegisterService.register(true, null)
+        }
     }
 
     private fun shouldPresent(data: Map<String, String>, type: String): Boolean {
