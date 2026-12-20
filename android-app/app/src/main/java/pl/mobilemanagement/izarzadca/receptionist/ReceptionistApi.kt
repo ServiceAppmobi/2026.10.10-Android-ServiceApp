@@ -1609,7 +1609,16 @@ object ReceptionistApi {
             val lifecycle = fcmPrefs(appContext)
             if (tenantId == null || tenantKey == null) {
                 val nextGeneration = currentSessionGeneration(appContext) + 1L
-                check(lifecycle.edit().putLong(KEY_SESSION_GENERATION, nextGeneration).commit()) {
+                val editor = lifecycle.edit().putLong(KEY_SESSION_GENERATION, nextGeneration)
+                if (tenantId != null) {
+                    // Even an incomplete link must leave a durable tombstone so a
+                    // process restart can finish logout before exposing MainActivity.
+                    val nextEpoch = currentPushTokenEpoch(appContext, tenantId) + 1L
+                    editor
+                        .putLong(KEY_FCM_EPOCH_PREFIX + tenantId, nextEpoch)
+                        .putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true)
+                }
+                check(editor.commit()) {
                     "Unable to persist Receptionist logout generation"
                 }
                 return
