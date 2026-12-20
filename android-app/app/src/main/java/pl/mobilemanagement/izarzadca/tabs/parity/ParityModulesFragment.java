@@ -1,9 +1,9 @@
 package pl.mobilemanagement.izarzadca.tabs.parity;
 
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -19,15 +19,9 @@ import com.google.android.material.tabs.TabLayout;
 
 import java.util.Locale;
 
-import pl.mobilemanagement.izarzadca.R;
-
-/**
- * Android counterparts for the iOS Voting, Guests and Booking prototypes.
- * Deliberately uses local demo content only until matching WebService contracts exist.
- */
 public class ParityModulesFragment extends Fragment {
+    private static final String STATE_TAB = "parity_selected_tab";
     private LinearLayout content;
-    private TabLayout tabs;
     private int selectedTab = 0;
 
     private String tr(String pl, String en) {
@@ -39,6 +33,10 @@ public class ParityModulesFragment extends Fragment {
     public View onCreateView(@NonNull android.view.LayoutInflater inflater,
                              @Nullable android.view.ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        if (savedInstanceState != null) {
+            selectedTab = savedInstanceState.getInt(STATE_TAB, 0);
+        }
+
         LinearLayout root = new LinearLayout(requireContext());
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16), dp(12), dp(16), dp(16));
@@ -53,7 +51,7 @@ public class ParityModulesFragment extends Fragment {
         notice.setBackgroundColor(0xFFE7F0FA);
         root.addView(notice);
 
-        tabs = new TabLayout(requireContext());
+        TabLayout tabs = new TabLayout(requireContext());
         tabs.setTabMode(TabLayout.MODE_FIXED);
         tabs.addTab(tabs.newTab().setText(tr("Głosowania", "Voting")));
         tabs.addTab(tabs.newTab().setText(tr("Goście", "Guests")));
@@ -75,8 +73,15 @@ public class ParityModulesFragment extends Fragment {
             @Override public void onTabUnselected(TabLayout.Tab tab) { }
             @Override public void onTabReselected(TabLayout.Tab tab) { }
         });
+        tabs.getTabAt(Math.max(0, Math.min(selectedTab, 2))).select();
         renderSelected();
         return root;
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        outState.putInt(STATE_TAB, selectedTab);
+        super.onSaveInstanceState(outState);
     }
 
     private void renderSelected() {
@@ -97,40 +102,74 @@ public class ParityModulesFragment extends Fragment {
         choices.addView(radio(tr("Środa, 19:00", "Wednesday, 7:00 PM")));
         content.addView(choices);
         action(tr("Oddaj głos (podgląd)", "Submit vote (preview)"),
-                () -> toast(tr("Podgląd: głos nie został wysłany ani zapisany.", "Preview only: vote was not submitted or saved.")));
+                () -> {
+                    if (choices.getCheckedRadioButtonId() == -1) {
+                        toast(tr("Wybierz odpowiedź.", "Select an option first."));
+                    } else {
+                        toast(tr("Podgląd: głos nie został wysłany ani zapisany.",
+                                "Preview only: vote was not submitted or saved."));
+                    }
+                });
         card(tr("Wyniki poprzedniego głosowania", "Previous poll results"),
-                tr("Przykładowe wyniki • integracja z API do wykonania", "Sample results • API integration pending"));
+                tr("Opcja A — 52%\nOpcja B — 31%\nOpcja C — 17%\nDane przykładowe; integracja z API do wykonania.",
+                        "Option A — 52%\nOption B — 31%\nOption C — 17%\nSample data; API integration pending."));
     }
 
     private void renderGuests() {
         heading(tr("Goście i paczki", "Guests and parcels"));
         card(tr("Zaproszenia", "Invitations"),
-                tr("Maria Silva • dziś, 18:00–22:00 • QR aktywny", "Maria Silva • today, 6–10 PM • QR active"));
+                tr("Przykładowe zaproszenie • QR nieaktywny", "Sample invitation • QR inactive"));
         card(tr("Paczki", "Parcels"),
-                tr("Mercado Libre • oczekuje na odbiór\nAmazon • odebrana", "Mercado Libre • awaiting pickup\nAmazon • collected"));
+                tr("Przykładowa przesyłka • oczekuje na odbiór",
+                        "Sample parcel • awaiting pickup"));
         heading(tr("Nowe zaproszenie", "New invitation"));
-        field(tr("Imię i nazwisko gościa", "Guest full name"));
-        field(tr("Data i godzina wizyty", "Visit date and time"));
-        field(tr("Typ wizyty: gość / dostawa / serwis", "Visit type: guest / delivery / service"));
+        EditText guest = field(tr("Imię i nazwisko gościa", "Guest full name"));
+        EditText visit = field(tr("Data i godzina wizyty", "Visit date and time"));
+        EditText type = field(tr("Typ: gość / dostawa / serwis", "Type: guest / delivery / service"));
         action(tr("Utwórz zaproszenie (podgląd)", "Create invitation (preview)"),
-                () -> toast(tr("Podgląd: zaproszenie i kod QR wymagają integracji z backendem.", "Preview only: invitation and QR code require backend integration.")));
+                () -> {
+                    if (guest.getText().toString().trim().isEmpty()
+                            || visit.getText().toString().trim().isEmpty()
+                            || type.getText().toString().trim().isEmpty()) {
+                        toast(tr("Uzupełnij wszystkie pola.", "Complete all fields."));
+                    } else {
+                        toast(tr("Podgląd: zaproszenie i kod QR wymagają integracji z backendem.",
+                                "Preview only: invitation and QR code require backend integration."));
+                    }
+                });
     }
 
     private void renderBooking() {
         heading(tr("Rezerwacje obiektów", "Facility bookings"));
         card(tr("Basen", "Swimming pool"),
-                tr("Przykładowe godziny: 09:00, 10:00, 11:00, 16:00", "Sample slots: 9 AM, 10 AM, 11 AM, 4 PM"));
+                tr("Przykładowe godziny: 09:00, 10:00, 11:00, 16:00",
+                        "Sample slots: 9 AM, 10 AM, 11 AM, 4 PM"));
         card(tr("Siłownia", "Gym"),
-                tr("Przykładowe godziny: 07:00, 08:00, 17:00, 18:00", "Sample slots: 7 AM, 8 AM, 5 PM, 6 PM"));
+                tr("Przykładowe godziny: 07:00, 08:00, 17:00, 18:00",
+                        "Sample slots: 7 AM, 8 AM, 5 PM, 6 PM"));
         heading(tr("Nowa rezerwacja", "New booking"));
-        field(tr("Data rezerwacji", "Booking date"));
-        field(tr("Godzina", "Time"));
-        field(tr("Obiekt: basen / siłownia", "Facility: pool / gym"));
+        EditText date = field(tr("Data rezerwacji", "Booking date"));
+        EditText time = field(tr("Godzina", "Time"));
+        RadioGroup facility = new RadioGroup(requireContext());
+        facility.setOrientation(RadioGroup.HORIZONTAL);
+        facility.addView(radio(tr("Basen", "Pool")));
+        facility.addView(radio(tr("Siłownia", "Gym")));
+        content.addView(facility);
         action(tr("Zarezerwuj (podgląd)", "Book (preview)"),
-                () -> toast(tr("Podgląd: rezerwacja nie została zapisana.", "Preview only: booking was not saved.")));
+                () -> {
+                    if (date.getText().toString().trim().isEmpty()
+                            || time.getText().toString().trim().isEmpty()
+                            || facility.getCheckedRadioButtonId() == -1) {
+                        toast(tr("Wybierz obiekt i uzupełnij datę oraz godzinę.",
+                                "Select a facility and enter date and time."));
+                    } else {
+                        toast(tr("Podgląd: rezerwacja nie została zapisana.",
+                                "Preview only: booking was not saved."));
+                    }
+                });
         card(tr("Moje rezerwacje", "My bookings"),
-                tr("Brak danych z serwera — lista demonstracyjna zostanie podłączona w kolejnym etapie.",
-                        "No server data — the demo list will be connected in a later stage."));
+                tr("Brak danych z serwera — lista demonstracyjna.",
+                        "No server data — demonstration list only."));
     }
 
     private void heading(String text) {
@@ -172,23 +211,24 @@ public class ParityModulesFragment extends Fragment {
         return button;
     }
 
-    private void field(String label) {
-        TextView view = new TextView(requireContext());
-        view.setText(label);
-        view.setTextColor(0xFF4F5D6B);
-        view.setTextSize(14);
-        view.setPadding(dp(12), dp(13), dp(12), dp(13));
-        view.setBackgroundColor(0xFFFFFFFF);
+    private EditText field(String hint) {
+        EditText input = new EditText(requireContext());
+        input.setSingleLine(true);
+        input.setTextSize(14);
+        input.setHint(hint);
+        input.setPadding(dp(12), dp(10), dp(12), dp(10));
+        input.setBackgroundColor(0xFFFFFFFF);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = dp(8);
-        content.addView(view, lp);
+        content.addView(input, lp);
+        return input;
     }
 
-    private void action(String label, Runnable callback) {
+    private void action(String label, View.OnClickListener callback) {
         Button button = new Button(requireContext());
         button.setText(label);
         button.setAllCaps(false);
-        button.setOnClickListener(v -> callback.run());
+        button.setOnClickListener(callback);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = dp(12);
         content.addView(button, lp);
