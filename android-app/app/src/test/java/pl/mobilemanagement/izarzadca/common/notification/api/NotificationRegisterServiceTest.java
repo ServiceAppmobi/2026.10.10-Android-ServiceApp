@@ -14,14 +14,14 @@ public class NotificationRegisterServiceTest {
     }
 
     @Test
-    public void newAuthenticatedSessionCanResumeAfterLegacyLogoutMarkerWithoutFingerprint() {
-        assertFalse(NotificationRegisterService.shouldBlockAuthenticatedSession(
-                true, null, "new-session-fingerprint"));
+    public void legacyLogoutMarkerWithoutFingerprintBlocksActivityStartup() {
+        assertTrue(NotificationRegisterService.shouldBlockAuthenticatedSession(
+                true, null, "still-cached-session"));
     }
 
     @Test
-    public void differentAuthenticatedSessionCanResumeAfterLogout() {
-        assertFalse(NotificationRegisterService.shouldBlockAuthenticatedSession(
+    public void differentFingerprintStillCannotClearMarkerDuringActivityStartup() {
+        assertTrue(NotificationRegisterService.shouldBlockAuthenticatedSession(
                 true, "old-session-fingerprint", "new-session-fingerprint"));
     }
 
