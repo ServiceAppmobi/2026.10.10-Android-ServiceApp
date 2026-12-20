@@ -1048,8 +1048,8 @@ object ReceptionistApi {
                     includeAppApiKey = false,
                     tenantApiKey = storedApiKey,
                     expectedSessionGeneration = expectedSessionGeneration,
-                expectedLoginToken = expectedLoginToken,
-                requireAuthenticatedSession = requireAuthenticatedSession
+                    expectedLoginToken = expectedLoginToken,
+                    requireAuthenticatedSession = requireAuthenticatedSession
                 )
             } catch (retryError: HttpException) {
                 if (retryError.code != 400) throw retryError
@@ -1102,7 +1102,8 @@ object ReceptionistApi {
             val bodyStr = resp.body?.string() ?: throw IOException("Empty response")
             val info = gson.fromJson(bodyStr, TenantInfo::class.java)
             synchronized(sessionLifecycleLock) {
-                if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                if (currentSessionGeneration(context) != expectedSessionGeneration ||
+                    (requireAuthenticatedSession && loginToken(context) != expectedLoginToken)) {
                     throw IllegalStateException("Login session ended during tenant provisioning.")
                 }
                 if (!info.apiKey.isNullOrBlank()) {
