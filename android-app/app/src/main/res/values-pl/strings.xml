@@ -467,4 +467,28 @@
     <string name="meters_reading_too_low">Stan nie może być niższy niż poprzedni odczyt</string>
     <string name="meters_saved">Odczyt zapisany</string>
     <string name="meters_updated">Odczyt zaktualizowany</string>
+
+    <!-- ServiceApp Premium Blue notification categories -->
+    <string name="notif_channel_arrival">Powiadomienia o dojeździe</string>
+    <string name="notif_channel_demand">Nowe zapytania w okolicy</string>
+    <string name="notif_channel_orders">Zamówienia i zapytania</string>
+    <string name="notif_channel_promotions">Promocje</string>
+    <string name="notif_channel_saved_search">Zapisane wyszukiwania</string>
+    <string name="notif_channel_calendar">Przypomnienia o wizytach</string>
+    <string name="notif_channel_social">Zaproszenia</string>
+    <string name="notif_arrival_title">Wykonawca jest blisko</string>
+    <string name="notif_arrival_body">Twój wykonawca zbliża się do miejsca realizacji usługi.</string>
+    <string name="notif_demand_title">Nowe zapytania w okolicy</string>
+    <string name="notif_demand_body">W Twojej okolicy jest %1$s otwartych zapytań o usługę.</string>
+    <string name="notif_promo_title">Promocja usługi w pobliżu</string>
+    <string name="notif_promo_reminder_title">Przypomnienie o promocji</string>
+    <string name="notif_promo_reminder_body">Twoja promocja usługi może zostać odnowiona.</string>
+    <string name="notif_saved_search_title">Dostępna usługa z zapisanego wyszukiwania</string>
+    <string name="notif_saved_search_body">Pojawiła się nowa usługa pasująca do zapisanego wyszukiwania: %1$s.</string>
+    <string name="notif_new_enquiry_title">Nowe zapytanie o usługę</string>
+    <string name="notif_order_accepted_title">Twoje zapytanie zostało zaakceptowane</string>
+    <string name="notif_order_completed_title">Usługa została zakończona</string>
+    <string name="notif_order_expired_title">Zapytanie o usługę wygasło</string>
+    <string name="notif_calendar_title">Przypomnienie o wizycie</string>
+    <string name="notif_whatsapp_title">Zaproś znajomych do ServiceApp</string>
 </resources>
