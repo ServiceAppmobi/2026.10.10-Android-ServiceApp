@@ -69,7 +69,12 @@ public final class ArrivalGeofenceManager {
     }
 
     public static void start(Context context) {
-        if (!hasCurrentConsent(context) || !hasLocationPermissions(context)) return;
+        // A revoked consent or a permission removed in Android Settings must also
+        // remove any registrations left by an earlier app session.
+        if (!hasCurrentConsent(context) || !hasLocationPermissions(context)) {
+            stop(context);
+            return;
+        }
         String token = token(context);
         Request request = new Request.Builder().url(BuildConfig.BASE_URL + "Provider/Arrival/Orders")
                 .header("Authorization", token).get().build();
@@ -117,13 +122,22 @@ public final class ArrivalGeofenceManager {
     }
 
     private static void register(Context context, List<Geofence> fences) {
-        if (fences.isEmpty() || !hasCurrentConsent(context) || !hasLocationPermissions(context)) return;
         GeofencingClient client = LocationServices.getGeofencingClient(context);
-        GeofencingRequest request = new GeofencingRequest.Builder()
-                .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER)
-                .addGeofences(fences).build();
-        client.addGeofences(request, pendingIntent(context))
-                .addOnFailureListener(e -> android.util.Log.w(TAG, "Could not register arrival geofences", e));
+        PendingIntent operation = pendingIntent(context);
+
+        // Replace, rather than append, the previous set. This removes stale
+        // locations when orders are completed, cancelled or no longer active.
+        client.removeGeofences(operation).addOnSuccessListener(ignored -> {
+            if (!hasCurrentConsent(context) || !hasLocationPermissions(context) || fences.isEmpty()) return;
+            GeofencingRequest request = new GeofencingRequest.Builder()
+                    .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER)
+                    .addGeofences(fences).build();
+            client.addGeofences(request, operation)
+                    .addOnFailureListener(e -> android.util.Log.w(TAG, "Could not register arrival geofences", e));
+        }).addOnFailureListener(e -> {
+            android.util.Log.w(TAG, "Could not clear previous arrival geofences", e);
+            // Do not append a possibly stale set when replacement could not be guaranteed.
+        });
     }
 
     public static void stop(Context context) {
