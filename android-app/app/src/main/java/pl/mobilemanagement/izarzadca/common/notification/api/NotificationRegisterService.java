@@ -70,16 +70,6 @@ public class NotificationRegisterService {
 
     /** Activity recreation must never clear a pending logout marker. */
     public void registerAuthenticatedSession(String accessToken, Action0 action) {
-        registerAuthenticatedSessionInternal(accessToken, action, false);
-    }
-
-    /** Called only after password/social login has explicitly succeeded. */
-    public void registerAfterExplicitLogin(String accessToken, Action0 action) {
-        registerAuthenticatedSessionInternal(accessToken, action, true);
-    }
-
-    private void registerAuthenticatedSessionInternal(
-            String accessToken, Action0 action, boolean explicitLogin) {
         if (accessToken == null || accessToken.trim().isEmpty()) {
             Timber.w("Skipping FCM registration without an authenticated access token");
             return;
@@ -90,22 +80,14 @@ public class NotificationRegisterService {
         synchronized (DEVICE_REGISTRATION_LOCK) {
             android.content.SharedPreferences preferences = context.getApplicationContext()
                     .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
-            boolean logoutPending = preferences.getBoolean(KEY_LOGOUT_PENDING, false);
-
-            // A legacy marker without a fingerprint is ambiguous: it may represent
-            // an interrupted logout with the old token still cached. Only the actual
-            // login success callback may clear any pending marker; Activity startup
-            // is never treated as proof of a new login.
-            if (logoutPending && !explicitLogin) {
+            if (preferences.getBoolean(KEY_LOGOUT_PENDING, false)) {
                 Timber.d("Skipping FCM registration while a durable logout marker is pending");
                 return;
             }
-
-            boolean persisted = preferences.edit()
+            if (!preferences.edit()
                     .putBoolean(KEY_LOGOUT_PENDING, false)
                     .putString(KEY_ACTIVE_SESSION_FINGERPRINT, sessionFingerprint)
-                    .commit();
-            if (!persisted) {
+                    .commit()) {
                 Timber.e("Unable to persist authenticated notification session; skipping FCM registration");
                 return;
             }
@@ -114,9 +96,37 @@ public class NotificationRegisterService {
         enqueueRegistration(true, action, requestGeneration);
     }
 
+    /** Called only after an explicit password/social login or account registration succeeds. */
+    public void registerAfterExplicitLogin(String accessToken, Action0 action) {
+        if (!markExplicitLogin(context, accessToken)) return;
+        enqueueRegistration(true, action, DEVICE_REGISTRATION_GENERATION.get());
+    }
+
+    /**
+     * Clear a legacy/current logout marker only after an explicit successful
+     * login or registration. Registration screens use this before opening MainActivity.
+     */
+    public static boolean markExplicitLogin(Context context, String accessToken) {
+        if (accessToken == null || accessToken.trim().isEmpty()) return false;
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            android.content.SharedPreferences preferences = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
+            boolean persisted = preferences.edit()
+                    .putBoolean(KEY_LOGOUT_PENDING, false)
+                    .putString(KEY_ACTIVE_SESSION_FINGERPRINT, fingerprint(accessToken))
+                    .commit();
+            if (!persisted) {
+                Timber.e("Unable to persist explicit login notification session");
+                return false;
+            }
+            DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+            return true;
+        }
+    }
+
     static boolean shouldBlockAuthenticatedSession(boolean logoutPending, String previousFingerprint, String currentFingerprint) {
         // The presence of a durable marker is sufficient to block Activity startup.
-        // Explicit successful login clears it through registerAfterExplicitLogin().
+        // Explicit successful login clears it through markExplicitLogin().
         return logoutPending;
     }
 
