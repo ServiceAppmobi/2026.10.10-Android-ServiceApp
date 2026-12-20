@@ -3,6 +3,8 @@
     <cloud-backup>
         <!-- Exclude legacy mixed state and device-local credentials/event URIs only. -->
         <exclude domain="sharedpref" path="serviceapp_receptionist_prefs.xml" />
+        <!-- Account token/profile must never be restored or transferred to another device. -->
+        <exclude domain="sharedpref" path="izarzadca_preference.xml" />
         <exclude domain="sharedpref" path="serviceapp_receptionist_fcm_lifecycle_prefs.xml" />
         <exclude domain="sharedpref" path="serviceapp_notification_registration.xml" />
         <exclude domain="sharedpref" path="serviceapp_receptionist_calendar_device_prefs.xml" />
