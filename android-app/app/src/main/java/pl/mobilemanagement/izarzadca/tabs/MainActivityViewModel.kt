@@ -140,12 +140,21 @@ class MainActivityViewModel @Inject constructor(
             _aiReceptionistLoaded.postValue(false)
             try {
                 Intercom.client().logout()
+                // Bind profile eligibility to the session that initiated this request.
+                // If logout/account-switch happens while the profile is loading, discard it.
+                val profileRequestSession = ReceptionistApi.captureAuthenticatedSession(appContext)
                 val userData = homeApi.getUserData()
+                if (profileRequestSession == null ||
+                    !ReceptionistApi.isAuthenticatedSessionCurrent(appContext, profileRequestSession)) {
+                    _aiReceptionist.postValue(false)
+                    _aiReceptionistLoaded.postValue(true)
+                    return@launch
+                }
                 _isProfessional.postValue(userData.isProfessional)
                 _aiReceptionist.postValue(userData.aiReceptionist)
                 providerEligibleForReceptionist = userData.isProfessional && userData.aiReceptionist
                 receptionistAuthenticatedSession = if (providerEligibleForReceptionist) {
-                    ReceptionistApi.captureAuthenticatedSession(appContext)
+                    profileRequestSession
                 } else null
                 _aiReceptionistLoaded.postValue(true)
                 val registration = Registration.create().withUserId(userData.userId).withUserAttributes(
