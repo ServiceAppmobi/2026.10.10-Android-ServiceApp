@@ -747,7 +747,22 @@ object ReceptionistApi {
                     .remove(KEY_API_KEY)
                     .commit()
             } catch (_: Exception) {
-                false
+                // fcmPrefs() may fail while migrating legacy keys. Still attempt
+                // the raw excluded lifecycle file so active credentials are
+                // invalidated independently of that migration.
+                try {
+                    val rawLifecycle = context.applicationContext
+                        .getSharedPreferences(FCM_PREFS_NAME, Context.MODE_PRIVATE)
+                    rawLifecycle.edit()
+                        .putLong(KEY_SESSION_GENERATION,
+                            rawLifecycle.getLong(KEY_SESSION_GENERATION, 0L) + 1L)
+                        .putBoolean(KEY_ACTIVE_LINK_INVALIDATED, true)
+                        .remove(KEY_TENANT_ID)
+                        .remove(KEY_API_KEY)
+                        .commit()
+                } catch (_: Exception) {
+                    false
+                }
             }
             val accountSettingsCleared = try {
                 prefs(context).edit().clear().commit()
