@@ -1,5 +1,6 @@
 package pl.mobilemanagement.izarzadca.tabs
 
+import android.content.Context
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -15,6 +16,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import pl.mobilemanagement.izarzadca.common.user.token.AccountTypeDataSource
+import pl.mobilemanagement.izarzadca.receptionist.ReceptionistApi
 import pl.mobilemanagement.izarzadca.tabs.profile.community.model.RequestDepositRequest
 import pl.mobilemanagement.izarzadca.tabs.profile.community.tabs.home.HomeApi
 import pl.mobilemanagement.izarzadca.tabs.profile.community.tabs.home.models.Apartment
@@ -61,6 +63,12 @@ class MainActivityViewModel @Inject constructor(
     val aiReceptionist: LiveData<Boolean> = _aiReceptionist
     private val _aiReceptionistLoaded = MutableLiveData<Boolean>(false)
     val aiReceptionistLoaded: LiveData<Boolean> = _aiReceptionistLoaded
+
+    // Provision only after the authenticated profile confirms both provider status
+    // and country eligibility. The server endpoint is idempotent and reuses an
+    // existing tenant; no subscription or phone-number purchase is initiated here.
+    private var providerEligibleForReceptionist = false
+    private var receptionistProvisioningStarted = false
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -129,6 +137,7 @@ class MainActivityViewModel @Inject constructor(
                 val userData = homeApi.getUserData()
                 _isProfessional.postValue(userData.isProfessional)
                 _aiReceptionist.postValue(userData.aiReceptionist)
+                providerEligibleForReceptionist = userData.isProfessional && userData.aiReceptionist
                 _aiReceptionistLoaded.postValue(true)
                 val registration = Registration.create().withUserId(userData.userId).withUserAttributes(
                         UserAttributes.Builder()
@@ -140,6 +149,22 @@ class MainActivityViewModel @Inject constructor(
             } catch (e: Exception) {
                 // Failed lookup still completes; keep the feature unavailable and use safe fallback routing.
                 _aiReceptionistLoaded.postValue(true)
+            }
+        }
+    }
+
+    /** Start the existing idempotent tenant provision/recovery flow after eligible login. */
+    fun provisionReceptionistAfterLogin(context: Context) {
+        if (!providerEligibleForReceptionist || receptionistProvisioningStarted) return
+        receptionistProvisioningStarted = true
+        val appContext = context.applicationContext
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                ReceptionistApi.provisionTenantIfNeeded(appContext)
+            } catch (e: Exception) {
+                // Do not block sign-in or surface a provisioning error as a login failure.
+                // Opening the Receptionist tab/settings can retry through the same API.
+                android.util.Log.w("MainActivityViewModel", "Automatic AI Receptionist provisioning deferred", e)
             }
         }
     }
