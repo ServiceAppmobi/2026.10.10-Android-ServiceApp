@@ -60,7 +60,7 @@ public class NotificationRegisterService {
             Observable.defer(() ->
                     DEVICE_REGISTRATION_GENERATION.get() == requestGeneration
                             ? notificationApi.registerOrUpdateDevice(device)
-                            : Observable.empty())
+                            : Observable.<Void>empty())
                     .subscribeOn(DEVICE_REGISTRATION_SCHEDULER)
                     .observeOn(AndroidSchedulers.mainThread())
                     .subscribe(aVoid -> {
