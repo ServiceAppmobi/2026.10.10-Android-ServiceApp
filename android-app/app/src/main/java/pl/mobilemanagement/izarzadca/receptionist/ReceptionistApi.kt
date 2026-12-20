@@ -242,14 +242,34 @@ object ReceptionistApi {
     private suspend fun authedExecute(
         context: Context,
         allowStaleRecovery: Boolean = true,
+        expectedSessionGeneration: Long = currentSessionGeneration(context),
         build: (tenantId: String) -> Request
     ): Response {
-        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
+        val tid = synchronized(sessionLifecycleLock) {
+            if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                throw IllegalStateException("Login session changed before the Receptionist request started.")
+            }
+            getTenantId(context) ?: throw IOException("Tenant not linked")
+        }
         val resp = executeWithTimeoutRetryOnce(build(tid))
         if (resp.code != 401 || !allowStaleRecovery) return resp
         resp.close()
-        provisionInternal(context, userId = null, businessName = null, ownerName = null, phone = null)
-        val newTid = getTenantId(context) ?: throw IOException("Tenant not linked")
+        synchronized(sessionLifecycleLock) {
+            if (currentSessionGeneration(context) != expectedSessionGeneration ||
+                getTenantId(context) != tid) {
+                throw IllegalStateException("Login session or Receptionist tenant changed; recovery was cancelled.")
+            }
+        }
+        provisionInternal(
+            context, userId = null, businessName = null, ownerName = null, phone = null,
+            expectedSessionGeneration = expectedSessionGeneration
+        )
+        val newTid = synchronized(sessionLifecycleLock) {
+            if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                throw IllegalStateException("Login session ended during Receptionist recovery.")
+            }
+            getTenantId(context) ?: throw IOException("Tenant not linked")
+        }
         return executeWithTimeoutRetryOnce(build(newTid))
     }
 
@@ -848,9 +868,15 @@ object ReceptionistApi {
         ownerName: String? = null,
         phone: String? = null
     ): TenantInfo = withContext(Dispatchers.IO) {
+        val expectedSessionGeneration = currentSessionGeneration(context)
         if (isLinked(context)) {
             try {
-                val existing = getTenantInfoInternal(context)
+                val existing = getTenantInfoInternal(context, expectedSessionGeneration)
+                synchronized(sessionLifecycleLock) {
+                    if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                        throw IllegalStateException("Login session ended while loading Receptionist settings.")
+                    }
+                }
                 registerCurrentFcmToken(context)
                 return@withContext existing
             } catch (e: HttpException) {
@@ -863,7 +889,15 @@ object ReceptionistApi {
                 if (e.code != 401) throw e
             }
         }
-        val provisioned = provisionInternal(context, userId, businessName, ownerName, phone)
+        val provisioned = provisionInternal(
+            context, userId, businessName, ownerName, phone,
+            expectedSessionGeneration = expectedSessionGeneration
+        )
+        synchronized(sessionLifecycleLock) {
+            if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                throw IllegalStateException("Login session ended during tenant provisioning.")
+            }
+        }
         registerCurrentFcmToken(context)
         provisioned
     }
@@ -908,9 +942,14 @@ object ReceptionistApi {
         userId: String?,
         businessName: String?,
         ownerName: String?,
-        phone: String?
+        phone: String?,
+        expectedSessionGeneration: Long = currentSessionGeneration(context)
     ): TenantInfo {
-        val expectedSessionGeneration = currentSessionGeneration(context)
+        synchronized(sessionLifecycleLock) {
+            if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                throw IllegalStateException("Login session ended before tenant provisioning.")
+            }
+        }
         val token = loginToken(context)
         val storedTenantId = getTenantId(context)?.takeIf { it.isNotBlank() }
         val storedApiKey = getApiKey(context)?.takeIf { it.isNotBlank() }
@@ -1036,15 +1075,22 @@ object ReceptionistApi {
 
     suspend fun getTenantInfo(context: Context): TenantInfo = withContext(Dispatchers.IO) {
         val expectedSessionGeneration = currentSessionGeneration(context)
-        authedExecute(context) { tid ->
+        authedExecute(context, expectedSessionGeneration = expectedSessionGeneration) { tid ->
             authedRequestBuilder(context, "api/tenants/$tid").get().build()
         }.use { resp -> parseTenantInfo(context, resp, expectedSessionGeneration) }
     }
 
     /** getTenantInfo without the 401 recovery, for provision's linked check. */
-    private fun getTenantInfoInternal(context: Context): TenantInfo {
-        val expectedSessionGeneration = currentSessionGeneration(context)
-        val tid = getTenantId(context) ?: throw IOException("Tenant not linked")
+    private fun getTenantInfoInternal(
+        context: Context,
+        expectedSessionGeneration: Long
+    ): TenantInfo {
+        val tid = synchronized(sessionLifecycleLock) {
+            if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                throw IllegalStateException("Login session ended while loading Receptionist settings.")
+            }
+            getTenantId(context) ?: throw IOException("Tenant not linked")
+        }
         val req = authedRequestBuilder(context, "api/tenants/$tid").get().build()
         executeWithTimeoutRetryOnce(req).use { resp ->
             return parseTenantInfo(context, resp, expectedSessionGeneration)
@@ -1075,7 +1121,7 @@ object ReceptionistApi {
 
     suspend fun saveConfig(context: Context, config: ReceptionistConfig) = withContext(Dispatchers.IO) {
         val expectedSessionGeneration = currentSessionGeneration(context)
-        authedExecute(context) { tid ->
+        authedExecute(context, expectedSessionGeneration = expectedSessionGeneration) { tid ->
             authedRequestBuilder(context, "api/tenants/$tid/config")
                 .put(jsonBody(gson.toJson(config))).build()
         }.use { resp ->
