@@ -24,15 +24,18 @@ public class LogoutService {
         // Server-side cleanup is best effort and must never prevent local logout.
         // Each durable step is attempted independently; account credentials are
         // always cleared even if WorkManager/SharedPreferences cannot persist cleanup.
-        try {
-            ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context);
-        } catch (Exception error) {
-            Log.e("LogoutService", "Could not persist Receptionist FCM cleanup; continuing local logout", error);
-        }
+        // Persist the account/session-bound notification tombstone first. If the
+        // process is killed during Receptionist cleanup, startup can still finish
+        // logout even when tenant credentials have already been invalidated.
         try {
             NotificationRegisterService.markLogoutPending(context, tokenDataSource.getTokenInfo());
         } catch (Exception error) {
             Log.e("LogoutService", "Could not persist notification logout marker; continuing local logout", error);
+        }
+        try {
+            ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context);
+        } catch (Exception error) {
+            Log.e("LogoutService", "Could not persist Receptionist FCM cleanup; continuing local logout", error);
         }
         try {
             // Invalidates the Receptionist session before clearing the account token.
