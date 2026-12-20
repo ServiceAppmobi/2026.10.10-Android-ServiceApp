@@ -624,47 +624,83 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(notificationDp(16), notificationDp(14), notificationDp(16), notificationDp(14));
+        card.setPadding(0, notificationDp(12), notificationDp(10), notificationDp(12));
         GradientDrawable background = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.rgb(11, 22, 48), Color.rgb(19, 42, 78), Color.rgb(8, 24, 54)});
+                new int[]{Color.rgb(11, 26, 58), Color.rgb(18, 49, 108)});
         background.setCornerRadius(notificationDp(18));
-        background.setStroke(notificationDp(1), Color.rgb(0, 198, 255));
+        background.setStroke(notificationDp(1), Color.rgb(63, 156, 255));
         card.setBackground(background);
-        card.setElevation(notificationDp(14));
+        card.setElevation(notificationDp(16));
         card.setAlpha(0f);
-        card.setTranslationY(-notificationDp(110));
+        card.setTranslationY(-notificationDp(120));
 
+        View accent = new View(this);
+        accent.setBackgroundColor(Color.rgb(89, 201, 247));
+        LinearLayout.LayoutParams accentParams = new LinearLayout.LayoutParams(notificationDp(4), -1);
+        accentParams.rightMargin = notificationDp(12);
+        card.addView(accent, accentParams);
+
+        FrameLayout logoBadge = new FrameLayout(this);
+        GradientDrawable badgeBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.rgb(26, 91, 164), Color.rgb(9, 35, 77)});
+        badgeBackground.setShape(GradientDrawable.OVAL);
+        badgeBackground.setStroke(notificationDp(1), Color.rgb(63, 156, 255));
+        logoBadge.setBackground(badgeBackground);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.serviceapp_logo);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(notificationDp(44), notificationDp(44));
-        logoParams.rightMargin = notificationDp(12);
-        card.addView(logo, logoParams);
+        FrameLayout.LayoutParams logoImageParams = new FrameLayout.LayoutParams(notificationDp(28), notificationDp(28), Gravity.CENTER);
+        logoBadge.addView(logo, logoImageParams);
+        LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(notificationDp(40), notificationDp(40));
+        badgeParams.rightMargin = notificationDp(12);
+        card.addView(logoBadge, badgeParams);
 
         LinearLayout copy = new LinearLayout(this);
         copy.setOrientation(LinearLayout.VERTICAL);
         copy.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView meta = new TextView(this);
+        meta.setText("ServiceApp  •  " + getString(R.string.notif_now_label));
+        meta.setTextColor(Color.rgb(125, 211, 252));
+        meta.setTextSize(11);
+        meta.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_medium));
+        copy.addView(meta, new LinearLayout.LayoutParams(-1, -2));
+
         TextView heading = new TextView(this);
         heading.setText(title == null || title.isEmpty() ? getString(R.string.app_name) : title);
         heading.setTextColor(Color.WHITE);
-        heading.setTextSize(14);
+        heading.setTextSize(14.5f);
         heading.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_bold));
-        heading.setMaxLines(1);
+        heading.setMaxLines(2);
         heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        copy.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(-1, -2);
+        headingParams.topMargin = notificationDp(2);
+        copy.addView(heading, headingParams);
 
-        TextView message = new TextView(this);
-        message.setText(body == null ? "" : body);
-        message.setTextColor(Color.rgb(220, 232, 247));
-        message.setTextSize(12);
-        message.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_regular));
-        message.setMaxLines(2);
-        message.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(-1, -2);
-        messageParams.topMargin = notificationDp(3);
-        copy.addView(message, messageParams);
+        if (body != null && !body.trim().isEmpty()) {
+            TextView message = new TextView(this);
+            message.setText(body);
+            message.setTextColor(Color.rgb(214, 226, 245));
+            message.setTextSize(13);
+            message.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_regular));
+            message.setMaxLines(3);
+            message.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(-1, -2);
+            messageParams.topMargin = notificationDp(2);
+            copy.addView(message, messageParams);
+        }
         card.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView close = new TextView(this);
+        close.setText("×");
+        close.setTextColor(Color.WHITE);
+        close.setAlpha(0.78f);
+        close.setTextSize(22);
+        close.setGravity(Gravity.CENTER);
+        card.addView(close, new LinearLayout.LayoutParams(notificationDp(26), notificationDp(30)));
+        close.setOnClickListener(v -> dismissPremiumBlueNotificationBanner());
 
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
