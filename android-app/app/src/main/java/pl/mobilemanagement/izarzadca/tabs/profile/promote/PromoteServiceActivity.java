@@ -3,6 +3,7 @@ package pl.mobilemanagement.izarzadca.tabs.profile.promote;
 import android.content.Context;
 import android.content.Intent;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.view.MenuItem;
 import android.widget.ArrayAdapter;
@@ -286,12 +287,29 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 showMessage(getString(R.string.promotion_error_generic));
                 return;
             }
-            PromotionPixActivity.startForResult(this, campaignId,
-                    profile == null ? "" : profile.companyName,
-                    profile == null ? "" : profile.email,
-                    profile == null ? "" : profile.nip);
+            new AlertDialog.Builder(this)
+                    .setTitle("Wybierz metodę płatności")
+                    .setItems(new String[]{"PIX", "Karta / Google Pay"}, (dialog, which) -> {
+                        if (which == 0) {
+                            PromotionPixActivity.startForResult(this, campaignId,
+                                    profile == null ? "" : profile.companyName,
+                                    profile == null ? "" : profile.email,
+                                    profile == null ? "" : profile.nip);
+                        } else {
+                            presentCardPayment(json);
+                        }
+                    })
+                    .setOnCancelListener(dialog -> {
+                        cancelCampaign();
+                        updatePayButton();
+                    })
+                    .show();
             return;
         }
+        presentCardPayment(json);
+    }
+
+    private void presentCardPayment(JsonObject json) {
         if (paymentIntentClientSecret == null || paymentIntentClientSecret.isEmpty()) {
             updatePayButton();
             showMessage(getString(R.string.promotion_error_generic));
@@ -302,7 +320,12 @@ public class PromoteServiceActivity extends AppCompatActivity {
         com.stripe.android.PaymentConfiguration.init(getApplicationContext(), publishableKey);
 
         PaymentSheet.Configuration.Builder config = new PaymentSheet.Configuration.Builder("ServiceApp")
-                .allowsDelayedPaymentMethods(true);
+                .allowsDelayedPaymentMethods(true)
+                .googlePay(new PaymentSheet.GooglePayConfiguration(
+                        "production".equalsIgnoreCase(BuildConfig.FLAVOR)
+                                ? PaymentSheet.GooglePayConfiguration.Environment.Production
+                                : PaymentSheet.GooglePayConfiguration.Environment.Test,
+                        "ES"));
         String customerId = stringValue(json, "customerId", "stripeCustomerId");
         String ephemeralKey = stringValue(json, "ephemeralKeySecret", "ephemeralKey", "customerEphemeralKeySecret");
         if (json.has("customer") && json.get("customer").isJsonObject()) {
