@@ -684,7 +684,7 @@ object ReceptionistApi {
     }
 
     private fun currentSessionGeneration(context: Context): Long =
-        prefs(context).getLong(KEY_SESSION_GENERATION, 0L)
+        fcmPrefs(context).getLong(KEY_SESSION_GENERATION, 0L)
 
     /** Last usage the backend returned; lets a paying user stay paid offline. */
     fun getCachedUsage(context: Context): Usage? {
@@ -1573,21 +1573,29 @@ object ReceptionistApi {
      */
     fun unregisterCurrentFcmToken(context: Context) {
         val appContext = context.applicationContext
-        val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
-        val tenantKey = getApiKey(appContext)?.takeIf { it.isNotBlank() } ?: return
-        val bearer = loginToken(appContext)
-        val registeredToken = fcmPrefs(appContext)
-            .getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, null)
-            ?.takeIf { it.isNotBlank() }
-
+        var tenantToSchedule: String? = null
         synchronized(sessionLifecycleLock) {
-            // Invalidate any in-flight 401 recovery before persisting/scheduling
-            // cleanup. Recovery checks this generation before it can relink the tenant.
+            // Capture the active link and its last server-confirmed token inside the
+            // same lifecycle lock used by link() and clearOnLogout(). A concurrent
+            // recovery therefore cannot replace the tenant between snapshot and epoch.
+            val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() }
+            val tenantKey = getApiKey(appContext)?.takeIf { it.isNotBlank() }
+            val lifecycle = fcmPrefs(appContext)
+            if (tenantId == null || tenantKey == null) {
+                val nextGeneration = currentSessionGeneration(appContext) + 1L
+                check(lifecycle.edit().putLong(KEY_SESSION_GENERATION, nextGeneration).commit()) {
+                    "Unable to persist Receptionist logout generation"
+                }
+                return
+            }
             synchronized(pushTokenEpochLock) {
-                val preferences = fcmPrefs(appContext)
                 val nextEpoch = currentPushTokenEpoch(appContext, tenantId) + 1L
                 val nextSessionGeneration = currentSessionGeneration(appContext) + 1L
-                val persisted = preferences.edit()
+                val registeredToken = lifecycle
+                    .getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, null)
+                    ?.takeIf { it.isNotBlank() }
+                val bearer = loginToken(appContext)
+                val persisted = lifecycle.edit()
                     .putLong(KEY_FCM_EPOCH_PREFIX + tenantId, nextEpoch)
                     .putLong(KEY_SESSION_GENERATION, nextSessionGeneration)
                     .putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true)
@@ -1596,12 +1604,12 @@ object ReceptionistApi {
                     .putString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, bearer)
                     .putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, registeredToken)
                     .putLong(KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId, nextEpoch)
-                    // Both session invalidation and cleanup credentials become durable together.
                     .commit()
                 check(persisted) { "Unable to persist FCM cleanup and logout generation" }
+                tenantToSchedule = tenantId
             }
         }
-        schedulePendingFcmUnregistration(appContext, tenantId)
+        tenantToSchedule?.let { schedulePendingFcmUnregistration(appContext, it) }
     }
 
     /** Enqueue cleanup from its isolated record, even after the active link is cleared. */
