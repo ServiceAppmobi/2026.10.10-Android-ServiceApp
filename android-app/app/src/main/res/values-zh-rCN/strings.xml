@@ -395,7 +395,7 @@
     <string name="service_summary">服务概要</string>
 
     <string name="principal">主要的</string>
-    <string name="notif_channel_arrival">到着通知</string>
+    <string name="notif_channel_arrival">到达通知</string>
     <string name="notif_channel_demand">附近的新服务请求</string>
     <string name="notif_channel_orders">订单和请求</string>
     <string name="notif_channel_promotions">推广</string>
