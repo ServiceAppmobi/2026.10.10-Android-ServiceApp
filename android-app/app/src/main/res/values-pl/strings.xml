@@ -502,4 +502,6 @@
     <string name="notif_whatsapp_prompt_body">Zaproś znajomych do ServiceApp i poleć im nasze usługi.</string>
     <string name="notif_whatsapp_invite_action">Zaproś znajomych</string>
     <string name="notif_saved_search_order_action">Zamów usługę</string>
+    <string name="notif_calendar_one_hour_default">Wizyta za 1 godzinę</string>
+    <string name="notif_calendar_one_hour_body">%1$s — %2$s</string>
 </resources>
