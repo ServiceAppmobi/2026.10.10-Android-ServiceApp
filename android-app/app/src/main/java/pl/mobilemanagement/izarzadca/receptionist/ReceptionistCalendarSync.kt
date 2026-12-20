@@ -58,6 +58,15 @@ object ReceptionistCalendarSync {
 
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val devicePrefs = context.getSharedPreferences(DEVICE_PREFS, Context.MODE_PRIVATE)
+        // Older app versions stored provider-specific event URIs beside portable
+        // booking IDs. Move them to a device-only file before the old file becomes
+        // eligible for backup; retain the old value if either commit fails.
+        val legacyEventUris = prefs.getString(EVENT_URIS, null)
+        if (legacyEventUris != null) {
+            if (!devicePrefs.contains(EVENT_URIS) &&
+                !devicePrefs.edit().putString(EVENT_URIS, legacyEventUris).commit()) return 0
+            if (!prefs.edit().remove(EVENT_URIS).commit()) return 0
+        }
         val legacySynced = prefs.getStringSet(SYNCED_IDS, emptySet())?.toMutableSet() ?: mutableSetOf()
         val eventUris = try {
             JSONObject(devicePrefs.getString(EVENT_URIS, "{}") ?: "{}")
