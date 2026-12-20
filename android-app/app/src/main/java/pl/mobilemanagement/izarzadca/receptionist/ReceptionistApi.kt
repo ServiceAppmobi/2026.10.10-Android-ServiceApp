@@ -673,12 +673,16 @@ object ReceptionistApi {
             // Invalidate the active link first in the non-backed-up lifecycle store.
             // If clearing ordinary settings fails or the process dies, accessors still
             // hide the previous tenant and API key from the next account.
-            check(lifecycle.edit()
+            val lifecyclePersisted = lifecycle.edit()
                 .putLong(KEY_SESSION_GENERATION, nextSessionGeneration)
                 .putBoolean(KEY_ACTIVE_LINK_INVALIDATED, true)
-                .commit()) { "Unable to persist Receptionist logout state" }
-            check(prefs(context).edit().clear().commit()) {
-                "Unable to clear Receptionist account settings"
+                .commit()
+            // Attempt clearing the ordinary file even if lifecycle persistence fails.
+            // This prevents stale tenant/API credentials from surviving merely because
+            // the first SharedPreferences commit returned false.
+            val accountSettingsCleared = prefs(context).edit().clear().commit()
+            check(lifecyclePersisted && accountSettingsCleared) {
+                "Receptionist logout state was not fully persisted"
             }
         }
     }
