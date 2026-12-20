@@ -15,6 +15,7 @@ import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 
 import pl.mobilemanagement.izarzadca.tabs.MainActivity;
+import pl.mobilemanagement.izarzadca.receptionist.ReceptionistApi;
 import rx.Observable;
 import rx.android.schedulers.AndroidSchedulers;
 import rx.functions.Action0;
@@ -113,6 +114,7 @@ public class NotificationRegisterService {
 
     private static long markExplicitLoginAndGetGeneration(Context context, String accessToken) {
         if (accessToken == null || accessToken.trim().isEmpty()) return -1L;
+        final long requestGeneration;
         synchronized (DEVICE_REGISTRATION_LOCK) {
             android.content.SharedPreferences preferences = context.getApplicationContext()
                     .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
@@ -124,8 +126,15 @@ public class NotificationRegisterService {
                 Timber.e("Unable to persist explicit login notification session");
                 return -1L;
             }
-            return DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+            requestGeneration = DEVICE_REGISTRATION_GENERATION.incrementAndGet();
         }
+        try {
+            ReceptionistApi.INSTANCE.clearLogoutBearerForExplicitLogin(context);
+        } catch (Exception error) {
+            Timber.e(error, "Unable to clear prior Receptionist logout identity after explicit login");
+            return -1L;
+        }
+        return requestGeneration;
     }
 
     static boolean shouldBlockAuthenticatedSession(boolean logoutPending, String previousFingerprint, String currentFingerprint) {
