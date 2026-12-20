@@ -46,6 +46,16 @@ public class NotificationRegisterService {
      * Activity with the same token must not cancel an in-progress logout, while a
      * genuinely new login (different token) may start a fresh registration.
      */
+    /** Mark logout synchronously so a process death cannot allow token refresh to re-register. */
+    public static void markLogoutPending(Context context) {
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE)
+                    .edit().putBoolean(KEY_LOGOUT_PENDING, true).commit();
+            DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+        }
+    }
+
     public void registerAuthenticatedSession(String accessToken, Action0 action) {
         if (accessToken == null || accessToken.trim().isEmpty()) {
             Timber.w("Skipping FCM registration without an authenticated access token");
@@ -60,7 +70,11 @@ public class NotificationRegisterService {
             boolean logoutPending = preferences.getBoolean(KEY_LOGOUT_PENDING, false);
             String previousFingerprint = preferences.getString(KEY_ACTIVE_SESSION_FINGERPRINT, null);
 
-            if (logoutPending && (previousFingerprint == null || previousFingerprint.equals(fingerprint))) {
+            // Legacy app versions could persist logout_pending before session
+            // fingerprints existed. A successful authenticated MainActivity launch
+            // with a token is then the first reliable signal of a new login.
+            // When a fingerprint exists, require a different token as before.
+            if (logoutPending && previousFingerprint != null && previousFingerprint.equals(fingerprint)) {
                 Timber.d("Skipping FCM registration while the same authenticated session is logging out");
                 return;
             }
