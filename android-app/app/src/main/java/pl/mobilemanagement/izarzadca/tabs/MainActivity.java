@@ -307,7 +307,12 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 bottom.getMenu().getItem(4).setVisible(Boolean.TRUE.equals(enabled));
             }
         });
-        viewModel.getAiReceptionistLoaded().observe(this, loaded -> tryRoutePendingNotification());
+        viewModel.getAiReceptionistLoaded().observe(this, loaded -> {
+            if (Boolean.TRUE.equals(loaded)) {
+                viewModel.provisionReceptionistAfterLogin(getApplicationContext());
+            }
+            tryRoutePendingNotification();
+        });
         viewModel.isProfessional().observe(this, isProfessional -> {
             navigationView.getMenu().findItem(R.id.files).setVisible(isProfessional);
         });
