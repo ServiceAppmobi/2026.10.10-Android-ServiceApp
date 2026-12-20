@@ -62,6 +62,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private String quoteCurrency = "brl";
     private String quotePriceId = "";
     private boolean paymentRequired = true;
+    private int currencyDecimals = 2;
     private boolean quoteValid;
     private String checkoutKey = UUID.randomUUID().toString();
     private String campaignId;
@@ -132,6 +133,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     unitAmountMinor = longValue(json, "unitAmountMinor", "pricePerRecipientMinor", "0");
                     String currency = stringValue(json, "currency");
                     if (!currency.isEmpty()) quoteCurrency = currency.toLowerCase(Locale.ROOT);
+                    currencyDecimals = Math.max(0, intValue(json, "currencyDecimals", "decimals", "minorUnitDigits", "2"));
+                    paymentRequired = boolValue(json, "paymentRequired", paymentRequired);
                     refreshRecipientOptions();
                     if (audienceCount > 0) refreshQuote();
                 }, error -> showMessage(getString(R.string.promotion_error_generic)));
@@ -200,6 +203,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     unitAmountMinor = longValue(json, "unitAmountMinor", "pricePerRecipientMinor", String.valueOf(unitAmountMinor));
                     String currency = stringValue(json, "currency");
                     if (!currency.isEmpty()) quoteCurrency = currency.toLowerCase(Locale.ROOT);
+                    currencyDecimals = Math.max(0, intValue(json, "currencyDecimals", "decimals", "minorUnitDigits", String.valueOf(currencyDecimals)));
                     quotePriceId = stringValue(json, "priceId");
                     paymentRequired = boolValue(json, "paymentRequired", true);
                     if (quoteTotalMinor > 0 || !paymentRequired) {
@@ -339,9 +343,9 @@ public class PromoteServiceActivity extends AppCompatActivity {
         try {
             NumberFormat format = NumberFormat.getCurrencyInstance();
             format.setCurrency(java.util.Currency.getInstance(currency.toUpperCase(Locale.ROOT)));
-            return format.format(minor / 100.0);
+            return format.format(minor / Math.pow(10.0, currencyDecimals));
         } catch (Exception ignored) {
-            return String.format(Locale.getDefault(), "%.2f %s", minor / 100.0, currency.toUpperCase(Locale.ROOT));
+            return String.format(Locale.getDefault(), "%." + currencyDecimals + "f %s", minor / Math.pow(10.0, currencyDecimals), currency.toUpperCase(Locale.ROOT));
         }
     }
 
