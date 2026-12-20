@@ -14,6 +14,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -634,12 +635,10 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         card.setAlpha(0f);
         card.setTranslationY(-notificationDp(110));
 
-        TextView logo = new TextView(this);
-        logo.setText("⬡");
-        logo.setTextColor(Color.rgb(0, 198, 255));
-        logo.setTextSize(30);
-        logo.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(notificationDp(42), notificationDp(48));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.serviceapp_logo);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(notificationDp(44), notificationDp(44));
         logoParams.rightMargin = notificationDp(12);
         card.addView(logo, logoParams);
 
