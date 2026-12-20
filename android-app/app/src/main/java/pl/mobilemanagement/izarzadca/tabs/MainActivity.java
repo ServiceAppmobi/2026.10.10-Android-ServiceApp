@@ -353,9 +353,20 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         transaction.commit();
     }
 
+    private static final int ARRIVAL_TRACKING_MENU_ID = 74120;
+
     private void addNavigationItemClickLister() {
         notificationRegisterService.communityMemberCheck();
+        if (accountTypeDataSource.getAccountType() != null && accountTypeDataSource.getAccountType().isProvider()) {
+            navigationView.getMenu().add(Menu.NONE, ARRIVAL_TRACKING_MENU_ID, Menu.NONE, "Śledzenie przyjazdu")
+                    .setIcon(android.R.drawable.ic_menu_mylocation);
+        }
         navigationView.setNavigationItemSelectedListener(item -> {
+            if (item.getItemId() == ARRIVAL_TRACKING_MENU_ID) {
+                drawerLayout.closeDrawer(GravityCompat.END);
+                ArrivalTrackingConsentActivity.openSettings(this);
+                return true;
+            }
             openItemInDrawer(item.getAlphabeticShortcut(), false);
             return true;
         });
