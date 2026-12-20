@@ -279,7 +279,7 @@ public class ParityModulesFragment extends Fragment {
         LinearLayout active = card();
         LinearLayout top = row();
         top.addView(label(tr("Aktywne zaproszenia", "Active invitations"), 16, NAVY, true), params(0, -2, 1));
-        top.addView(pill("2", PALE_BLUE, BLUE), params(-2, -2));
+        top.addView(pill("3", PALE_BLUE, BLUE), params(-2, -2));
         active.addView(top);
         addGap(active, 12);
         inviteRow(active, "Maria Silva",
@@ -289,7 +289,11 @@ public class ParityModulesFragment extends Fragment {
         inviteRow(active, "João Pereira",
                 tr("Jutro, 10:00–12:00 · Gość · 2 os. · Mieszkanie 402",
                         "Tomorrow, 10:00–12:00 · Guest · 2 people · Apartment 402"),
-                tr("QR AKTYWNY", "QR ACTIVE"), GREEN, GREEN_SOFT);
+                tr("QR aktywny", "QR active"), GREEN, GREEN_SOFT);
+        inviteRow(active, "Anna Kowalska",
+                tr("Sobota, 14:00 · Gość · 1 os. · Mieszkanie 402",
+                        "Saturday, 14:00 · Guest · 1 person · Apartment 402"),
+                tr("Oczekuje", "Pending"), AMBER, AMBER_SOFT);
         content.addView(active);
     }
 
@@ -358,7 +362,7 @@ public class ParityModulesFragment extends Fragment {
         guestStatusCard("Maria Silva", tr("Mieszkanie 402 · Dzisiaj, 18:00–22:00", "Apartment 402 · Today, 18:00–22:00"),
                 tr("QR aktywny", "QR active"), tr("Wpuść", "Admit"), tr("Szczegóły", "Details"));
         guestStatusCard("João Pereira", tr("Mieszkanie 402 · Jutro, 10:00–12:00", "Apartment 402 · Tomorrow, 10:00–12:00"),
-                tr("W środku", "Inside"), tr("Wyjście", "Mark as left"), tr("Szczegóły", "Details"));
+                tr("QR aktywny", "QR active"), tr("Wpuść", "Admit"), tr("Szczegóły", "Details"));
         guestStatusCard("Anna Kowalska", tr("Mieszkanie 402 · Sobota, 14:00", "Apartment 402 · Saturday, 14:00"),
                 tr("Oczekuje", "Pending"), tr("Wpuść", "Admit"), tr("Szczegóły", "Details"));
     }
