@@ -628,6 +628,7 @@ object ReceptionistApi {
                 when (value) {
                     is Long -> editor.putLong(key, value)
                     is Boolean -> editor.putBoolean(key, value)
+                    is String -> editor.putString(key, value)
                 }
             }
             editor.apply()
