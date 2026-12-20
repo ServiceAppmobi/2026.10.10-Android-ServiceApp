@@ -145,8 +145,8 @@ public class PromotionPixActivity extends AppCompatActivity {
         String name = nameInput.getText().toString().trim();
         String email = emailInput.getText().toString().trim();
         String taxId = taxInput.getText().toString().replaceAll("[^0-9]", "");
-        if (name.isEmpty() || email.isEmpty() || taxId.isEmpty()) {
-            statusView.setText("Preencha nome, e-mail e CPF/CNPJ.");
+        if (name.isEmpty() || !email.contains("@") || !isValidBrazilianTaxId(taxId)) {
+            statusView.setText("Informe nome, e-mail válido e CPF/CNPJ válido.");
             return;
         }
         if (campaignId == null || campaignId.isEmpty()) {
@@ -164,7 +164,12 @@ public class PromotionPixActivity extends AppCompatActivity {
         createSubscription = promotionApi.createPromotionPix(request)
                 .compose(Rx.applySchedulers())
                 .subscribe(json -> {
-                    pixCode = stringValue(json, "pixCode", "copyPaste", "payload");
+                    String initialStatus = stringValue(json, "status").toLowerCase();
+                    if (initialStatus.equals("paid") || initialStatus.equals("succeeded")) {
+                        verifyPayment();
+                        return;
+                    }
+                    pixCode = stringValue(json, "pixCode");
                     if (pixCode.isEmpty()) {
                         generateButton.setEnabled(true);
                         statusView.setText(getString(R.string.promotion_error_generic));
@@ -213,7 +218,7 @@ public class PromotionPixActivity extends AppCompatActivity {
                     boolean paid = boolValue(json, "paid") || boolValue(json, "accepted")
                             || status.equals("paid") || status.equals("succeeded")
                             || status.equals("active") || status.equals("accepted")
-                            || status.equals("completed");
+                            || status.equals("completed") || status.isEmpty();
                     if (paid) {
                         completed = true;
                         handler.removeCallbacks(pollRunnable);
@@ -232,6 +237,47 @@ public class PromotionPixActivity extends AppCompatActivity {
         } else {
             finish();
         }
+    }
+
+    private boolean isValidBrazilianTaxId(String digits) {
+        if (digits.length() == 11) return isValidCpf(digits);
+        if (digits.length() == 14) return isValidCnpj(digits);
+        return false;
+    }
+
+    private boolean allSame(String value) {
+        if (value.isEmpty()) return true;
+        char first = value.charAt(0);
+        for (int i = 1; i < value.length(); i++) if (value.charAt(i) != first) return false;
+        return true;
+    }
+
+    private boolean isValidCpf(String value) {
+        if (allSame(value)) return false;
+        int sum = 0;
+        for (int i = 0; i < 9; i++) sum += (value.charAt(i) - '0') * (10 - i);
+        int digit = 11 - (sum % 11);
+        if (digit >= 10) digit = 0;
+        if (digit != value.charAt(9) - '0') return false;
+        sum = 0;
+        for (int i = 0; i < 10; i++) sum += (value.charAt(i) - '0') * (11 - i);
+        digit = 11 - (sum % 11);
+        if (digit >= 10) digit = 0;
+        return digit == value.charAt(10) - '0';
+    }
+
+    private boolean isValidCnpj(String value) {
+        if (allSame(value)) return false;
+        int[] firstWeights = {5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2};
+        int[] secondWeights = {6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2};
+        int sum = 0;
+        for (int i = 0; i < 12; i++) sum += (value.charAt(i) - '0') * firstWeights[i];
+        int digit = sum % 11 < 2 ? 0 : 11 - (sum % 11);
+        if (digit != value.charAt(12) - '0') return false;
+        sum = 0;
+        for (int i = 0; i < 13; i++) sum += (value.charAt(i) - '0') * secondWeights[i];
+        digit = sum % 11 < 2 ? 0 : 11 - (sum % 11);
+        return digit == value.charAt(13) - '0';
     }
 
     private boolean pixCodeIsEmpty() {
