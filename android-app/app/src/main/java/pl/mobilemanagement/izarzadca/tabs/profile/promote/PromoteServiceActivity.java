@@ -132,6 +132,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     String currency = stringValue(json, "currency");
                     if (!currency.isEmpty()) quoteCurrency = currency.toLowerCase(Locale.ROOT);
                     refreshRecipientOptions();
+                    if (audienceCount > 0) refreshQuote();
                 }, error -> showMessage(getString(R.string.promotion_error_generic)));
     }
 
@@ -276,6 +277,11 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 .allowsDelayedPaymentMethods(true);
         String customerId = stringValue(json, "customerId");
         String ephemeralKey = stringValue(json, "ephemeralKeySecret");
+        if (json.has("customer") && json.get("customer").isJsonObject()) {
+            JsonObject customer = json.getAsJsonObject("customer");
+            if (customerId.isEmpty()) customerId = stringValue(customer, "id");
+            if (ephemeralKey.isEmpty()) ephemeralKey = stringValue(customer, "ephemeralKeySecret");
+        }
         if (!customerId.isEmpty() && !ephemeralKey.isEmpty()) {
             config.customer(new PaymentSheet.CustomerConfiguration(customerId, ephemeralKey));
         }
