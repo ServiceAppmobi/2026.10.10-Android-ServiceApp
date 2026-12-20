@@ -190,6 +190,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
     private void refreshQuote() {
         quoteValid = false;
+        Rx.safeUnsubscribe(quoteSubscription);
         updatePayButton();
         if (services.isEmpty() || selectedRecipients < effectiveMinimumRecipients()
                 || selectedRecipients > audienceCount) return;
@@ -302,12 +303,12 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
         PaymentSheet.Configuration.Builder config = new PaymentSheet.Configuration.Builder("ServiceApp")
                 .allowsDelayedPaymentMethods(true);
-        String customerId = stringValue(json, "customerId");
-        String ephemeralKey = stringValue(json, "ephemeralKeySecret");
+        String customerId = stringValue(json, "customerId", "stripeCustomerId");
+        String ephemeralKey = stringValue(json, "ephemeralKeySecret", "ephemeralKey", "customerEphemeralKeySecret");
         if (json.has("customer") && json.get("customer").isJsonObject()) {
             JsonObject customer = json.getAsJsonObject("customer");
             if (customerId.isEmpty()) customerId = stringValue(customer, "id");
-            if (ephemeralKey.isEmpty()) ephemeralKey = stringValue(customer, "ephemeralKeySecret");
+            if (ephemeralKey.isEmpty()) ephemeralKey = stringValue(customer, "ephemeralKeySecret", "ephemeralKey");
         }
         if (!customerId.isEmpty() && !ephemeralKey.isEmpty()) {
             config.customer(new PaymentSheet.CustomerConfiguration(customerId, ephemeralKey));
