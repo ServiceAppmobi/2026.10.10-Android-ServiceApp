@@ -1535,6 +1535,7 @@ object ReceptionistApi {
                 // Synchronous persistence is intentional: logout may kill this process
                 // immediately. App startup scans this record and re-enqueues the worker.
                 .commit()
+                .also { persisted -> check(persisted) { "Unable to persist FCM cleanup record" } }
             next
         }
         schedulePendingFcmUnregistration(appContext, tenantId)
