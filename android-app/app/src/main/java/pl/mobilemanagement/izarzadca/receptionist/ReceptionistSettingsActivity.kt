@@ -514,7 +514,13 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         val matches = pattern.findAll(normalized).toList()
         if (matches.isEmpty()) return false
 
+        // Do not accept a partial match: silently dropping a second shift
+        // (for example "Mon 09:00-12:00, 13:00-17:00") could overwrite
+        // the real server schedule when the weekly editor is saved.
+        var consumedUntil = 0
         for (match in matches) {
+            val gap = normalized.substring(consumedUntil, match.range.first)
+            if (gap.any { !it.isWhitespace() && it !in ",;|" }) return false
             val startHour = match.groupValues[2].toIntOrNull()?.takeIf { it in 0..23 } ?: return false
             val startMinute = match.groupValues[3].toIntOrNull()?.takeIf { it in 0..59 } ?: return false
             val endHour = match.groupValues[4].toIntOrNull()?.takeIf { it in 0..23 } ?: return false
@@ -534,7 +540,10 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     day = (day + 1) % 7
                 }
             }
+            consumedUntil = match.range.last + 1
         }
+        val trailing = normalized.substring(consumedUntil)
+        if (trailing.any { !it.isWhitespace() && it !in ",;|" }) return false
         weeklySchedule.addAll(parsed)
         return true
     }
