@@ -930,8 +930,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
     private void showPromotionNotificationDialog(Intent source) {
         java.util.Map<String, String> data = notificationPayload(source);
-        String title = data.containsKey("title") ? data.get("title") : getString(R.string.notif_promo_title);
-        String body = data.containsKey("body") ? data.get("body") : data.get("message");
+        String title = data.get("title");
+        if (title == null || title.isEmpty()) title = data.get("partnerName");
+        if (title == null || title.isEmpty()) title = getString(R.string.notif_promo_title);
+        String body = data.get("body");
+        if (body == null || body.isEmpty()) body = data.get("message");
         if (body == null || body.trim().isEmpty()) return;
         new AlertDialog.Builder(this)
                 .setTitle(title == null || title.isEmpty() ? getString(R.string.notif_promo_title) : title)
