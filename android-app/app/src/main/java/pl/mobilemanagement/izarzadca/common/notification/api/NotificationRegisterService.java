@@ -11,6 +11,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.security.MessageDigest;
+import java.nio.charset.StandardCharsets;
 
 import pl.mobilemanagement.izarzadca.tabs.MainActivity;
 import rx.Observable;
@@ -29,6 +31,7 @@ public class NotificationRegisterService {
     private static final Object DEVICE_REGISTRATION_LOCK = new Object();
     private static final String REGISTRATION_PREFS = "serviceapp_notification_registration";
     private static final String KEY_LOGOUT_PENDING = "logout_pending";
+    private static final String KEY_ACTIVE_SESSION_FINGERPRINT = "active_session_fingerprint";
 
     private final NotificationApi notificationApi;
     private final Context context;
@@ -36,6 +39,53 @@ public class NotificationRegisterService {
     public NotificationRegisterService(NotificationApi notificationApi, Context context) {
         this.notificationApi = notificationApi;
         this.context = context;
+    }
+
+    /**
+     * Activity startup is tied to the authenticated account session. A recreated
+     * Activity with the same token must not cancel an in-progress logout, while a
+     * genuinely new login (different token) may start a fresh registration.
+     */
+    public void registerAuthenticatedSession(String accessToken, Action0 action) {
+        if (accessToken == null || accessToken.trim().isEmpty()) {
+            Timber.w("Skipping FCM registration without an authenticated access token");
+            return;
+        }
+
+        final String fingerprint = fingerprint(accessToken);
+        final long requestGeneration;
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            android.content.SharedPreferences preferences = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
+            boolean logoutPending = preferences.getBoolean(KEY_LOGOUT_PENDING, false);
+            String previousFingerprint = preferences.getString(KEY_ACTIVE_SESSION_FINGERPRINT, null);
+
+            if (logoutPending && (previousFingerprint == null || previousFingerprint.equals(fingerprint))) {
+                Timber.d("Skipping FCM registration while the same authenticated session is logging out");
+                return;
+            }
+
+            preferences.edit()
+                    .putBoolean(KEY_LOGOUT_PENDING, false)
+                    .putString(KEY_ACTIVE_SESSION_FINGERPRINT, fingerprint)
+                    .apply();
+            requestGeneration = DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+        }
+        enqueueRegistration(true, action, requestGeneration);
+    }
+
+    private String fingerprint(String token) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(StandardCharsets.UTF_8));
+            StringBuilder result = new StringBuilder(digest.length * 2);
+            for (byte value : digest) {
+                result.append(String.format(java.util.Locale.US, "%02x", value));
+            }
+            return result.toString();
+        } catch (Exception error) {
+            throw new IllegalStateException("Unable to fingerprint authenticated session", error);
+        }
     }
 
     public void registerUserDeviceToPushNotification(boolean isActive, Action0 func) {
