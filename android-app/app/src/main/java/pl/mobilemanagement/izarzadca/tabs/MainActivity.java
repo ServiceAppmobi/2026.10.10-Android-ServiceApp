@@ -34,6 +34,7 @@ import android.widget.VideoView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBar;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.ActivityCompat;
@@ -59,6 +60,8 @@ import pl.mobilemanagement.izarzadca.App;
 import pl.mobilemanagement.izarzadca.MyFirebaseMessagingService;
 import pl.mobilemanagement.izarzadca.R;
 import pl.mobilemanagement.izarzadca.common.BackHandlerInterface;
+import pl.mobilemanagement.izarzadca.common.invite.InviteFriendActivity;
+import pl.mobilemanagement.izarzadca.common.invite.contact.InviteType;
 import pl.mobilemanagement.izarzadca.common.di.DaggerViewModelFactory;
 import pl.mobilemanagement.izarzadca.common.notification.api.NotificationRegisterService;
 import pl.mobilemanagement.izarzadca.common.user.LogoutService;
@@ -882,9 +885,18 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             case "servicepromotion":
             case "service_promotion":
             case "partner_proximity":
+            case "partner_nearby":
+                bottom.setSelectedItemId(R.id.request);
+                showPromotionNotificationDialog(source);
+                break;
             case "savedsearchavailable":
             case "saved_search_available":
                 bottom.setSelectedItemId(R.id.request);
+                showSavedSearchNotificationDialog(source);
+                break;
+            case "whatsappinvite":
+            case "whatsapp_invite":
+                showWhatsAppInviteNotificationDialog();
                 break;
             case "receptionist":
             case "receptionist_call":
@@ -900,6 +912,64 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             default:
                 break;
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private java.util.Map<String, String> notificationPayload(Intent source) {
+        Object value = source.getSerializableExtra(MyFirebaseMessagingService.EXTRA_NOTIFICATION_PAYLOAD);
+        if (value instanceof java.util.Map) return (java.util.Map<String, String>) value;
+        java.util.HashMap<String, String> fallback = new java.util.HashMap<>();
+        if (source.getExtras() != null) {
+            for (String key : source.getExtras().keySet()) {
+                Object item = source.getExtras().get(key);
+                if (item instanceof String) fallback.put(key, (String) item);
+            }
+        }
+        return fallback;
+    }
+
+    private void showPromotionNotificationDialog(Intent source) {
+        java.util.Map<String, String> data = notificationPayload(source);
+        String title = data.containsKey("title") ? data.get("title") : getString(R.string.notif_promo_title);
+        String body = data.containsKey("body") ? data.get("body") : data.get("message");
+        if (body == null || body.trim().isEmpty()) return;
+        new AlertDialog.Builder(this)
+                .setTitle(title == null || title.isEmpty() ? getString(R.string.notif_promo_title) : title)
+                .setMessage(body)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> dialog.dismiss())
+                .show();
+    }
+
+    private void showSavedSearchNotificationDialog(Intent source) {
+        java.util.Map<String, String> data = notificationPayload(source);
+        String service = data.get("serviceName");
+        if (service == null || service.isEmpty()) service = data.get("service");
+        if (service == null || service.isEmpty()) service = "ServiceApp";
+        String message = data.get("body");
+        if (message == null || message.isEmpty()) {
+            message = getString(R.string.notif_saved_search_body, service);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.notif_saved_search_title))
+                .setMessage(message)
+                .setPositiveButton(R.string.order_service, (dialog, which) -> {
+                    bottom.setSelectedItemId(R.id.request);
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.notif_prompt_later, (dialog, which) -> dialog.dismiss())
+                .show();
+    }
+
+    private void showWhatsAppInviteNotificationDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.notif_whatsapp_title)
+                .setMessage(R.string.notif_whatsapp_prompt_body)
+                .setPositiveButton(R.string.notif_whatsapp_invite_action, (dialog, which) -> {
+                    InviteFriendActivity.start(this, InviteType.PHONE);
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.notif_prompt_later, (dialog, which) -> dialog.dismiss())
+                .show();
     }
 
     public void setToolbarVisibility(boolean visibility) {
