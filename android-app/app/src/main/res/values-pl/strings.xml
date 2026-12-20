@@ -496,4 +496,7 @@
     <string name="notif_arrival_2000_title">Twój usługodawca już jedzie</string>
     <string name="notif_arrival_2000_body">Za 5 minut będzie u Ciebie, przyszykuj się na wizytę</string>
     <string name="notif_now_label">Teraz</string>
+    <string name="notif_prompt_body">Włącz powiadomienia ServiceApp, aby otrzymywać nowe zlecenia, alerty przyjazdu i aktualizacje.</string>
+    <string name="notif_prompt_allow">Włącz powiadomienia</string>
+    <string name="notif_prompt_later">Może później</string>
 </resources>
