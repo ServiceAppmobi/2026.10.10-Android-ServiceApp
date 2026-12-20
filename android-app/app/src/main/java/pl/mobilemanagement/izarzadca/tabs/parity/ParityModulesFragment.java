@@ -282,20 +282,59 @@ public class ParityModulesFragment extends Fragment {
     }
 
     private void renderGuestToday() {
-        section(tr("Goście dziś", "Guests today"), tr("Goście na liście: 3", "3 guests on the list"));
-        inviteCard("Maria Silva", tr("Dzisiaj · 18:00–22:00 · Mieszkanie 402", "Today · 6–10 PM · Apartment 402"), tr("QR AKTYWNY", "QR ACTIVE"));
-        inviteCard("João Pereira", tr("Dzisiaj · 10:00–12:00 · Mieszkanie 402", "Today · 10 AM–12 PM · Apartment 402"), tr("W ŚRODKU", "INSIDE"));
-        inviteCard("Anna Kowalska", tr("Dzisiaj · 14:00 · Mieszkanie 402", "Today · 2 PM · Apartment 402"), tr("OCZEKUJE", "PENDING"));
+        section(tr("Goście dziś", "Guests today"), tr("3 gości na liście.", "3 guests on the list."));
+        guestStatusCard("Maria Silva", tr("Dzisiaj · 18:00–22:00 · Gość · Mieszkanie 402", "Today · 6–10 PM · Guest · Apartment 402"),
+                tr("QR AKTYWNY", "QR ACTIVE"), tr("Wpuść", "Admit"), tr("Szczegóły", "Details"));
+        guestStatusCard("João Pereira", tr("Dzisiaj · 10:00–12:00 · 2 osoby · Mieszkanie 402", "Today · 10 AM–12 PM · 2 people · Apartment 402"),
+                tr("W ŚRODKU", "INSIDE"), tr("Wyjście", "Mark as left"), tr("Szczegóły", "Details"));
+        guestStatusCard("Anna Kowalska", tr("Dzisiaj · 14:00 · Mieszkanie 402", "Today · 2 PM · Apartment 402"),
+                tr("OCZEKUJE", "PENDING"), tr("Wpuść", "Admit"), tr("Szczegóły", "Details"));
+    }
+
+    private void guestStatusCard(String name, String detail, String status, String primary, String secondary) {
+        LinearLayout box = card();
+        LinearLayout head = row();
+        head.addView(label(name, 14, NAVY, true), params(0, -2, 1));
+        head.addView(pill(status, PALE_BLUE, BLUE), params(-2, -2));
+        box.addView(head);
+        addGap(box, 6);
+        box.addView(label(detail, 12, MUTED, false));
+        addGap(box, 10);
+        LinearLayout actions = row();
+        actions.addView(softAction(primary + " · " + tr("podgląd", "preview")), params(0, dp(40), 1));
+        LinearLayout.LayoutParams second = params(0, dp(40), 1);
+        second.leftMargin = dp(8);
+        actions.addView(softAction(secondary), second);
+        box.addView(actions);
+        content.addView(box);
+        addGap(content, 10);
     }
 
     private void renderGuestHistory() {
         section(tr("Historia", "History"), tr("Wejścia, wyjścia i paczki.", "Entries, exits and parcels."));
-        inviteCard(tr("Paczka Mercado Libre przyjęta", "Mercado Libre parcel received"),
-                tr("Paczka #ML-8841 · Mieszkanie 402 · Portiernia · Dziś 12:40", "Parcel #ML-8841 · Apartment 402 · Concierge · Today 12:40"), tr("OCZEKUJE", "PENDING"));
-        inviteCard(tr("Paczka Amazon odebrana", "Amazon parcel collected"),
-                tr("Paczka #AMZ-2290 · Mieszkanie 402 · Dziś 11:05", "Parcel #AMZ-2290 · Apartment 402 · Today 11:05"), tr("ODEBRANA", "COLLECTED"));
-        inviteCard(tr("Zaproszenie utworzone", "Invitation created"),
-                "Maria Silva · 21.12.2026 · 18:00–22:00 · 09:00", tr("QR AKTYWNY", "QR ACTIVE"));
+        historyCard(tr("Paczka Mercado Libre przyjęta", "Mercado Libre parcel received"),
+                tr("Paczka #ML-8841 · Mieszkanie 402 · Portiernia", "Parcel #ML-8841 · Apartment 402 · Concierge"),
+                tr("Dziś, 12:40", "Today, 12:40"), tr("OCZEKUJE", "PENDING"));
+        historyCard(tr("Paczka Amazon odebrana", "Amazon parcel collected"),
+                tr("Paczka #AMZ-2290 · Mieszkanie 402", "Parcel #AMZ-2290 · Apartment 402"),
+                tr("Dziś, 11:05", "Today, 11:05"), tr("ODEBRANA", "COLLECTED"));
+        historyCard(tr("Zaproszenie utworzone", "Invitation created"),
+                "Maria Silva · 21.12.2026 · 18:00–22:00",
+                tr("Dziś, 09:00", "Today, 09:00"), tr("QR AKTYWNY", "QR ACTIVE"));
+    }
+
+    private void historyCard(String title, String detail, String time, String status) {
+        LinearLayout box = card();
+        LinearLayout head = row();
+        head.addView(label(title, 14, NAVY, true), params(0, -2, 1));
+        head.addView(pill(status, PALE_BLUE, BLUE), params(-2, -2));
+        box.addView(head);
+        addGap(box, 6);
+        box.addView(label(detail, 12, TEXT, false));
+        addGap(box, 4);
+        box.addView(label(time, 11, MUTED, false));
+        content.addView(box);
+        addGap(content, 10);
     }
 
     private TabLayout subTabs(String[] titles, int selected) {
@@ -365,7 +404,14 @@ public class ParityModulesFragment extends Fragment {
         card.addView(label(detail, 11, MUTED, false));
         if (waiting) {
             addGap(card, 12);
-            card.addView(softAction(tr("Potwierdzenie odbioru — podgląd", "Collection confirmation — preview")));
+            card.addView(softAction(guestRole == 1
+                    ? tr("Wydaj paczkę · podgląd", "Hand over parcel · preview")
+                    : tr("Odbiorę · podgląd", "I'll collect it · preview")));
+            if (guestRole == 0) {
+                addGap(card, 8);
+                card.addView(softAction(tr("Autoryzuj odbiór przez sąsiada · podgląd",
+                        "Authorise neighbour pickup · preview")));
+            }
         }
         content.addView(card);
         addGap(content, 10);
