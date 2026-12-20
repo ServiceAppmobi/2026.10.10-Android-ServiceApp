@@ -104,7 +104,8 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         // Re-register refreshed FCM tokens using the existing backend contract.
-        if (::notificationRegisterService.isInitialized) {
+        val sessionToken = getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE).getString("token", null)
+        if (!sessionToken.isNullOrBlank() && sessionToken != "null" && ::notificationRegisterService.isInitialized) {
             notificationRegisterService.register(true, null)
         }
     }
