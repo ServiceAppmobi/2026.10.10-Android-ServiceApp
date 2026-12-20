@@ -1629,26 +1629,59 @@ object ReceptionistApi {
      * can replace the active link.
      */
     private fun migrateLegacyPendingFcmUnregistrations(context: Context) {
-        val p = fcmPrefs(context)
-        val activeTenantId = getTenantId(context)?.takeIf { it.isNotBlank() } ?: return
-        val tenantKey = getApiKey(context)?.takeIf { it.isNotBlank() } ?: return
-        val legacyPendingKey = KEY_FCM_LOGOUT_PENDING_PREFIX + activeTenantId
-        val cleanupPendingKey = KEY_FCM_CLEANUP_PENDING_PREFIX + activeTenantId
-        if (!p.getBoolean(legacyPendingKey, false) || p.getBoolean(cleanupPendingKey, false)) return
+        synchronized(sessionLifecycleLock) {
+            val lifecycle = fcmPrefs(context)
+            val ordinary = prefs(context)
+            val activeTenantId = ordinary.getString(KEY_TENANT_ID, null)?.takeIf { it.isNotBlank() }
+                ?: return
+            val legacyPendingKey = KEY_FCM_LOGOUT_PENDING_PREFIX + activeTenantId
+            if (!lifecycle.getBoolean(legacyPendingKey, false)) return
 
-        val token = p.getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + activeTenantId, null)
-            ?.takeIf { it.isNotBlank() }
-        val bearer = loginToken(context)
-        val epoch = currentPushTokenEpoch(context, activeTenantId)
-        val committed = p.edit()
-            .putBoolean(cleanupPendingKey, true)
-            .putString(KEY_FCM_CLEANUP_API_KEY_PREFIX + activeTenantId, tenantKey)
-            .putString(KEY_FCM_CLEANUP_BEARER_PREFIX + activeTenantId, bearer)
-            .putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + activeTenantId, token)
-            .putLong(KEY_FCM_CLEANUP_EPOCH_PREFIX + activeTenantId, epoch)
-            .commit()
-        if (!committed) {
-            Timber.w("Could not migrate legacy Receptionist FCM logout marker for tenant %s", activeTenantId)
+            val epoch = currentPushTokenEpoch(context, activeTenantId)
+            val cleanupPendingKey = KEY_FCM_CLEANUP_PENDING_PREFIX + activeTenantId
+            val cleanupEpochKey = KEY_FCM_CLEANUP_EPOCH_PREFIX + activeTenantId
+            val migratedEpochKey = KEY_FCM_MIGRATED_EPOCH_PREFIX + activeTenantId
+            val alreadyMigrated = lifecycle.getLong(migratedEpochKey, -1L) == epoch
+            val cleanupAlreadyRecorded = lifecycle.getBoolean(cleanupPendingKey, false) &&
+                lifecycle.getLong(cleanupEpochKey, -1L) == epoch
+
+            if (!alreadyMigrated && !cleanupAlreadyRecorded) {
+                val tenantKey = ordinary.getString(KEY_API_KEY, null)?.takeIf { it.isNotBlank() }
+                val token = lifecycle.getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + activeTenantId, null)
+                    ?.takeIf { it.isNotBlank() }
+                val bearer = loginToken(context)
+                val editor = lifecycle.edit()
+                    .putBoolean(KEY_ACTIVE_LINK_INVALIDATED, true)
+                    .putLong(migratedEpochKey, epoch)
+                if (tenantKey != null) {
+                    editor
+                        .putBoolean(cleanupPendingKey, true)
+                        .putString(KEY_FCM_CLEANUP_API_KEY_PREFIX + activeTenantId, tenantKey)
+                        .putString(KEY_FCM_CLEANUP_BEARER_PREFIX + activeTenantId, bearer)
+                        .putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + activeTenantId, token)
+                        .putLong(cleanupEpochKey, epoch)
+                }
+                check(editor.commit()) {
+                    "Unable to durably migrate legacy Receptionist logout state"
+                }
+            } else if (!lifecycle.getBoolean(KEY_ACTIVE_LINK_INVALIDATED, false)) {
+                check(lifecycle.edit().putBoolean(KEY_ACTIVE_LINK_INVALIDATED, true).commit()) {
+                    "Unable to invalidate migrated Receptionist tenant link"
+                }
+            }
+
+            // Always remove the legacy active link, including when a cleanup record
+            // already exists or migration was completed before process death.
+            check(ordinary.edit()
+                .remove(KEY_TENANT_ID)
+                .remove(KEY_API_KEY)
+                .remove(KEY_BASE_URL)
+                .remove(KEY_CACHED_USAGE)
+                .remove(KEY_CACHED_CONFIG)
+                .remove(KEY_FORWARDING_NUMBER)
+                .commit()) {
+                "Unable to retire legacy Receptionist tenant link"
+            }
         }
     }
 
@@ -1659,14 +1692,18 @@ object ReceptionistApi {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
+        val cleanupEpoch = p.getLong(KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId, -1L)
+        if (cleanupEpoch < 0L) return
         val request = OneTimeWorkRequestBuilder<ReceptionistFcmUnregisterWorker>()
             .setInputData(androidx.work.workDataOf(FCM_UNREGISTER_TENANT_INPUT to tenantId))
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
+        // Each logout epoch has an independent chain. KEEP deduplicates cold-start
+        // scheduling without making a new logout wait behind an old chain's backoff.
         WorkManager.getInstance(appContext).enqueueUniqueWork(
-            FCM_UNREGISTER_WORK_PREFIX + tenantId,
-            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            FCM_UNREGISTER_WORK_PREFIX + tenantId + "_" + cleanupEpoch,
+            ExistingWorkPolicy.KEEP,
             request
         )
     }
