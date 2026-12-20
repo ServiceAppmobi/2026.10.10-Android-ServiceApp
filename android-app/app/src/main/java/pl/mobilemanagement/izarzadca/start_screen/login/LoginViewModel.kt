@@ -101,7 +101,7 @@ class LoginViewModel @Inject constructor(
                 accountTypeDataSource.saveAccountType(loginResponse.accountType)
                 // Social login is an explicit new authenticated session; clear any
                 // legacy logout marker and bind push registration to this token.
-                notificationRegisterService.registerAuthenticatedSession(loginResponse.accessToken, null)
+                notificationRegisterService.registerAfterExplicitLogin(loginResponse.accessToken, null)
                 _isUserExist.postValue(UserState.USER_EXIST)
             } catch(e: HttpException) {
                 val errorBody = Gson().fromJson(e.response()?.errorBody()?.string(), SocialErrorResponse::class.java)
@@ -186,7 +186,7 @@ class LoginViewModel @Inject constructor(
                     tokenDataSource.saveTokenInfo(loginResponse.accessToken)
                     accountTypeDataSource.setVersionCode(BuildConfig.VERSION_CODE)
                     accountTypeDataSource.saveAccountType(loginResponse.accountType)
-                    notificationRegisterService.registerAuthenticatedSession(loginResponse.accessToken, null)
+                    notificationRegisterService.registerAfterExplicitLogin(loginResponse.accessToken, null)
 
                     _isUserExist.postValue(UserState.LOGIN_SUCCESS.apply { isProvider = loginResponse.accountType.isProvider })
                 }) {
