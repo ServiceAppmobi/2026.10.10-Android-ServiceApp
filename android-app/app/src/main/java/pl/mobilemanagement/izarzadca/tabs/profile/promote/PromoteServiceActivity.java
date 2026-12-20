@@ -152,25 +152,6 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 });
     }
 
-    private void loadAudience() {
-        audienceSubscription = promotionApi.getPromotionAudience()
-                .compose(Rx.applySchedulers())
-                .subscribe(json -> {
-                    audienceCount = intValue(json, "recipientCount", "eligibleCustomers", "eligibleCount",
-                            "potentialCustomers", "potentialCustomerCount", "customerCount", "count", "total");
-                    binding.countOfPotentialCustomers.setText(String.valueOf(audienceCount));
-                    int required = effectiveMinimumRecipients();
-                    selectedRecipients = Math.min(Math.max(required, selectedRecipients), Math.min(audienceCount, maximumRecipients));
-                    refreshRecipientOptions();
-                    refreshQuote();
-                }, error -> {
-                    audienceCount = 0;
-                    binding.countOfPotentialCustomers.setText("0");
-                    updatePayButton();
-                    showMessage(getString(R.string.promotion_error_generic));
-                });
-    }
-
     private void refreshRecipientOptions() {
         List<String> options = new ArrayList<>();
         int upper = Math.min(audienceCount, maximumRecipients);
@@ -300,11 +281,6 @@ public class PromoteServiceActivity extends AppCompatActivity {
         binding.payNowButton.setEnabled(quoteValid && audienceCount >= minimumRecipients
                 && selectedRecipients >= minimumRecipients && selectedRecipients <= audienceCount
                 && !services.isEmpty());
-    }
-
-    private void updatePayButton() {
-        binding.payNowButton.setEnabled(quoteValid && (!paymentRequired || paymentAvailable) && audienceCount >= effectiveMinimumRecipients()
-                && selectedRecipients >= effectiveMinimumRecipients() && !services.isEmpty());
     }
 
     private String formatAmount(long minor, String currency) {
