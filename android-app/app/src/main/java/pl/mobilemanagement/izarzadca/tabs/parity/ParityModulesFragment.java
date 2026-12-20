@@ -28,7 +28,7 @@ import java.util.Locale;
  */
 public class ParityModulesFragment extends Fragment {
     private static final String STATE_TAB = "property_preview_selected_tab";
-    private static final int NAVY = Color.rgb(19, 53, 91);
+    private static final int NAVY = Color.rgb(15, 23, 42);
     private static final int BLUE = Color.rgb(47, 128, 255);
     private static final int PALE_BLUE = Color.rgb(239, 246, 255);
     private static final int SURFACE = Color.rgb(247, 248, 250);
@@ -123,42 +123,67 @@ public class ParityModulesFragment extends Fragment {
         chips(new String[]{tr("Wszystkie", "All"), tr("Aktywne", "Active"), tr("Zakończone", "Finished")}, 0);
         pollCard(tr("Nazwa głosowania #1", "Voting name #1"),
                 tr("Treść pytania?", "Question body?"), tr("WYNIKI", "RESULTS"),
-                new String[]{tr("Tak", "Yes"), tr("Nie", "No")}, new int[]{25, 75}, 165);
+                new String[]{tr("Tak", "Yes"), tr("Nie", "No")}, new int[]{25, 75}, 165, false, false);
         pollCard(tr("Nazwa głosowania #2", "Voting name #2"),
                 tr("Możesz wybrać tylko jeden wariant", "You can choose only one variant"),
                 tr("JEDNOKROTNY WYBÓR", "SINGLE CHOICE"),
-                new String[]{tr("Tak", "Yes"), tr("Nie", "No")}, new int[]{60, 40}, 165);
+                new String[]{tr("Tak", "Yes"), tr("Nie", "No")}, new int[]{60, 40}, 165, true, false);
         pollCard(tr("Nazwa głosowania #3", "Voting name #3"),
                 tr("Możesz wybrać kilka wariantów", "You can choose several variants"),
                 tr("WIELOKROTNY WYBÓR", "MULTIPLE CHOICE"),
                 new String[]{tr("Odpowiedź #1", "Answer #1"), tr("Odpowiedź #2", "Answer #2"),
-                        tr("Odpowiedź #3", "Answer #3")}, new int[]{45, 35, 20}, -1);
+                        tr("Odpowiedź #3", "Answer #3")}, new int[]{45, 35, 20}, -1, true, true);
     }
 
-    private void pollCard(String title, String question, String kind, String[] options, int[] values, int voters) {
+    private void pollCard(String title, String question, String kind, String[] options, int[] values,
+                          int voters, boolean choice, boolean multiple) {
         LinearLayout card = card();
         LinearLayout head = row();
         head.addView(label(title, 15, NAVY, true), params(0, -2, 1));
         head.addView(pill(kind, PALE_BLUE, BLUE), params(-2, -2));
         card.addView(head);
-        addGap(card, 8);
-        card.addView(label(question, 13, TEXT, true));
-        if (voters >= 0) {
-            addGap(card, 5);
-            card.addView(label("♙  " + tr("Liczba głosujących: ", "Number of voters: ") + voters,
-                    11, MUTED, false));
+        addGap(card, 4);
+        card.addView(label(question, choice ? 12 : 13, choice ? MUTED : TEXT, !choice));
+        if (!choice && voters >= 0) {
+            addGap(card, 4);
+            card.addView(label(tr("♙  Liczba głosujących: ", "♙  Number of voters: ") + voters, 11, MUTED, false));
         }
         addGap(card, 12);
         for (int i = 0; i < options.length; i++) {
-            LinearLayout line = row();
-            line.addView(label(options[i], 12, TEXT, true), params(0, -2, 1));
-            line.addView(label(values[i] + "%", 12, NAVY, true), params(-2, -2));
-            card.addView(line);
-            addGap(card, 5);
-            card.addView(progress(values[i]));
-            if (i < options.length - 1) addGap(card, 10);
+            if (choice) {
+                LinearLayout option = row();
+                option.setPadding(dp(14), dp(12), dp(14), dp(12));
+                option.setBackground(round(Color.WHITE, 15, LINE));
+                TextView mark = label(multiple ? "□" : "○", 20, MUTED, false);
+                option.addView(mark, params(dp(28), dp(24)));
+                option.addView(label(options[i], 14, TEXT, true), params(0, -2, 1));
+                card.addView(option);
+                addGap(card, 8);
+            } else {
+                LinearLayout line = row();
+                line.addView(label(options[i], 12, TEXT, true), params(0, -2, 1));
+                line.addView(label(values[i] + "%", 12, NAVY, true), params(-2, -2));
+                card.addView(line);
+                addGap(card, 5);
+                card.addView(progress(values[i]));
+                if (i < options.length - 1) addGap(card, 10);
+            }
+        }
+        if (choice) {
+            TextView vote = label(tr("Głosuj", "Vote"), 13, Color.WHITE, true);
+            vote.setGravity(Gravity.CENTER);
+            vote.setBackground(round(MUTED, 12, MUTED));
+            card.addView(vote, params(-1, dp(48)));
+            if (!multiple) {
+                addGap(card, 2);
+                TextView hint = label(tr("Wybierz jedną opcję, aby odblokować głosowanie.",
+                        "Select one option to enable Vote."), 11, MUTED, false);
+                hint.setGravity(Gravity.CENTER);
+                card.addView(hint);
+            }
         }
         content.addView(card, params(-1, -2));
+        addGap(content, 10);
     }
 
     private void renderGuests() {
@@ -300,20 +325,27 @@ public class ParityModulesFragment extends Fragment {
     }
 
     private void renderParcels() {
-        section(tr("Moje paczki", "My parcels"),
-                tr("Przesyłki przyjęte przez portiernię", "Deliveries received by the concierge"));
-        LinearLayout summary = card();
-        summary.addView(label(tr("Oczekujące na odbiór", "Awaiting collection"), 12, MUTED, false));
-        addGap(summary, 4);
-        summary.addView(label("2", 28, NAVY, true));
-        content.addView(summary);
+        section(guestRole == 1 ? tr("Paczki", "Parcels") : tr("Moje paczki", "My parcels"),
+                tr("Przesyłki przyjęte przez portiernię", "Deliveries received by the concierge desk"));
+        LinearLayout heading = row();
+        heading.addView(label(guestRole == 1 ? tr("Paczki w portierni", "Parcels at concierge") :
+                tr("Oczekujące na odbiór", "Awaiting pickup"), 15, NAVY, true), params(0, -2, 1));
+        heading.addView(pill("1", PALE_BLUE, BLUE), params(-2, -2));
+        content.addView(heading);
         addGap(content, 10);
-        parcelCard("Amazon", "AMZ-20481", tr("Dzisiaj, 09:20 · Portiernia · Mieszkanie 402", "Today, 9:20 AM · Concierge · Apartment 402"),
+        parcelCard("Mercado Libre", "ML-8841",
+                tr("Dzisiaj, 12:40 · Portiernia · Mieszkanie 402", "Today, 12:40 · Concierge desk · Apartment 402"),
                 tr("CZEKA NA ODBIÓR", "AWAITING PICKUP"), true);
-        parcelCard("DHL", "DHL-88210", tr("Wczoraj, 16:45 · Portiernia · Mieszkanie 402", "Yesterday, 4:45 PM · Concierge · Apartment 402"),
+        parcelCard("Amazon", "AMZ-2290",
+                tr("Dzisiaj, 10:15 · Odebrana 11:05 · Mieszkanie 402", "Today, 10:15 · Collected 11:05 · Apartment 402"),
                 tr("ODEBRANA", "COLLECTED"), false);
-        parcelCard("iFood / Rappi", "FOOD-118", tr("Dzisiaj, 09:20 · Dostawa do drzwi", "Today, 9:20 AM · Delivered to door"),
+        parcelCard("iFood / Rappi", "FOOD-118",
+                tr("Dzisiaj, 09:20 · Dostawa do drzwi", "Today, 09:20 · Delivered to door"),
                 tr("DOSTARCZONA DO DRZWI", "DELIVERED TO DOOR"), false);
+        if (guestRole == 1) {
+            addGap(content, 4);
+            content.addView(softAction(tr("Zarejestruj paczkę · podgląd", "Register parcel · preview")));
+        }
     }
 
     private void parcelCard(String sender, String tracking, String detail, String status, boolean waiting) {
