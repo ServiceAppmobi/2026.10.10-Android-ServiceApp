@@ -69,6 +69,7 @@ class MainActivityViewModel @Inject constructor(
     // existing tenant; no subscription or phone-number purchase is initiated here.
     private var providerEligibleForReceptionist = false
     private var receptionistProvisioningStarted = false
+    private var receptionistAuthenticatedSession: ReceptionistApi.AuthenticatedSession? = null
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -130,14 +131,22 @@ class MainActivityViewModel @Inject constructor(
         }
     }
 
-    fun loginIntercom() {
+    fun loginIntercom(context: Context) {
+        val appContext = context.applicationContext
         viewModelScope.launch(Dispatchers.IO) {
+            providerEligibleForReceptionist = false
+            receptionistProvisioningStarted = false
+            receptionistAuthenticatedSession = null
+            _aiReceptionistLoaded.postValue(false)
             try {
                 Intercom.client().logout()
                 val userData = homeApi.getUserData()
                 _isProfessional.postValue(userData.isProfessional)
                 _aiReceptionist.postValue(userData.aiReceptionist)
                 providerEligibleForReceptionist = userData.isProfessional && userData.aiReceptionist
+                receptionistAuthenticatedSession = if (providerEligibleForReceptionist) {
+                    ReceptionistApi.captureAuthenticatedSession(appContext)
+                } else null
                 _aiReceptionistLoaded.postValue(true)
                 val registration = Registration.create().withUserId(userData.userId).withUserAttributes(
                         UserAttributes.Builder()
@@ -155,12 +164,16 @@ class MainActivityViewModel @Inject constructor(
 
     /** Start the existing idempotent tenant provision/recovery flow after eligible login. */
     fun provisionReceptionistAfterLogin(context: Context) {
+        val authenticatedSession = receptionistAuthenticatedSession ?: return
         if (!providerEligibleForReceptionist || receptionistProvisioningStarted) return
         receptionistProvisioningStarted = true
         val appContext = context.applicationContext
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                ReceptionistApi.provisionTenantIfNeeded(appContext)
+                ReceptionistApi.provisionTenantIfNeeded(
+                    appContext,
+                    expectedAuthenticatedSession = authenticatedSession
+                )
             } catch (e: Exception) {
                 // Do not block sign-in or surface a provisioning error as a login failure.
                 // Opening the Receptionist tab/settings can retry through the same API.
