@@ -37,7 +37,9 @@ import timber.log.Timber
  */
 object ReceptionistApi {
 
-    private const val PREFS_NAME = "serviceapp_receptionist_prefs"
+    private const val PREFS_NAME = "serviceapp_receptionist_portable_prefs"
+    private const val LEGACY_PREFS_NAME = "serviceapp_receptionist_prefs"
+    private const val LEGACY_CALENDAR_EVENT_URIS_KEY = "device_calendar_event_uris_json"
     private const val FCM_PREFS_NAME = "serviceapp_receptionist_fcm_lifecycle_prefs"
     private const val KEY_FCM_MIGRATED_EPOCH_PREFIX = "fcm_cleanup_migrated_epoch_"
     private const val KEY_TENANT_ID = "tenant_id"
@@ -598,8 +600,43 @@ object ReceptionistApi {
         @SerializedName("expires_at") val expiresAt: String = ""
     )
 
-    private fun prefs(context: Context): SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val portablePrefsMigrationLock = Any()
+
+    /**
+     * Migrate portable Receptionist settings out of the legacy mixed preference
+     * file. Device-local FCM keys and calendar event URIs are migrated to their
+     * own excluded files and are deliberately not copied into portable backup.
+     */
+    private fun prefs(context: Context): SharedPreferences {
+        val app = context.applicationContext
+        val target = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        synchronized(portablePrefsMigrationLock) {
+            val legacy = app.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
+            val portableValues = legacy.all.filter { (key, _) ->
+                !key.startsWith("fcm_") &&
+                    key != KEY_SESSION_GENERATION &&
+                    key != LEGACY_CALENDAR_EVENT_URIS_KEY
+            }
+            if (portableValues.isNotEmpty()) {
+                val editor = target.edit()
+                portableValues.forEach { (key, value) ->
+                    when (value) {
+                        is String -> editor.putString(key, value)
+                        is Boolean -> editor.putBoolean(key, value)
+                        is Int -> editor.putInt(key, value)
+                        is Long -> editor.putLong(key, value)
+                        is Float -> editor.putFloat(key, value)
+                        is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toMutableSet())
+                    }
+                }
+                check(editor.commit()) { "Unable to migrate portable Receptionist preferences" }
+                val removeLegacy = legacy.edit()
+                portableValues.keys.forEach { removeLegacy.remove(it) }
+                check(removeLegacy.commit()) { "Unable to retire legacy portable Receptionist preferences" }
+            }
+        }
+        return target
+    }
 
     private val fcmPrefsMigrationLock = Any()
 
@@ -613,7 +650,7 @@ object ReceptionistApi {
         val app = context.applicationContext
         val target = app.getSharedPreferences(FCM_PREFS_NAME, Context.MODE_PRIVATE)
         synchronized(fcmPrefsMigrationLock) {
-            val legacy = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val legacy = app.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
             val oldValues = legacy.all.filter { (key, _) ->
                 key.startsWith("fcm_") || key == KEY_SESSION_GENERATION
             }
