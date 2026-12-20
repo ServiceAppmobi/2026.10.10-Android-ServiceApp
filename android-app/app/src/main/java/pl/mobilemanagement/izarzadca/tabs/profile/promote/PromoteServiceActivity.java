@@ -126,20 +126,30 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void loadPromotionRules() {
-        policySubscription = promotionApi.getPromotionPolicy()
+        // The deployed WebService has no policy/quote routes. Its legacy payment
+        // endpoint returns the authoritative Stripe amount when checkout starts.
+        minimumRecipients = 10;
+        maximumRecipients = 1000;
+        paymentRequired = true;
+        paymentAvailable = true;
+        refreshRecipientOptions();
+    }
+
+    private void loadAudience() {
+        audienceSubscription = promotionApi.getPromotionRecipients(10.0, maximumRecipients)
                 .compose(Rx.applySchedulers())
-                .subscribe(json -> {
-                    minimumRecipients = Math.max(1, intValue(json, "minRecipients", "minimumRecipients", "minCustomerCount", "10"));
-                    maximumRecipients = Math.max(minimumRecipients, intValue(json, "maxRecipients", "maximumRecipients", "maxCustomerCount", "1000"));
-                    minimumTotalMinor = longValue(json, "minimumTotalAmountMinor", "minTotalAmountMinor", "0");
-                    unitAmountMinor = longValue(json, "unitAmountMinor", "pricePerRecipientMinor", "0");
-                    String currency = stringValue(json, "currency");
-                    if (!currency.isEmpty()) quoteCurrency = currency.toLowerCase(Locale.ROOT);
-                    currencyDecimals = Math.max(0, intValue(json, "currencyDecimals", "decimals", "minorUnitDigits", "2"));
-                    paymentRequired = boolValue(json, "paymentRequired", paymentRequired);
+                .subscribe(recipients -> {
+                    audienceCount = recipients == null ? 0 : recipients.size();
+                    binding.countOfPotentialCustomers.setText(String.valueOf(audienceCount));
+                    selectedRecipients = Math.min(audienceCount, Math.max(minimumRecipients, selectedRecipients));
                     refreshRecipientOptions();
-                    if (audienceCount > 0) refreshQuote();
-                }, error -> showMessage(getString(R.string.promotion_error_generic)));
+                    refreshQuote();
+                }, error -> {
+                    audienceCount = 0;
+                    binding.countOfPotentialCustomers.setText("0");
+                    updatePayButton();
+                    showMessage(getString(R.string.promotion_error_generic));
+                });
     }
 
     private void loadAudience() {
@@ -190,56 +200,17 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void refreshQuote() {
-        quoteValid = false;
-        Rx.safeUnsubscribe(quoteSubscription);
+        // No quote endpoint exists in the deployed WebService. Never invent a price.
+        quoteValid = services.size() > 0 && audienceCount >= minimumRecipients
+                && selectedRecipients >= minimumRecipients && selectedRecipients <= audienceCount;
+        quoteTotalMinor = 0L;
+        binding.totalPriceText.setText("Kwota zostanie wyliczona przez Stripe");
         updatePayButton();
-        if (services.isEmpty() || selectedRecipients < effectiveMinimumRecipients()
-                || selectedRecipients > audienceCount) return;
-
-        JsonObject request = new JsonObject();
-        request.addProperty("recipientCount", selectedRecipients);
-        quoteSubscription = promotionApi.getPromotionQuote(request)
-                .compose(Rx.applySchedulers())
-                .subscribe(json -> {
-                    quoteTotalMinor = longValue(json, "totalAmountMinor", "amountMinor", "amountCents", "0");
-                    minimumTotalMinor = longValue(json, "minimumTotalAmountMinor", "minTotalAmountMinor", String.valueOf(minimumTotalMinor));
-                    unitAmountMinor = longValue(json, "unitAmountMinor", "pricePerRecipientMinor", String.valueOf(unitAmountMinor));
-                    String currency = stringValue(json, "currency");
-                    if (!currency.isEmpty()) quoteCurrency = currency.toLowerCase(Locale.ROOT);
-                    currencyDecimals = Math.max(0, intValue(json, "currencyDecimals", "decimals", "minorUnitDigits", String.valueOf(currencyDecimals)));
-                    quotePriceId = stringValue(json, "priceId", "stripePriceId");
-                    paymentRequired = boolValue(json, "paymentRequired", quoteTotalMinor > 0);
-                    paymentAvailable = boolValue(json, "paymentAvailable", true);
-                    int quoteMin = intValue(json, "minRecipients", "minimumRecipients", "minCustomerCount", String.valueOf(minimumRecipients));
-                    minimumRecipients = Math.max(minimumRecipients, quoteMin);
-                    if (unitAmountMinor <= 0 && quoteTotalMinor > 0 && selectedRecipients > 0) {
-                        unitAmountMinor = Math.max(1, Math.round((double) quoteTotalMinor / selectedRecipients));
-                    }
-                    if (selectedRecipients < effectiveMinimumRecipients() && audienceCount >= effectiveMinimumRecipients()) {
-                        selectedRecipients = effectiveMinimumRecipients();
-                        quoteValid = false;
-                        refreshRecipientOptions();
-                        refreshQuote();
-                        return;
-                    }
-                    checkoutKey = UUID.randomUUID().toString();
-                    if (quoteTotalMinor > 0 || !paymentRequired) {
-                        quoteValid = true;
-                        binding.totalPriceText.setText(formatAmount(quoteTotalMinor, quoteCurrency));
-                    } else {
-                        binding.totalPriceText.setText("—");
-                    }
-                    updatePayButton();
-                }, error -> {
-                    quoteValid = false;
-                    binding.totalPriceText.setText("—");
-                    updatePayButton();
-                    showMessage(getString(R.string.promotion_error_generic));
-                });
     }
 
     private void startCheckout() {
-        if (!quoteValid || services.isEmpty() || selectedRecipients < effectiveMinimumRecipients()) {
+        if (services.isEmpty() || selectedRecipients < minimumRecipients
+                || selectedRecipients > audienceCount) {
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
@@ -250,63 +221,44 @@ public class PromoteServiceActivity extends AppCompatActivity {
             showMessage(getString(R.string.choose_service_type));
             return;
         }
+        String description = profile == null || profile.companyDescription == null
+                ? "" : profile.companyDescription.trim();
+        if (description.isEmpty()) {
+            showMessage("Uzupełnij opis firmy w profilu, aby promować usługę.");
+            return;
+        }
 
         JsonObject request = new JsonObject();
         request.addProperty("serviceId", selected.serviceId);
-        request.addProperty("recipientCount", selectedRecipients);
-        request.addProperty("expectedTotalAmountMinor", quoteTotalMinor);
-        request.addProperty("expectedCurrency", quoteCurrency);
-        request.addProperty("expectedPaymentRequired", paymentRequired);
-        request.addProperty("idempotencyKey", checkoutKey);
-        if (!quotePriceId.isEmpty()) request.addProperty("expectedPriceId", quotePriceId);
+        request.addProperty("description", description);
+        request.addProperty("radiusKilometers", 10.0);
+        request.addProperty("maxRecipients", selectedRecipients);
 
         binding.payNowButton.setEnabled(false);
-        checkoutSubscription = promotionApi.createPromotionCheckout(request)
+        checkoutSubscription = promotionApi.createPromotionPaymentIntent(request)
                 .compose(Rx.applySchedulers())
                 .subscribe(json -> handleCheckout(json), error -> {
-                    checkoutKey = UUID.randomUUID().toString();
                     updatePayButton();
                     showMessage(getString(R.string.promotion_error_generic));
                 });
     }
 
-    private void handleCheckout(JsonObject json) {
-        campaignId = stringValue(json, "campaignId", "promotionCampaignId", "id");
-        paymentIntentClientSecret = stringValue(json, "clientSecret", "paymentIntentClientSecret");
-        String currency = stringValue(json, "currency");
-        if (!currency.isEmpty()) quoteCurrency = currency.toLowerCase(Locale.ROOT);
-        boolean requiresPayment = boolValue(json, "paymentRequired", true);
-        boolean waived = boolValue(json, "feeWaived", false);
-        if (!requiresPayment || waived) {
-            verifyCampaign();
+    private void handleCheckout(JsonObject root) {
+        JsonObject payment = root.has("response") && root.get("response").isJsonObject()
+                ? root.getAsJsonObject("response") : root;
+        paymentIntentClientSecret = stringValue(payment, "clientSecret", "ClientSecret");
+        if (paymentIntentClientSecret == null || paymentIntentClientSecret.isEmpty()) {
+            updatePayButton();
+            showMessage(getString(R.string.promotion_error_generic));
             return;
         }
-        if ("brl".equalsIgnoreCase(quoteCurrency)) {
-            if (campaignId == null || campaignId.isEmpty()) {
-                updatePayButton();
-                showMessage(getString(R.string.promotion_error_generic));
-                return;
-            }
-            new AlertDialog.Builder(this)
-                    .setTitle("Wybierz metodę płatności")
-                    .setItems(new String[]{"PIX", "Karta / Google Pay"}, (dialog, which) -> {
-                        if (which == 0) {
-                            PromotionPixActivity.startForResult(this, campaignId,
-                                    profile == null ? "" : profile.companyName,
-                                    profile == null ? "" : profile.email,
-                                    profile == null ? "" : profile.nip);
-                        } else {
-                            presentCardPayment(json);
-                        }
-                    })
-                    .setOnCancelListener(dialog -> {
-                        cancelCampaign();
-                        updatePayButton();
-                    })
-                    .show();
-            return;
+        long amount = longValue(payment, "amount", "Amount", "0");
+        String currency = stringValue(payment, "currency", "Currency");
+        if (currency != null && !currency.isEmpty()) {
+            quoteCurrency = currency.toLowerCase(Locale.ROOT);
+            binding.totalPriceText.setText(formatAmount(amount, quoteCurrency));
         }
-        presentCardPayment(json);
+        presentCardPayment(payment);
     }
 
     private void presentCardPayment(JsonObject json) {
@@ -315,25 +267,18 @@ public class PromoteServiceActivity extends AppCompatActivity {
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
-        String publishableKey = stringValue(json, "publishableKey", "stripePublishableKey");
-        if (publishableKey.isEmpty()) publishableKey = BuildConfig.STRIPE_PUBLISHABLE_KEY;
-        com.stripe.android.PaymentConfiguration.init(getApplicationContext(), publishableKey);
-
-        PaymentSheet.Configuration.Builder config = new PaymentSheet.Configuration.Builder("ServiceApp")
-                .allowsDelayedPaymentMethods(true)
-                .googlePay(new PaymentSheet.GooglePayConfiguration(
-                        "production".equalsIgnoreCase(BuildConfig.FLAVOR)
-                                ? PaymentSheet.GooglePayConfiguration.Environment.Production
-                                : PaymentSheet.GooglePayConfiguration.Environment.Test,
-                        "ES"));
-        String customerId = stringValue(json, "customerId", "stripeCustomerId");
-        String ephemeralKey = stringValue(json, "ephemeralKeySecret", "ephemeralKey", "customerEphemeralKeySecret");
-        if (json.has("customer") && json.get("customer").isJsonObject()) {
-            JsonObject customer = json.getAsJsonObject("customer");
-            if (customerId.isEmpty()) customerId = stringValue(customer, "id");
-            if (ephemeralKey.isEmpty()) ephemeralKey = stringValue(customer, "ephemeralKeySecret", "ephemeralKey");
+        String publishableKey = BuildConfig.STRIPE_PUBLISHABLE_KEY;
+        if (publishableKey == null || publishableKey.isEmpty()) {
+            showMessage(getString(R.string.promotion_error_generic));
+            updatePayButton();
+            return;
         }
-        if (!customerId.isEmpty() && !ephemeralKey.isEmpty()) {
+        com.stripe.android.PaymentConfiguration.init(getApplicationContext(), publishableKey);
+        PaymentSheet.Configuration.Builder config = new PaymentSheet.Configuration.Builder("ServiceApp")
+                .allowsDelayedPaymentMethods(true);
+        String customerId = stringValue(json, "customerId", "CustomerId");
+        String ephemeralKey = stringValue(json, "ephemeralKey", "EphemeralKey");
+        if (customerId != null && !customerId.isEmpty() && ephemeralKey != null && !ephemeralKey.isEmpty()) {
             config.customer(new PaymentSheet.CustomerConfiguration(customerId, ephemeralKey));
         }
         paymentSheet.presentWithPaymentIntent(paymentIntentClientSecret, config.build());
@@ -341,46 +286,20 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
     private void onPaymentSheetResult(PaymentSheetResult result) {
         if (result instanceof PaymentSheetResult.Completed) {
-            verifyCampaign();
+            showMessage("Płatność zakończona. Stripe wyśle promocję po potwierdzeniu płatności.");
+            finish();
         } else if (result instanceof PaymentSheetResult.Failed) {
-            cancelCampaign();
             showMessage(getString(R.string.promotion_error_generic));
+            updatePayButton();
         } else {
-            cancelCampaign();
+            updatePayButton();
         }
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == PromotionPixActivity.REQUEST_CODE) {
-            if (resultCode == Activity.RESULT_OK) verifyCampaign();
-            else { cancelCampaign(); updatePayButton(); }
-        }
-    }
-
-    private void verifyCampaign() {
-        if (campaignId == null || campaignId.isEmpty()) {
-            showMessage(getString(R.string.promotion_error_generic));
-            return;
-        }
-        verifySubscription = promotionApi.verifyPromotionCampaign(campaignId)
-                .compose(Rx.applySchedulers())
-                .subscribe(json -> {
-                    campaignId = null;
-                    showMessage("Promocja została potwierdzona.");
-                    finish();
-                }, error -> showMessage(getString(R.string.promotion_error_generic)));
-    }
-
-    private void cancelCampaign() {
-        if (campaignId == null || campaignId.isEmpty()) return;
-        String id = campaignId;
-        campaignId = null;
-        checkoutKey = UUID.randomUUID().toString();
-        promotionApi.cancelPromotionCampaign(id)
-                .compose(Rx.applySchedulers())
-                .subscribe(json -> { }, error -> { });
+    private void updatePayButton() {
+        binding.payNowButton.setEnabled(quoteValid && audienceCount >= minimumRecipients
+                && selectedRecipients >= minimumRecipients && selectedRecipients <= audienceCount
+                && !services.isEmpty());
     }
 
     private void updatePayButton() {
