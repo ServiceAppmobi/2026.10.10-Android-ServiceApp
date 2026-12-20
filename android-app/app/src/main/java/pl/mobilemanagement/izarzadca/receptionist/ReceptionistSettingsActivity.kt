@@ -471,8 +471,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             return
         }
 
-        val raw = getSharedPreferences("serviceapp_receptionist_prefs", MODE_PRIVATE)
-            .getString("working_schedule_json", null)
+        val raw = ReceptionistApi.getWorkingScheduleJson(this)
         if (!raw.isNullOrBlank()) {
             try {
                 val json = JSONArray(raw)
@@ -574,8 +573,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 put("endMinute", day.endMinute)
             })
         }
-        getSharedPreferences("serviceapp_receptionist_prefs", MODE_PRIVATE)
-            .edit().putString("working_schedule_json", json.toString()).apply()
+        ReceptionistApi.setWorkingScheduleJson(this, json.toString())
     }
 
     private fun formatWeeklySchedule(): String {

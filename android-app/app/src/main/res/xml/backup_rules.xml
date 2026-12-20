@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude the old mixed file plus device-only credentials and Calendar URIs.
+         Portable Receptionist settings and stable booking IDs live in the new file. -->
+    <exclude domain="sharedpref" path="serviceapp_receptionist_prefs.xml" />
+    <!-- Account token/profile must never be restored or transferred to another device. -->
+    <exclude domain="sharedpref" path="izarzadca_preference.xml" />
+    <exclude domain="sharedpref" path="serviceapp_receptionist_fcm_lifecycle_prefs.xml" />
+    <exclude domain="sharedpref" path="serviceapp_notification_registration.xml" />
+    <exclude domain="sharedpref" path="serviceapp_receptionist_calendar_device_prefs.xml" />
+</full-backup-content>

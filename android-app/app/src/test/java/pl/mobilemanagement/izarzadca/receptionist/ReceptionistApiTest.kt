@@ -179,6 +179,30 @@ class ReceptionistApiTest {
     }
 
     @Test
+    fun terminalFcmCleanupClientErrorsDoNotRetryForever() {
+        assertTrue(ReceptionistApi.isTerminalFcmCleanupStatus(400))
+        assertTrue(ReceptionistApi.isTerminalFcmCleanupStatus(401))
+        assertTrue(ReceptionistApi.isTerminalFcmCleanupStatus(403))
+        assertTrue(ReceptionistApi.isTerminalFcmCleanupStatus(405))
+        assertTrue(ReceptionistApi.isTerminalFcmCleanupStatus(410))
+        assertTrue(ReceptionistApi.isTerminalFcmCleanupStatus(422))
+        // 404 is terminal too; the worker handles it earlier as "already unregistered".
+        assertTrue(ReceptionistApi.isTerminalFcmCleanupStatus(404))
+        assertFalse(ReceptionistApi.isTerminalFcmCleanupStatus(408))
+        assertFalse(ReceptionistApi.isTerminalFcmCleanupStatus(425))
+        assertFalse(ReceptionistApi.isTerminalFcmCleanupStatus(429))
+        assertFalse(ReceptionistApi.isTerminalFcmCleanupStatus(500))
+    }
+
+    @Test
+    fun cleanupRetirementRequiresTheExactPendingEpoch() {
+        assertTrue(ReceptionistApi.isMatchingFcmCleanupEpoch(true, 7L, 7L))
+        assertFalse(ReceptionistApi.isMatchingFcmCleanupEpoch(false, 7L, 7L))
+        assertFalse(ReceptionistApi.isMatchingFcmCleanupEpoch(true, 8L, 7L))
+        assertFalse(ReceptionistApi.isMatchingFcmCleanupEpoch(true, -1L, 7L))
+    }
+
+    @Test
     fun friendlyHttpMessageNeverShowsRawErrorCode() {
         val prev = Locale.getDefault()
         try {

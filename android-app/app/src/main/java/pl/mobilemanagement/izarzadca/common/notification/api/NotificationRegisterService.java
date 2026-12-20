@@ -11,8 +11,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.security.MessageDigest;
+import java.nio.charset.StandardCharsets;
 
 import pl.mobilemanagement.izarzadca.tabs.MainActivity;
+import pl.mobilemanagement.izarzadca.receptionist.ReceptionistApi;
 import rx.Observable;
 import rx.android.schedulers.AndroidSchedulers;
 import rx.functions.Action0;
@@ -29,6 +32,7 @@ public class NotificationRegisterService {
     private static final Object DEVICE_REGISTRATION_LOCK = new Object();
     private static final String REGISTRATION_PREFS = "serviceapp_notification_registration";
     private static final String KEY_LOGOUT_PENDING = "logout_pending";
+    private static final String KEY_ACTIVE_SESSION_FINGERPRINT = "active_session_fingerprint";
 
     private final NotificationApi notificationApi;
     private final Context context;
@@ -36,6 +40,131 @@ public class NotificationRegisterService {
     public NotificationRegisterService(NotificationApi notificationApi, Context context) {
         this.notificationApi = notificationApi;
         this.context = context;
+    }
+
+    /**
+     * Activity startup is tied to the authenticated account session. A recreated
+     * Activity with the same token must not cancel an in-progress logout, while a
+     * genuinely new login (different token) may start a fresh registration.
+     */
+    /** Mark logout synchronously so a process death cannot allow token refresh to re-register. */
+    public static void markLogoutPending(Context context, String accessToken) {
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            android.content.SharedPreferences preferences = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
+            android.content.SharedPreferences.Editor editor = preferences.edit()
+                    .putBoolean(KEY_LOGOUT_PENDING, true);
+            // Capture the current session even on older installs that never stored
+            // a fingerprint. A process death before TokenDataSource.clear() must
+            // not make the still-cached old token look like a fresh login.
+            if (accessToken != null && !accessToken.trim().isEmpty()) {
+                editor.putString(KEY_ACTIVE_SESSION_FINGERPRINT, fingerprint(accessToken));
+            }
+            // Invalidate queued/in-flight callbacks in this process even if disk
+            // persistence fails. The caller still completes local logout in a finally path.
+            DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+            if (!editor.commit()) {
+                throw new IllegalStateException("Unable to persist notification logout state");
+            }
+        }
+    }
+
+    /** Activity recreation must never clear a pending logout marker. */
+    public void registerAuthenticatedSession(String accessToken, Action0 action) {
+        if (accessToken == null || accessToken.trim().isEmpty()) {
+            Timber.w("Skipping FCM registration without an authenticated access token");
+            return;
+        }
+
+        final String sessionFingerprint = fingerprint(accessToken);
+        final long requestGeneration;
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            android.content.SharedPreferences preferences = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
+            if (preferences.getBoolean(KEY_LOGOUT_PENDING, false)) {
+                Timber.d("Skipping FCM registration while a durable logout marker is pending");
+                return;
+            }
+            if (!preferences.edit()
+                    .putBoolean(KEY_LOGOUT_PENDING, false)
+                    .putString(KEY_ACTIVE_SESSION_FINGERPRINT, sessionFingerprint)
+                    .commit()) {
+                Timber.e("Unable to persist authenticated notification session; skipping FCM registration");
+                return;
+            }
+            requestGeneration = DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+        }
+        enqueueRegistration(true, action, requestGeneration);
+    }
+
+    /** Called only after an explicit password/social login or account registration succeeds. */
+    public void registerAfterExplicitLogin(String accessToken, Action0 action) {
+        long requestGeneration = markExplicitLoginAndGetGeneration(context, accessToken);
+        if (requestGeneration < 0L) return;
+        enqueueRegistration(true, action, requestGeneration);
+    }
+
+    /**
+     * Clear a legacy/current logout marker only after an explicit successful
+     * login or registration. Registration screens use this before opening MainActivity.
+     */
+    public static boolean markExplicitLogin(Context context, String accessToken) {
+        return markExplicitLoginAndGetGeneration(context, accessToken) >= 0L;
+    }
+
+    private static long markExplicitLoginAndGetGeneration(Context context, String accessToken) {
+        if (accessToken == null || accessToken.trim().isEmpty()) return -1L;
+        final long requestGeneration;
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            android.content.SharedPreferences preferences = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
+            boolean persisted = preferences.edit()
+                    .putBoolean(KEY_LOGOUT_PENDING, false)
+                    .putString(KEY_ACTIVE_SESSION_FINGERPRINT, fingerprint(accessToken))
+                    .commit();
+            if (!persisted) {
+                Timber.e("Unable to persist explicit login notification session");
+                return -1L;
+            }
+            requestGeneration = DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+        }
+        try {
+            ReceptionistApi.INSTANCE.clearLogoutBearerForExplicitLogin(context);
+        } catch (Exception error) {
+            Timber.e(error, "Unable to clear prior Receptionist logout identity after explicit login");
+            return -1L;
+        }
+        return requestGeneration;
+    }
+
+    static boolean shouldBlockAuthenticatedSession(boolean logoutPending, String previousFingerprint, String currentFingerprint) {
+        // The presence of a durable marker is sufficient to block Activity startup.
+        // Explicit successful login clears it through markExplicitLogin().
+        return logoutPending;
+    }
+
+    /** Detect an interrupted logout before MainActivity exposes the signed-in UI. */
+    public static boolean hasPendingLogoutForSession(Context context, String accessToken) {
+        if (accessToken == null || accessToken.trim().isEmpty()) return false;
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            android.content.SharedPreferences preferences = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
+            return preferences.getBoolean(KEY_LOGOUT_PENDING, false);
+        }
+    }
+
+    private static String fingerprint(String token) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(StandardCharsets.UTF_8));
+            StringBuilder result = new StringBuilder(digest.length * 2);
+            for (byte value : digest) {
+                result.append(String.format(java.util.Locale.US, "%02x", value));
+            }
+            return result.toString();
+        } catch (Exception error) {
+            throw new IllegalStateException("Unable to fingerprint authenticated session", error);
+        }
     }
 
     public void registerUserDeviceToPushNotification(boolean isActive, Action0 func) {

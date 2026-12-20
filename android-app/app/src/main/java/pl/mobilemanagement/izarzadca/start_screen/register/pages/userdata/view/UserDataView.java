@@ -39,6 +39,7 @@ import pl.mobilemanagement.izarzadca.tools.rx.Rx;
 import rx.Subscription;
 import rx.android.schedulers.AndroidSchedulers;
 import rx.schedulers.Schedulers;
+import pl.mobilemanagement.izarzadca.common.notification.api.NotificationRegisterService;
 
 public class UserDataView extends PageRegisterView implements CompoundButton.OnCheckedChangeListener {
 
@@ -186,6 +187,7 @@ public class UserDataView extends PageRegisterView implements CompoundButton.OnC
                 .compose(ProgressDialog.create(getContext()))
                 .subscribe(response -> {
                     tokenDataSource.saveTokenInfo(response.accessToken);
+                    NotificationRegisterService.markExplicitLogin(getContext(), response.accessToken);
                     accountTypeDataSource.setVersionCode(BuildConfig.VERSION_CODE);
                     accountTypeDataSource.saveAccountType(response.accountType);
                     pageViewListener.finishPaging();
@@ -209,6 +211,7 @@ public class UserDataView extends PageRegisterView implements CompoundButton.OnC
                                 pageViewListener.showNextPage();
                             else {
                                 tokenDataSource.saveTokenInfo(getCurrentBuilder().accessToken);
+                                NotificationRegisterService.markExplicitLogin(getContext(), getCurrentBuilder().accessToken);
                                 accountTypeDataSource.saveAccountType(getCurrentBuilder().getAccountTypeName().type);
                                 pageViewListener.finishPaging();
                             }
