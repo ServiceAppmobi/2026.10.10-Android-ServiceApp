@@ -26,11 +26,14 @@ public class LogoutService {
         // the next step, the account credentials are still intact and startup can
         // safely resume the authenticated session while WorkManager retries cleanup.
         ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context);
-        // Then block delayed Firebase refresh callbacks before clearing credentials.
+        // Then block delayed Firebase refresh callbacks.
         NotificationRegisterService.markLogoutPending(context, tokenDataSource.getTokenInfo());
+        // Remove the previous account's active Receptionist link durably before
+        // clearing its login token. If the process dies between these operations,
+        // the next account cannot inherit the old tenant credentials.
+        ReceptionistApi.INSTANCE.clearOnLogout(context);
         tokenDataSource.clear();
         userDataSource.clear();
-        ReceptionistApi.INSTANCE.clearOnLogout(context);
     }
 
     public Completable logoutRemovePushKey() {
