@@ -955,6 +955,7 @@ object ReceptionistApi {
                     if (startsNewSession) {
                         check(lifecycle.edit()
                             .remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
+                            .remove(KEY_FCM_LOGOUT_BEARER_PREFIX + tenantId)
                             .remove(KEY_FCM_MIGRATED_EPOCH_PREFIX + tenantId)
                             .putBoolean(KEY_ACTIVE_LINK_INVALIDATED, false)
                             .commit()) { "Unable to activate Receptionist tenant link" }
@@ -1599,9 +1600,17 @@ object ReceptionistApi {
 
     /** Detect a Receptionist logout interrupted before the app token was cleared. */
     fun hasPendingLogoutForCurrentTenant(context: Context): Boolean {
-        val tenantId = prefs(context).getString(KEY_TENANT_ID, null)?.takeIf { it.isNotBlank() }
-            ?: return false
-        return fcmPrefs(context).getBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, false)
+        val activeToken = loginToken(context) ?: return false
+        val lifecycle = fcmPrefs(context)
+        val pendingTenantIds = lifecycle.all.keys
+            .filter { it.startsWith(KEY_FCM_LOGOUT_PENDING_PREFIX) }
+            .map { it.removePrefix(KEY_FCM_LOGOUT_PENDING_PREFIX) }
+        return pendingTenantIds.any { tenantId ->
+            val pending = lifecycle.getBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, false)
+            val logoutBearer = lifecycle.getString(KEY_FCM_LOGOUT_BEARER_PREFIX + tenantId, null)
+                ?: lifecycle.getString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, null)
+            pending && !logoutBearer.isNullOrBlank() && logoutBearer == activeToken
+        }
     }
 
     private fun bumpPushTokenEpoch(context: Context, tenantId: String): Long =
@@ -1664,12 +1673,13 @@ object ReceptionistApi {
                 val nextGeneration = currentSessionGeneration(appContext) + 1L
                 val editor = lifecycle.edit().putLong(KEY_SESSION_GENERATION, nextGeneration)
                 if (tenantId != null) {
-                    // Even an incomplete link must leave a durable tombstone so a
-                    // process restart can finish logout before exposing MainActivity.
+                    // Even an incomplete link must leave a durable tombstone and
+                    // session identity so startup can finish logout after process death.
                     val nextEpoch = currentPushTokenEpoch(appContext, tenantId) + 1L
                     editor
                         .putLong(KEY_FCM_EPOCH_PREFIX + tenantId, nextEpoch)
                         .putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true)
+                        .putString(KEY_FCM_LOGOUT_BEARER_PREFIX + tenantId, loginToken(appContext))
                 }
                 check(editor.commit()) {
                     "Unable to persist Receptionist logout generation"
@@ -1687,6 +1697,7 @@ object ReceptionistApi {
                     .putLong(KEY_FCM_EPOCH_PREFIX + tenantId, nextEpoch)
                     .putLong(KEY_SESSION_GENERATION, nextSessionGeneration)
                     .putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true)
+                    .putString(KEY_FCM_LOGOUT_BEARER_PREFIX + tenantId, bearer)
                     .putBoolean(KEY_FCM_CLEANUP_PENDING_PREFIX + tenantId, true)
                     .putString(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId, tenantKey)
                     .putString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, bearer)
@@ -1741,6 +1752,7 @@ object ReceptionistApi {
                 val editor = lifecycle.edit()
                     .putBoolean(KEY_ACTIVE_LINK_INVALIDATED, true)
                     .putLong(migratedEpochKey, epoch)
+                    .putString(KEY_FCM_LOGOUT_BEARER_PREFIX + activeTenantId, loginToken(context))
                 if (tenantKey != null) {
                     editor
                         .putBoolean(cleanupPendingKey, true)
