@@ -123,7 +123,7 @@ public interface ApplicationComponent {
 
     void inject(InviteFriendActivity inviteFriendActivity);
 
-//    void inject(PromoteServiceActivity promoteServiceActivity);
+    void inject(PromoteServiceActivity promoteServiceActivity);
 
     void inject(PromotionPixActivity promotionPixActivity);
 
