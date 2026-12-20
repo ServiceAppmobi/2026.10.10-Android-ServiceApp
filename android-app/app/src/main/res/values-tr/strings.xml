@@ -424,7 +424,7 @@
     <string name="notif_prompt_body">Yeni talepler, varış uyarıları ve iş güncellemeleri için ServiceApp bildirimlerini açın.</string>
     <string name="notif_prompt_allow">Bildirimleri aç</string>
     <string name="notif_prompt_later">Daha sonra</string>
-    <string name="notif_whatsapp_prompt_body">Arkadaşlarınızı ServiceApp'e davet edin ve uygulamayı tanıdıklarınızla paylaşın.</string>
+    <string name="notif_whatsapp_prompt_body">Arkadaşlarınızı ServiceApp uygulamasına davet edin ve uygulamayı tanıdıklarınızla paylaşın.</string>
     <string name="notif_whatsapp_invite_action">Arkadaşları davet et</string>
     <string name="notif_saved_search_order_action">Hizmet iste</string>
     <string name="notif_calendar_one_hour_default">1 saat içinde randevu</string>
