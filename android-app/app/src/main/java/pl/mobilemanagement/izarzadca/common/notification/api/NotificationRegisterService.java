@@ -15,7 +15,7 @@ import pl.mobilemanagement.izarzadca.tabs.MainActivity;
 import rx.Observable;
 import rx.android.schedulers.AndroidSchedulers;
 import rx.functions.Action0;
-import rx.schedulers.Scheduler;
+import rx.Scheduler;
 import rx.schedulers.Schedulers;
 import timber.log.Timber;
 
