@@ -719,6 +719,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     private void routeNotificationIntent(Intent source) {
         if (source == null || bottom == null) return;
         String type = source.getStringExtra(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE);
+        if (type == null || type.isEmpty()) type = source.getStringExtra("type");
+        if (type == null || type.isEmpty()) type = source.getStringExtra("Type");
+        if (type == null || type.isEmpty()) type = source.getStringExtra("notificationType");
+        if (type == null || type.isEmpty()) type = source.getStringExtra("NotificationType");
+        if (type == null || type.isEmpty()) type = source.getStringExtra("eventType");
         if (type == null) type = "";
         type = type.toLowerCase(java.util.Locale.ROOT);
         if ("6".equals(source.getStringExtra(MyFirebaseMessagingService.ALERT))) {
