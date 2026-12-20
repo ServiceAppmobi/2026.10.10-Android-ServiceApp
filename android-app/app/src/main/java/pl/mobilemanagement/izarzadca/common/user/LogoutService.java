@@ -1,6 +1,7 @@
 package pl.mobilemanagement.izarzadca.common.user;
 
 import android.content.Context;
+import android.util.Log;
 
 import pl.mobilemanagement.izarzadca.common.user.profile.UserProfileDataSource;
 import pl.mobilemanagement.izarzadca.receptionist.ReceptionistApi;
@@ -20,20 +21,35 @@ public class LogoutService {
     }
 
     public void clearPersonalData() {
-        // Capture tenant credentials and start best-effort token removal before
-        // local credentials are wiped. The request runs independently of logout.
-        // First commit the durable server-cleanup record. If the process dies before
-        // the next step, the account credentials are still intact and startup can
-        // safely resume the authenticated session while WorkManager retries cleanup.
-        ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context);
-        // Then block delayed Firebase refresh callbacks.
-        NotificationRegisterService.markLogoutPending(context, tokenDataSource.getTokenInfo());
-        // Remove the previous account's active Receptionist link durably before
-        // clearing its login token. If the process dies between these operations,
-        // the next account cannot inherit the old tenant credentials.
-        ReceptionistApi.INSTANCE.clearOnLogout(context);
-        tokenDataSource.clear();
-        userDataSource.clear();
+        // Server-side cleanup is best effort and must never prevent local logout.
+        // Each durable step is attempted independently; account credentials are
+        // always cleared even if WorkManager/SharedPreferences cannot persist cleanup.
+        try {
+            ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context);
+        } catch (Exception error) {
+            Log.e("LogoutService", "Could not persist Receptionist FCM cleanup; continuing local logout", error);
+        }
+        try {
+            NotificationRegisterService.markLogoutPending(context, tokenDataSource.getTokenInfo());
+        } catch (Exception error) {
+            Log.e("LogoutService", "Could not persist notification logout marker; continuing local logout", error);
+        }
+        try {
+            // Invalidates the Receptionist session before clearing the account token.
+            ReceptionistApi.INSTANCE.clearOnLogout(context);
+        } catch (Exception error) {
+            Log.e("LogoutService", "Could not fully clear Receptionist preferences; continuing local logout", error);
+        }
+        try {
+            tokenDataSource.clear();
+        } catch (Exception error) {
+            Log.e("LogoutService", "Could not clear local login token", error);
+        }
+        try {
+            userDataSource.clear();
+        } catch (Exception error) {
+            Log.e("LogoutService", "Could not clear local user profile", error);
+        }
     }
 
     public Completable logoutRemovePushKey() {
