@@ -159,6 +159,14 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         if (accountIsInvalid() || isNeedToLogout()) {
             return;
         }
+        // A process may have died after the durable logout marker was written
+        // but before the account token was cleared. Finish that logout before
+        // presenting the authenticated UI or attempting push registration.
+        if (NotificationRegisterService.hasPendingLogoutForSession(
+                this, tokenDataSource.getTokenInfo())) {
+            logout();
+            return;
+        }
         notificationRegisterService.registerAuthenticatedSession(tokenDataSource.getTokenInfo(), null);
         addNavigationItemClickLister();
         instance = this;
