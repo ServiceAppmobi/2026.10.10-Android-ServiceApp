@@ -268,6 +268,15 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         private const val CHANNEL_SOCIAL = "serviceapp_social"
 
         @JvmStatic
+        fun clearSessionNotificationState(context: Context) {
+            NotificationManagerCompat.from(context).cancelAll()
+            context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE).edit()
+                .remove(KEY_SEEN)
+                .remove(KEY_ARRIVAL_200)
+                .apply()
+        }
+
+        @JvmStatic
         fun createNotificationChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
