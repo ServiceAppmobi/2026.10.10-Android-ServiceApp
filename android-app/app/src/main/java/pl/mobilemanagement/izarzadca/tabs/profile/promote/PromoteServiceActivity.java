@@ -136,7 +136,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void loadAudience() {
-        audienceSubscription = promotionApi.getPromotionRecipients(10.0, maximumRecipients)
+        audienceSubscription = promotionApi.getPromotionRecipients(promotionRadiusKm(), maximumRecipients)
                 .compose(Rx.applySchedulers())
                 .subscribe(recipients -> {
                     audienceCount = recipients == null ? 0 : recipients.size();
@@ -212,7 +212,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         JsonObject request = new JsonObject();
         request.addProperty("serviceId", selected.serviceId);
         request.addProperty("description", description);
-        request.addProperty("radiusKilometers", 10.0);
+        request.addProperty("radiusKilometers", promotionRadiusKm());
         request.addProperty("maxRecipients", selectedRecipients);
 
         binding.payNowButton.setEnabled(false);
@@ -275,6 +275,17 @@ public class PromoteServiceActivity extends AppCompatActivity {
         } else {
             updatePayButton();
         }
+    }
+
+    private double promotionRadiusKm() {
+        String area = profile == null || profile.companyBusinessArea == null
+                ? "" : profile.companyBusinessArea;
+        String numeric = area.replaceAll("[^0-9.,]", "").replace(',', '.');
+        try {
+            double value = Double.parseDouble(numeric);
+            if (value > 0 && value <= 500) return value;
+        } catch (Exception ignored) { }
+        return 10.0;
     }
 
     private void updatePayButton() {
