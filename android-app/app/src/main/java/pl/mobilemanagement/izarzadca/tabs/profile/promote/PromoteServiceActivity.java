@@ -398,9 +398,21 @@ public class PromoteServiceActivity extends AppCompatActivity {
         }
     }
 
-    private int intValue(JsonObject json, String k1, String k2, String k3, String fallback) {
-        long value = longValue(json, k1, k2, k3, fallback);
-        return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, value));
+    private int intValue(JsonObject json, String... keysAndFallback) {
+        if (keysAndFallback == null || keysAndFallback.length == 0) return 0;
+        String fallback = keysAndFallback[keysAndFallback.length - 1];
+        for (int i = 0; i < keysAndFallback.length - 1; i++) {
+            String key = keysAndFallback[i];
+            if (key == null || key.isEmpty() || !json.has(key) || json.get(key).isJsonNull()) continue;
+            try {
+                long value = json.get(key).getAsLong();
+                return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, value));
+            } catch (Exception ignored) { }
+        }
+        try {
+            long value = Long.parseLong(fallback);
+            return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, value));
+        } catch (Exception ignored) { return 0; }
     }
 
     private long longValue(JsonObject json, String k1, String k2, String fallback) {
