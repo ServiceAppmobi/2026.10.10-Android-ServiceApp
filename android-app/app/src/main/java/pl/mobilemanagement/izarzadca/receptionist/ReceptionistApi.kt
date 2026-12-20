@@ -646,8 +646,8 @@ object ReceptionistApi {
             )
             val editor = preferences.edit()
             preferences.all.keys
-                .filter { key -> key != KEY_SESSION_GENERATION && lifecyclePrefixes.none(key::startsWith) }
-                .forEach(editor::remove)
+                .filter { key -> key != KEY_SESSION_GENERATION && lifecyclePrefixes.none { prefix -> key.startsWith(prefix) } }
+                .forEach { key -> editor.remove(key) }
             // Persist the session invalidation synchronously before returning.
             check(editor.putLong(KEY_SESSION_GENERATION, nextSessionGeneration).commit()) {
                 "Unable to persist Receptionist logout state"
