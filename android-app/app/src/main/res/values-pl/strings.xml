@@ -467,4 +467,5 @@
     <string name="meters_reading_too_low">Stan nie może być niższy niż poprzedni odczyt</string>
     <string name="meters_saved">Odczyt zapisany</string>
     <string name="meters_updated">Odczyt zaktualizowany</string>
+    <string name="promotion_error_generic">Nie udało się dokończyć promocji. Spróbuj ponownie.</string>
 </resources>
