@@ -1523,14 +1523,14 @@ object ReceptionistApi {
     }
 
     private fun currentPushTokenEpoch(context: Context, tenantId: String): Long =
-        prefs(context).getLong(KEY_FCM_EPOCH_PREFIX + tenantId, 0L)
+        fcmPrefs(context).getLong(KEY_FCM_EPOCH_PREFIX + tenantId, 0L)
 
     private fun isFcmLogoutPending(context: Context, tenantId: String): Boolean =
-        prefs(context).getBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, false)
+        fcmPrefs(context).getBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, false)
 
     private fun bumpPushTokenEpoch(context: Context, tenantId: String): Long =
         synchronized(pushTokenEpochLock) {
-            val preferences = prefs(context)
+            val preferences = fcmPrefs(context)
             val key = KEY_FCM_EPOCH_PREFIX + tenantId
             val next = preferences.getLong(key, 0L) + 1L
             check(preferences.edit().putLong(key, next).commit()) {
@@ -1560,7 +1560,7 @@ object ReceptionistApi {
                 // preferences before this POST completes, the confirmed token must
                 // still be retained for the queued DELETE (which waits on this mutex).
                 synchronized(sessionLifecycleLock) {
-                    prefs(context).edit()
+                    fcmPrefs(context).edit()
                         .putString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, fcmToken)
                         .apply()
                 }
@@ -1579,7 +1579,7 @@ object ReceptionistApi {
         val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
         val tenantKey = getApiKey(appContext)?.takeIf { it.isNotBlank() } ?: return
         val bearer = loginToken(appContext)
-        val registeredToken = prefs(appContext)
+        val registeredToken = fcmPrefs(appContext)
             .getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, null)
             ?.takeIf { it.isNotBlank() }
 
@@ -1587,7 +1587,7 @@ object ReceptionistApi {
             // Invalidate any in-flight 401 recovery before persisting/scheduling
             // cleanup. Recovery checks this generation before it can relink the tenant.
             synchronized(pushTokenEpochLock) {
-                val preferences = prefs(appContext)
+                val preferences = fcmPrefs(appContext)
                 val nextEpoch = currentPushTokenEpoch(appContext, tenantId) + 1L
                 val nextSessionGeneration = currentSessionGeneration(appContext) + 1L
                 val persisted = preferences.edit()
@@ -1611,7 +1611,7 @@ object ReceptionistApi {
     fun schedulePendingFcmUnregistration(context: Context) {
         val appContext = context.applicationContext
         migrateLegacyPendingFcmUnregistrations(appContext)
-        val tenantIds = prefs(appContext).all.keys
+        val tenantIds = fcmPrefs(appContext).all.keys
             .filter { it.startsWith(KEY_FCM_CLEANUP_PENDING_PREFIX) }
             .map { it.removePrefix(KEY_FCM_CLEANUP_PENDING_PREFIX) }
         tenantIds.forEach { schedulePendingFcmUnregistration(appContext, it) }
@@ -1624,7 +1624,7 @@ object ReceptionistApi {
      * can replace the active link.
      */
     private fun migrateLegacyPendingFcmUnregistrations(context: Context) {
-        val p = prefs(context)
+        val p = fcmPrefs(context)
         val activeTenantId = getTenantId(context)?.takeIf { it.isNotBlank() } ?: return
         val tenantKey = getApiKey(context)?.takeIf { it.isNotBlank() } ?: return
         val legacyPendingKey = KEY_FCM_LOGOUT_PENDING_PREFIX + activeTenantId
@@ -1649,7 +1649,7 @@ object ReceptionistApi {
 
     private fun schedulePendingFcmUnregistration(context: Context, tenantId: String) {
         val appContext = context.applicationContext
-        val p = prefs(appContext)
+        val p = fcmPrefs(appContext)
         if (!p.getBoolean(KEY_FCM_CLEANUP_PENDING_PREFIX + tenantId, false)) return
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -1670,7 +1670,7 @@ object ReceptionistApi {
     /** Called by the persistent worker. Returns false only for retryable failures. */
     suspend fun retryPendingFcmUnregistration(context: Context, tenantId: String): Boolean = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
-        val p = prefs(appContext)
+        val p = fcmPrefs(appContext)
         val pendingKey = KEY_FCM_CLEANUP_PENDING_PREFIX + tenantId
         if (!p.getBoolean(pendingKey, false)) return@withContext true
 
@@ -1776,7 +1776,7 @@ object ReceptionistApi {
     }
 
     private fun clearFcmCleanupRecord(context: Context, tenantId: String) {
-        prefs(context).edit()
+        fcmPrefs(context).edit()
             .remove(KEY_FCM_CLEANUP_PENDING_PREFIX + tenantId)
             .remove(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId)
             .remove(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId)
