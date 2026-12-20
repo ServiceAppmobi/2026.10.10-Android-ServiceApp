@@ -896,7 +896,9 @@ object ReceptionistApi {
                 bumpPushTokenEpoch(context, tenantId)
             }
             val editor = ordinary.edit()
-            if (previousTenantId != tenantId) {
+            if (previousTenantId != tenantId || startsNewSession) {
+                // A re-login after logout is a new local tenant session even when
+                // the backend returns the same tenant ID; do not inherit stale cache.
                 editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_CONFIG)
             }
             editor
