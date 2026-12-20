@@ -98,8 +98,9 @@ public class NotificationRegisterService {
 
     /** Called only after an explicit password/social login or account registration succeeds. */
     public void registerAfterExplicitLogin(String accessToken, Action0 action) {
-        if (!markExplicitLogin(context, accessToken)) return;
-        enqueueRegistration(true, action, DEVICE_REGISTRATION_GENERATION.get());
+        long requestGeneration = markExplicitLoginAndGetGeneration(context, accessToken);
+        if (requestGeneration < 0L) return;
+        enqueueRegistration(true, action, requestGeneration);
     }
 
     /**
@@ -107,7 +108,11 @@ public class NotificationRegisterService {
      * login or registration. Registration screens use this before opening MainActivity.
      */
     public static boolean markExplicitLogin(Context context, String accessToken) {
-        if (accessToken == null || accessToken.trim().isEmpty()) return false;
+        return markExplicitLoginAndGetGeneration(context, accessToken) >= 0L;
+    }
+
+    private static long markExplicitLoginAndGetGeneration(Context context, String accessToken) {
+        if (accessToken == null || accessToken.trim().isEmpty()) return -1L;
         synchronized (DEVICE_REGISTRATION_LOCK) {
             android.content.SharedPreferences preferences = context.getApplicationContext()
                     .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
@@ -117,10 +122,9 @@ public class NotificationRegisterService {
                     .commit();
             if (!persisted) {
                 Timber.e("Unable to persist explicit login notification session");
-                return false;
+                return -1L;
             }
-            DEVICE_REGISTRATION_GENERATION.incrementAndGet();
-            return true;
+            return DEVICE_REGISTRATION_GENERATION.incrementAndGet();
         }
     }
 
