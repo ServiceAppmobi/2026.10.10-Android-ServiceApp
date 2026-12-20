@@ -121,6 +121,15 @@ object ReceptionistApi {
         expectedToken == actualToken &&
         expectedGeneration == actualGeneration
 
+    /** Verify that a previously captured authenticated session is still current. */
+    fun isAuthenticatedSessionCurrent(context: Context, session: AuthenticatedSession): Boolean =
+        synchronized(sessionLifecycleLock) {
+            matchesAuthenticatedSession(
+                session.token, loginToken(context), session.generation,
+                currentSessionGeneration(context)
+            )
+        }
+
     /** True only when a non-empty normalized account access token exists. */
     fun hasAuthenticatedLogin(context: Context): Boolean = loginToken(context) != null
 
