@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Exclude only device-local push/session credentials. Portable calendar
-         settings and booking history remain eligible for backup. -->
+    <!-- Exclude device-local FCM/session credentials and calendar event URIs.
+         Portable calendar settings and stable booking IDs remain backed up. -->
     <exclude domain="sharedpref" path="serviceapp_receptionist_fcm_lifecycle_prefs.xml" />
     <exclude domain="sharedpref" path="serviceapp_notification_registration.xml" />
+    <exclude domain="sharedpref" path="serviceapp_receptionist_calendar_device_prefs.xml" />
 </full-backup-content>
