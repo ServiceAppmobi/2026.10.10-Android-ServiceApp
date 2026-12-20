@@ -1,0 +1,167 @@
+package pl.mobilemanagement.izarzadca.arrival;
+
+import android.Manifest;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
+
+import androidx.core.content.ContextCompat;
+
+import com.google.android.gms.location.Geofence;
+import com.google.android.gms.location.GeofencingClient;
+import com.google.android.gms.location.GeofencingRequest;
+import com.google.android.gms.location.LocationServices;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+
+/**
+ * Opt-in arrival geofences using the existing ServiceApp WebService.
+ * The manager never starts tracking without a session-bound consent flag.
+ */
+public final class ArrivalGeofenceManager {
+    public static final String PREFS = "izarzadca_preference";
+    public static final String CONSENT_HASH = "arrival_consent_token_hash";
+    private static final String BASE_URL = "https://api-mobile-eu.propertiesplatform.com/api/";
+    private static final String GEOFENCE_ACTION = "pl.serviceapp.ARRIVAL_GEOFENCE";
+    private static final String TAG = "ServiceAppArrival";
+    private static final OkHttpClient HTTP = new OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build();
+
+    private ArrivalGeofenceManager() {}
+
+    public static String token(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("token", null);
+    }
+
+    public static boolean hasCurrentConsent(Context context) {
+        String token = token(context);
+        if (token == null || token.isEmpty()) return false;
+        String saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(CONSENT_HASH, null);
+        return tokenHash(token).equals(saved);
+    }
+
+    public static void grantConsent(Context context) {
+        String token = token(context);
+        if (token == null || token.isEmpty()) return;
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(CONSENT_HASH, tokenHash(token)).apply();
+    }
+
+    public static void revokeConsent(Context context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(CONSENT_HASH).apply();
+        stop(context);
+    }
+
+    public static void start(Context context) {
+        if (!hasCurrentConsent(context) || !hasLocationPermissions(context)) return;
+        String token = token(context);
+        Request request = new Request.Builder().url(BASE_URL + "Provider/Arrival/Orders")
+                .header("Authorization", token).get().build();
+        HTTP.newCall(request).enqueue(new Callback() {
+            @Override public void onFailure(Call call, IOException e) { android.util.Log.w(TAG, "Arrival orders sync failed", e); }
+            @Override public void onResponse(Call call, Response response) throws IOException {
+                if (!response.isSuccessful() || response.body() == null) {
+                    android.util.Log.w(TAG, "Arrival orders API returned HTTP " + response.code());
+                    response.close();
+                    return;
+                }
+                try {
+                    String body = response.body().string();
+                    JSONArray orders = new JSONArray(body);
+                    if (orders.length() == 0) {
+                        try { orders = new JSONObject(body).optJSONArray("orders"); } catch (Exception ignored) {}
+                    }
+                    if (orders == null) return;
+                    List<Geofence> fences = new ArrayList<>();
+                    for (int i = 0; i < orders.length(); i++) {
+                        JSONObject order = orders.optJSONObject(i);
+                        if (order == null || !order.optBoolean("active", true)) continue;
+                        String id = first(order, "id", "Id", "orderId");
+                        double lat = number(order, "latitude", "Latitude", "lat", "Lat");
+                        double lng = number(order, "longitude", "Longitude", "lng", "Lng");
+                        if (id.isEmpty() || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat == 0 && lng == 0)) continue;
+                        addFence(fences, id, lat, lng, 2000f);
+                        addFence(fences, id, lat, lng, 200f);
+                        if (fences.size() >= 10) break; // Five orders, two rings each.
+                    }
+                    register(context, fences);
+                } catch (Exception e) {
+                    android.util.Log.e(TAG, "Invalid arrival orders response", e);
+                } finally { response.close(); }
+            }
+        });
+    }
+
+    private static void addFence(List<Geofence> list, String id, double lat, double lng, float radius) {
+        String ring = radius >= 1000 ? "2000" : "200";
+        list.add(new Geofence.Builder().setRequestId("arrival:" + ring + ":" + id)
+                .setCircularRegion(lat, lng, radius)
+                .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER)
+                .setExpirationDuration(Geofence.NEVER_EXPIRE)
+                .setLoiteringDelay(0).build());
+    }
+
+    private static void register(Context context, List<Geofence> fences) {
+        if (fences.isEmpty() || !hasCurrentConsent(context) || !hasLocationPermissions(context)) return;
+        GeofencingClient client = LocationServices.getGeofencingClient(context);
+        GeofencingRequest request = new GeofencingRequest.Builder()
+                .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER)
+                .addGeofences(fences).build();
+        client.addGeofences(request, pendingIntent(context))
+                .addOnFailureListener(e -> android.util.Log.w(TAG, "Could not register arrival geofences", e));
+    }
+
+    public static void stop(Context context) {
+        LocationServices.getGeofencingClient(context).removeGeofences(pendingIntent(context));
+    }
+
+    static PendingIntent pendingIntent(Context context) {
+        Intent intent = new Intent(context, ArrivalGeofenceReceiver.class).setAction(GEOFENCE_ACTION);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_MUTABLE;
+        return PendingIntent.getBroadcast(context, 7402, intent, flags);
+    }
+
+    static boolean hasLocationPermissions(Context context) {
+        boolean foreground = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        boolean background = Build.VERSION.SDK_INT < 29 || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        return foreground && background;
+    }
+
+    private static String first(JSONObject o, String... keys) {
+        for (String key : keys) { String v = o.optString(key, ""); if (!v.isEmpty() && !"null".equals(v)) return v; }
+        return "";
+    }
+    private static double number(JSONObject o, String... keys) {
+        for (String key : keys) if (o.has(key)) {
+            Object value = o.opt(key);
+            try { return value instanceof Number ? ((Number)value).doubleValue() : Double.parseDouble(String.valueOf(value)); }
+            catch (Exception ignored) {}
+        }
+        return 0;
+    }
+    private static String tokenHash(String token) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder out = new StringBuilder();
+            for (byte b : digest) out.append(String.format(java.util.Locale.US, "%02x", b));
+            return out.toString();
+        } catch (Exception e) { throw new IllegalStateException(e); }
+    }
+}
