@@ -509,6 +509,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         }
 
         val parsed = MutableList(7) { WorkingDay(false, 9, 0, 18, 0) }
+        val assignedDays = mutableSetOf<Int>()
         val dayIndexes = mapOf(
             "mon" to 0, "pon" to 0, "monday" to 0,
             "tue" to 1, "wt" to 1, "tuesday" to 1,
@@ -547,6 +548,8 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     else dayIndexes[range[1].lowercase(java.util.Locale.ROOT)] ?: return false
                 var day = first
                 while (true) {
+                    // The editor supports one interval per weekday only.
+                    if (!assignedDays.add(day)) return false
                     parsed[day] = WorkingDay(true, startHour, startMinute, endHour, endMinute)
                     if (day == last) break
                     day = (day + 1) % 7
