@@ -617,6 +617,7 @@ object ReceptionistApi {
             val portableValues = legacy.all.filter { (key, _) ->
                 !key.startsWith("fcm_") &&
                     key != KEY_SESSION_GENERATION &&
+                    key != KEY_TENANT_ID && key != KEY_API_KEY &&
                     key != LEGACY_CALENDAR_EVENT_URIS_KEY
             }
             if (portableValues.isNotEmpty()) {
@@ -652,9 +653,29 @@ object ReceptionistApi {
         val app = context.applicationContext
         val target = app.getSharedPreferences(FCM_PREFS_NAME, Context.MODE_PRIVATE)
         synchronized(fcmPrefsMigrationLock) {
+            // Earlier builds briefly placed active tenant credentials in the
+            // portable backup file. Move them into excluded lifecycle storage
+            // before any reader can use the active link.
+            val portable = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val portableTenantId = portable.getString(KEY_TENANT_ID, null)
+            val portableApiKey = portable.getString(KEY_API_KEY, null)
+            if (portableTenantId != null || portableApiKey != null) {
+                val migrateCredentials = target.edit()
+                if (portableTenantId != null && !target.contains(KEY_TENANT_ID)) {
+                    migrateCredentials.putString(KEY_TENANT_ID, portableTenantId)
+                }
+                if (portableApiKey != null && !target.contains(KEY_API_KEY)) {
+                    migrateCredentials.putString(KEY_API_KEY, portableApiKey)
+                }
+                check(migrateCredentials.commit()) { "Unable to secure Receptionist tenant credentials" }
+                check(portable.edit().remove(KEY_TENANT_ID).remove(KEY_API_KEY).commit()) {
+                    "Unable to remove Receptionist credentials from portable preferences"
+                }
+            }
             val legacy = app.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
             val oldValues = legacy.all.filter { (key, _) ->
-                key.startsWith("fcm_") || key == KEY_SESSION_GENERATION
+                key.startsWith("fcm_") || key == KEY_SESSION_GENERATION ||
+                    key == KEY_TENANT_ID || key == KEY_API_KEY
             }
             if (oldValues.isNotEmpty()) {
                 val editor = target.edit()
@@ -699,8 +720,8 @@ object ReceptionistApi {
      * permanent once a paid plan was active, so it is kept.
      */
     fun clearTenantLink(context: Context) {
+        fcmPrefs(context).edit().remove(KEY_TENANT_ID).remove(KEY_API_KEY).apply()
         prefs(context).edit()
-            .remove(KEY_TENANT_ID).remove(KEY_API_KEY)
             .remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_USAGE).remove(KEY_CACHED_CONFIG)
             .remove(KEY_GOOGLE_CALENDAR_CONNECTED)
             .apply()
@@ -713,19 +734,26 @@ object ReceptionistApi {
      */
     fun clearOnLogout(context: Context) {
         synchronized(sessionLifecycleLock) {
-            val lifecycle = fcmPrefs(context)
-            val nextSessionGeneration = lifecycle.getLong(KEY_SESSION_GENERATION, 0L) + 1L
-            // Invalidate the active link first in the non-backed-up lifecycle store.
-            // If clearing ordinary settings fails or the process dies, accessors still
-            // hide the previous tenant and API key from the next account.
-            val lifecyclePersisted = lifecycle.edit()
-                .putLong(KEY_SESSION_GENERATION, nextSessionGeneration)
-                .putBoolean(KEY_ACTIVE_LINK_INVALIDATED, true)
-                .commit()
-            // Attempt clearing the ordinary file even if lifecycle persistence fails.
-            // This prevents stale tenant/API credentials from surviving merely because
-            // the first SharedPreferences commit returned false.
-            val accountSettingsCleared = prefs(context).edit().clear().commit()
+            // Do not let a failed legacy lifecycle migration prevent the independent
+            // credential stores from being cleared. Relinking is blocked because link()
+            // must complete this migration and persist a new valid lifecycle state.
+            val lifecyclePersisted = try {
+                val lifecycle = fcmPrefs(context)
+                val nextSessionGeneration = lifecycle.getLong(KEY_SESSION_GENERATION, 0L) + 1L
+                lifecycle.edit()
+                    .putLong(KEY_SESSION_GENERATION, nextSessionGeneration)
+                    .putBoolean(KEY_ACTIVE_LINK_INVALIDATED, true)
+                    .remove(KEY_TENANT_ID)
+                    .remove(KEY_API_KEY)
+                    .commit()
+            } catch (_: Exception) {
+                false
+            }
+            val accountSettingsCleared = try {
+                prefs(context).edit().clear().commit()
+            } catch (_: Exception) {
+                false
+            }
             check(lifecyclePersisted && accountSettingsCleared) {
                 "Receptionist logout state was not fully persisted"
             }
@@ -756,11 +784,11 @@ object ReceptionistApi {
 
     fun getTenantId(context: Context): String? {
         if (fcmPrefs(context).getBoolean(KEY_ACTIVE_LINK_INVALIDATED, false)) return null
-        return prefs(context).getString(KEY_TENANT_ID, null)
+        return fcmPrefs(context).getString(KEY_TENANT_ID, null)
     }
     fun getApiKey(context: Context): String? {
         if (fcmPrefs(context).getBoolean(KEY_ACTIVE_LINK_INVALIDATED, false)) return null
-        return prefs(context).getString(KEY_API_KEY, null)
+        return fcmPrefs(context).getString(KEY_API_KEY, null)
     }
     fun getBaseUrl(context: Context): String {
         // Receptionist billing and the main ServiceApp payment APIs share the
@@ -784,6 +812,13 @@ object ReceptionistApi {
 
     fun setDeviceCalendarSyncEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("device_calendar_sync_enabled", enabled).apply()
+    }
+
+    fun getWorkingScheduleJson(context: Context): String? =
+        prefs(context).getString("working_schedule_json", null)
+
+    fun setWorkingScheduleJson(context: Context, value: String) {
+        prefs(context).edit().putString("working_schedule_json", value).apply()
     }
 
     fun getVoiceName(context: Context): String =
@@ -933,7 +968,7 @@ object ReceptionistApi {
                     }
                     val ordinary = prefs(context)
                     val lifecycle = fcmPrefs(context)
-                    val previousTenantId = ordinary.getString(KEY_TENANT_ID, null)
+                    val previousTenantId = lifecycle.getString(KEY_TENANT_ID, null)
                     // A legacy logout migration invalidates the old link even if this
                     // provisioning call originally entered through the recovery path.
                     val startsNewSession = isNewAuthenticatedSession ||
@@ -947,11 +982,12 @@ object ReceptionistApi {
                         // the backend returns the same tenant ID; do not inherit stale cache.
                         editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_CONFIG)
                     }
-                    editor
+                    editor.putString(KEY_BASE_URL, PRODUCTION_BASE_URL)
+                    check(editor.commit()) { "Unable to persist Receptionist settings" }
+                    check(lifecycle.edit()
                         .putString(KEY_TENANT_ID, tenantId)
                         .putString(KEY_API_KEY, apiKey)
-                        .putString(KEY_BASE_URL, PRODUCTION_BASE_URL)
-                    check(editor.commit()) { "Unable to persist Receptionist tenant link" }
+                        .commit()) { "Unable to persist device-local Receptionist tenant credentials" }
 
                     if (startsNewSession) {
                         check(lifecycle.edit()
@@ -1764,7 +1800,7 @@ object ReceptionistApi {
         synchronized(sessionLifecycleLock) {
             val lifecycle = fcmPrefs(context)
             val ordinary = prefs(context)
-            val activeTenantId = ordinary.getString(KEY_TENANT_ID, null)?.takeIf { it.isNotBlank() }
+            val activeTenantId = lifecycle.getString(KEY_TENANT_ID, null)?.takeIf { it.isNotBlank() }
                 ?: return
             val legacyPendingKey = KEY_FCM_LOGOUT_PENDING_PREFIX + activeTenantId
             if (!lifecycle.getBoolean(legacyPendingKey, false)) return
@@ -1778,7 +1814,7 @@ object ReceptionistApi {
                 lifecycle.getLong(cleanupEpochKey, -1L) == epoch
 
             if (!alreadyMigrated && !cleanupAlreadyRecorded) {
-                val tenantKey = ordinary.getString(KEY_API_KEY, null)?.takeIf { it.isNotBlank() }
+                val tenantKey = lifecycle.getString(KEY_API_KEY, null)?.takeIf { it.isNotBlank() }
                 val token = lifecycle.getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + activeTenantId, null)
                     ?.takeIf { it.isNotBlank() }
                 val bearer = loginToken(context)
