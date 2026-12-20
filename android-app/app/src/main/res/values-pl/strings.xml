@@ -499,4 +499,6 @@
     <string name="notif_prompt_body">Włącz powiadomienia ServiceApp, aby otrzymywać nowe zlecenia, alerty przyjazdu i aktualizacje.</string>
     <string name="notif_prompt_allow">Włącz powiadomienia</string>
     <string name="notif_prompt_later">Może później</string>
+    <string name="notif_whatsapp_prompt_body">Zaproś znajomych do ServiceApp i poleć im nasze usługi.</string>
+    <string name="notif_whatsapp_invite_action">Zaproś znajomych</string>
 </resources>
