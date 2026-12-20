@@ -327,7 +327,16 @@ public class PromoteServiceActivity extends AppCompatActivity {
         }
     }
 
-    @Override\n    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {\n        super.onActivityResult(requestCode, resultCode, data);\n        if (requestCode == PromotionPixActivity.REQUEST_CODE) {\n            if (resultCode == Activity.RESULT_OK) verifyCampaign();\n            else { cancelCampaign(); updatePayButton(); }\n        }\n    }\n\n    private void verifyCampaign() {
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PromotionPixActivity.REQUEST_CODE) {
+            if (resultCode == Activity.RESULT_OK) verifyCampaign();
+            else { cancelCampaign(); updatePayButton(); }
+        }
+    }
+
+    private void verifyCampaign() {
         if (campaignId == null || campaignId.isEmpty()) {
             showMessage(getString(R.string.promotion_error_generic));
             return;
