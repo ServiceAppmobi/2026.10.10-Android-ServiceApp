@@ -617,7 +617,7 @@ object ReceptionistApi {
                         is Int -> editor.putInt(key, value)
                         is Long -> editor.putLong(key, value)
                         is Float -> editor.putFloat(key, value)
-                        is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+                        is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toMutableSet())
                     }
                 }
                 check(editor.commit()) { "Unable to migrate Receptionist FCM lifecycle preferences" }
@@ -1682,15 +1682,8 @@ object ReceptionistApi {
 
             // Always remove the legacy active link, including when a cleanup record
             // already exists or migration was completed before process death.
-            check(ordinary.edit()
-                .remove(KEY_TENANT_ID)
-                .remove(KEY_API_KEY)
-                .remove(KEY_BASE_URL)
-                .remove(KEY_CACHED_USAGE)
-                .remove(KEY_CACHED_CONFIG)
-                .remove(KEY_FORWARDING_NUMBER)
-                .commit()) {
-                "Unable to retire legacy Receptionist tenant link"
+            check(ordinary.edit().clear().commit()) {
+                "Unable to retire legacy Receptionist account settings"
             }
         }
     }
@@ -1718,7 +1711,6 @@ object ReceptionistApi {
         )
     }
 
-    /** Called by the persistent worker. Returns false for retryable failures. */
     /** Called by the persistent worker. Returns false only for retryable failures. */
     suspend fun retryPendingFcmUnregistration(context: Context, tenantId: String): Boolean = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
@@ -1772,9 +1764,17 @@ object ReceptionistApi {
             // Commit on every attempt. SharedPreferences updates its in-memory
             // view even when commit() fails, so equality alone is not proof that the
             // token snapshot reached disk in an earlier attempt.
-            val tokenPersisted = p.edit()
-                .putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, registeredToken)
-                .commit()
+            val tokenPersisted = synchronized(pushTokenEpochLock) {
+                // A newer logout may have replaced this record while Firebase token
+                // retrieval was suspended. Never write into a replacement epoch.
+                if (!p.getBoolean(pendingKey, false) ||
+                    p.getLong(KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId, -1L) != cleanupEpoch) {
+                    return@synchronized null
+                }
+                p.edit()
+                    .putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, registeredToken)
+                    .commit()
+            } ?: return@withLock true
             if (!tokenPersisted) {
                 Timber.e("Unable to persist FCM cleanup token; postponing DELETE")
                 return@withLock false
