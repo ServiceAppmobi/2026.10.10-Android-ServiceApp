@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Only device-bound FCM tokens and account cleanup credentials are excluded.
-         Calendar settings and booking history remain eligible for backup. -->
+    <!-- Exclude only device-local push/session credentials. Portable calendar
+         settings and booking history remain eligible for backup. -->
     <exclude domain="sharedpref" path="serviceapp_receptionist_fcm_lifecycle_prefs.xml" />
+    <exclude domain="sharedpref" path="serviceapp_notification_registration.xml" />
 </full-backup-content>
