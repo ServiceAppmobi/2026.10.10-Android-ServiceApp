@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <!-- Exclude device-local push/session credentials only. -->
+        <!-- Exclude device-local credentials and Calendar provider URIs only. -->
         <exclude domain="sharedpref" path="serviceapp_receptionist_fcm_lifecycle_prefs.xml" />
         <exclude domain="sharedpref" path="serviceapp_notification_registration.xml" />
+        <exclude domain="sharedpref" path="serviceapp_receptionist_calendar_device_prefs.xml" />
     </cloud-backup>
     <device-transfer>
-        <!-- Do not transfer device-bound push tokens or auth-session fingerprints. -->
+        <!-- Do not transfer device-bound tokens, auth fingerprints or event URIs. -->
         <exclude domain="sharedpref" path="serviceapp_receptionist_fcm_lifecycle_prefs.xml" />
         <exclude domain="sharedpref" path="serviceapp_notification_registration.xml" />
+        <exclude domain="sharedpref" path="serviceapp_receptionist_calendar_device_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>
