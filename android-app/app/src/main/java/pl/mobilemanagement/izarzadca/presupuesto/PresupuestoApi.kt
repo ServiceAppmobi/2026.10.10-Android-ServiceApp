@@ -26,22 +26,19 @@ import java.util.concurrent.TimeUnit
  * charges through) — the app never hardcodes a price.
  *
  * Contract (base = BuildConfig.BASE_URL, i.e. ".../api/"):
- *  POST Presupuesto/Prices            {country}
- *    -> {inicio:{amountMinor,currency,productId,priceId,displayAmount},
- *        completo:{...}}
  *  POST Presupuesto/CreatePaymentIntent
- *    {package:"inicio"|"completo", country, emailCompany, emailClient,
- *     document:{...}}
+ *    {plan, documentCount, country, countryCode, companyEmail, clientEmail,
+ *     documentNumber, trade, ...document fields}
  *    -> {paymentIntentId, clientSecret, customerId, ephemeralKeySecret,
- *        publishableKey, amountMinor, currency, productId, priceId,
- *        displayAmount}
+ *        publishableKey, amountMinor, currency, productId, priceId}
  *  POST Presupuesto/ConfirmPayment
- *    {paymentIntentId, package, country, emailCompany, emailClient,
- *     document:{...}}
- *    -> {paid, status, transactionId, documentSent, message}
+ *    {paymentIntentId, plan, documentCount, country, countryCode,
+ *     companyEmail, clientEmail, documentNumber, trade}
+ *    -> {paid, status, paymentIntentId, entitlementToken, ...}
  *
- * Field names are read case-insensitively (camelCase and PascalCase, plus
- * ephemeralKey as an alias) so the client tolerates the backend serializer.
+ * The shared WebService does not expose a Presupuesto/Prices endpoint. The
+ * package screen therefore shows "Precio final en Stripe" until the server
+ * returns the authoritative amount with CreatePaymentIntent.
  * The login Bearer token is sent exactly like ReceptionistApi does.
  */
 object PresupuestoApi {
@@ -107,6 +104,7 @@ object PresupuestoApi {
      * show the server-confirmed amount after CreatePaymentIntent returns it.
      * The package screen already falls back to "Precio final en Stripe".
      */
+    @Suppress("UNUSED_PARAMETER")
     suspend fun fetchPrices(context: Context, country: String): Prices =
         withContext(Dispatchers.IO) {
             Prices(inicio = null, completo = null)
