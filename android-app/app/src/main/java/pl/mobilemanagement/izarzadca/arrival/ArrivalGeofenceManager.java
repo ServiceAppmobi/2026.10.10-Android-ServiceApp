@@ -4,9 +4,9 @@ import android.Manifest;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import pl.mobilemanagement.izarzadca.BuildConfig;
 
 import androidx.core.content.ContextCompat;
 
@@ -19,7 +19,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.IOException;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -37,7 +36,6 @@ import okhttp3.Response;
 public final class ArrivalGeofenceManager {
     public static final String PREFS = "izarzadca_preference";
     public static final String CONSENT_HASH = "arrival_consent_token_hash";
-    private static final String BASE_URL = "https://api-mobile-eu.propertiesplatform.com/api/";
     private static final String GEOFENCE_ACTION = "pl.serviceapp.ARRIVAL_GEOFENCE";
     private static final String TAG = "ServiceAppArrival";
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
@@ -73,7 +71,7 @@ public final class ArrivalGeofenceManager {
     public static void start(Context context) {
         if (!hasCurrentConsent(context) || !hasLocationPermissions(context)) return;
         String token = token(context);
-        Request request = new Request.Builder().url(BASE_URL + "Provider/Arrival/Orders")
+        Request request = new Request.Builder().url(BuildConfig.BASE_URL + "Provider/Arrival/Orders")
                 .header("Authorization", token).get().build();
         HTTP.newCall(request).enqueue(new Callback() {
             @Override public void onFailure(Call call, IOException e) { android.util.Log.w(TAG, "Arrival orders sync failed", e); }
