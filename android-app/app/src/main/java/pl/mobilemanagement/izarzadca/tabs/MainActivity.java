@@ -952,7 +952,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.notif_saved_search_title))
                 .setMessage(message)
-                .setPositiveButton(R.string.order_service, (dialog, which) -> {
+                .setPositiveButton(R.string.notif_saved_search_order_action, (dialog, which) -> {
                     bottom.setSelectedItemId(R.id.request);
                     dialog.dismiss();
                 })
