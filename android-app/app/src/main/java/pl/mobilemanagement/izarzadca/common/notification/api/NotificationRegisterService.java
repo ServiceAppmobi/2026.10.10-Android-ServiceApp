@@ -27,7 +27,8 @@ public class NotificationRegisterService {
             Schedulers.from(DEVICE_REGISTRATION_EXECUTOR);
     private static final AtomicLong DEVICE_REGISTRATION_GENERATION = new AtomicLong();
     private static final Object DEVICE_REGISTRATION_LOCK = new Object();
-    private static boolean logoutPending = false;
+    private static final String REGISTRATION_PREFS = "serviceapp_notification_registration";
+    private static final String KEY_LOGOUT_PENDING = "logout_pending";
 
     private final NotificationApi notificationApi;
     private final Context context;
@@ -43,7 +44,9 @@ public class NotificationRegisterService {
             // An explicit authenticated app registration starts/continues a session.
             // Logout blocks background token-refresh registrations until the next
             // explicit app registration, so a late FCM callback cannot undo logout.
-            logoutPending = !isActive;
+            context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE)
+                    .edit().putBoolean(KEY_LOGOUT_PENDING, !isActive).apply();
             requestGeneration = DEVICE_REGISTRATION_GENERATION.incrementAndGet();
         }
         enqueueRegistration(isActive, func, requestGeneration);
@@ -53,6 +56,9 @@ public class NotificationRegisterService {
     public void registerFromTokenRefresh() {
         final long requestGeneration;
         synchronized (DEVICE_REGISTRATION_LOCK) {
+            boolean logoutPending = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE)
+                    .getBoolean(KEY_LOGOUT_PENDING, false);
             if (logoutPending) {
                 Timber.d("Skipping FCM token refresh registration while logout is pending");
                 return;
