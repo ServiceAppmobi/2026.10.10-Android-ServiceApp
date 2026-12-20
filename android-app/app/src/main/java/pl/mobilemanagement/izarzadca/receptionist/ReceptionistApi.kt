@@ -1742,8 +1742,7 @@ object ReceptionistApi {
                 ?.takeIf { it.isNotBlank() }
             if (tenantKey == null) {
                 Timber.w("Retiring unusable FCM cleanup record without tenant credentials")
-                clearFcmCleanupRecord(appContext, tenantId, cleanupEpoch)
-                return@withLock true
+                return@withLock clearFcmCleanupRecord(appContext, tenantId, cleanupEpoch)
             }
 
             val currentEpoch = synchronized(pushTokenEpochLock) {
@@ -1809,8 +1808,7 @@ object ReceptionistApi {
                             // cannot repair it. In particular, HTTP 405 confirms that the
                             // current API contract does not expose this DELETE route.
                             Timber.w("Stopping FCM cleanup retries after terminal HTTP %s", response.code)
-                            clearFcmCleanupRecord(appContext, tenantId, cleanupEpoch)
-                            return@withLock true
+                            return@withLock clearFcmCleanupRecord(appContext, tenantId, cleanupEpoch)
                         }
                         else -> return@withLock false
                     }
@@ -1821,7 +1819,6 @@ object ReceptionistApi {
                 // be able to revive the logged-out tenant; link() clears the marker
                 // only when a new authenticated link is established.
                 clearFcmCleanupRecord(appContext, tenantId, cleanupEpoch)
-                true
             } catch (_: Exception) {
                 false
             }
@@ -1840,13 +1837,28 @@ object ReceptionistApi {
                 )) {
                 return@synchronized true
             }
-            lifecycle.edit()
+            val apiKey = lifecycle.getString(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId, null)
+            val bearer = lifecycle.getString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, null)
+            val token = lifecycle.getString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, null)
+            val retired = lifecycle.edit()
                 .remove(pendingKey)
                 .remove(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId)
                 .remove(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId)
                 .remove(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId)
                 .remove(epochKey)
                 .commit()
+            if (!retired) {
+                // SharedPreferences can update memory even when commit() fails.
+                // Restore the exact record in memory so WorkManager can retry.
+                lifecycle.edit()
+                    .putBoolean(pendingKey, true)
+                    .putString(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId, apiKey)
+                    .putString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, bearer)
+                    .putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, token)
+                    .putLong(epochKey, expectedEpoch)
+                    .apply()
+            }
+            retired
         }
 
 }
