@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Exclude device-local FCM/session credentials and calendar event URIs.
-         Portable calendar settings and stable booking IDs remain backed up. -->
+    <!-- Exclude the old mixed file plus device-only credentials and Calendar URIs.
+         Portable Receptionist settings and stable booking IDs live in the new file. -->
+    <exclude domain="sharedpref" path="serviceapp_receptionist_prefs.xml" />
     <exclude domain="sharedpref" path="serviceapp_receptionist_fcm_lifecycle_prefs.xml" />
     <exclude domain="sharedpref" path="serviceapp_notification_registration.xml" />
     <exclude domain="sharedpref" path="serviceapp_receptionist_calendar_device_prefs.xml" />
