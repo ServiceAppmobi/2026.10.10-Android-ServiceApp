@@ -154,7 +154,12 @@ public class ServiceAppCalendarReminderReceiver extends BroadcastReceiver {
             if (json == null) continue;
             try {
                 JSONObject event = new JSONObject(json);
-                schedule(context, event.optString("title"), event.optString("notes"), event.optLong("start"), id);
+                long start = event.optLong("start");
+                if (start <= System.currentTimeMillis()) {
+                    removeSavedEvent(context, id);
+                } else {
+                    schedule(context, event.optString("title"), event.optString("notes"), start, id);
+                }
             } catch (Exception ignored) {
                 removeSavedEvent(context, id);
             }
