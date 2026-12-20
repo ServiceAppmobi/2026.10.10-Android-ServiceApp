@@ -38,6 +38,54 @@ public class NotificationRegisterService {
         this.context = context;
     }
 
+    /**
+     * Register only for a genuinely authenticated session. Recreated activities
+     * carry the same access-token fingerprint and must not clear a pending logout.
+     * A new login with a different token is allowed to start a new registration epoch.
+     */
+    public void registerAuthenticatedSession(String accessToken, Action0 action) {
+        if (accessToken == null || accessToken.trim().isEmpty()) {
+            Timber.w("Skipping FCM registration without an authenticated access token");
+            return;
+        }
+
+        final String fingerprint = fingerprint(accessToken);
+        final long requestGeneration;
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            android.content.SharedPreferences preferences = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
+            boolean logoutPending = preferences.getBoolean(KEY_LOGOUT_PENDING, false);
+            String previousFingerprint = preferences.getString(KEY_ACTIVE_SESSION_FINGERPRINT, null);
+
+            // A missing fingerprint is treated conservatively: never let an
+            // activity recreation reactivate a device while logout is pending.
+            if (logoutPending && (previousFingerprint == null || previousFingerprint.equals(fingerprint))) {
+                Timber.d("Skipping FCM registration while the same session is logging out");
+                return;
+            }
+
+            preferences.edit()
+                    .putBoolean(KEY_LOGOUT_PENDING, false)
+                    .putString(KEY_ACTIVE_SESSION_FINGERPRINT, fingerprint)
+                    .apply();
+            requestGeneration = DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+        }
+        enqueueRegistration(true, action, requestGeneration);
+    }
+
+    private String fingerprint(String token) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(StandardCharsets.UTF_8));
+            StringBuilder result = new StringBuilder(digest.length * 2);
+            for (byte value : digest) result.append(String.format(java.util.Locale.US, "%02x", value));
+            return result.toString();
+        } catch (Exception error) {
+            // SHA-256 is required by Android; fail closed if the provider is unavailable.
+            throw new IllegalStateException("Unable to fingerprint authenticated session", error);
+        }
+    }
+
     public void registerUserDeviceToPushNotification(boolean isActive, Action0 func) {
         final long requestGeneration;
         synchronized (DEVICE_REGISTRATION_LOCK) {
