@@ -869,6 +869,9 @@ object ReceptionistApi {
         baseUrl: String = PRODUCTION_BASE_URL,
         isNewAuthenticatedSession: Boolean = true
     ) {
+        // Complete any legacy logout migration before replacing the active tenant.
+        // A failed durable migration must prevent this link from overwriting the old link.
+        migrateLegacyPendingFcmUnregistrations(context)
         // Serialize tenant replacement with logout snapshotting. A recovery that
         // belongs to the same session never clears the logout tombstone.
         synchronized(sessionLifecycleLock) {
@@ -1664,9 +1667,12 @@ object ReceptionistApi {
                 check(editor.commit()) {
                     "Unable to durably migrate legacy Receptionist logout state"
                 }
-            } else if (!lifecycle.getBoolean(KEY_ACTIVE_LINK_INVALIDATED, false)) {
-                check(lifecycle.edit().putBoolean(KEY_ACTIVE_LINK_INVALIDATED, true).commit()) {
-                    "Unable to invalidate migrated Receptionist tenant link"
+            } else {
+                val editor = lifecycle.edit()
+                    .putBoolean(KEY_ACTIVE_LINK_INVALIDATED, true)
+                if (!alreadyMigrated) editor.putLong(migratedEpochKey, epoch)
+                check(editor.commit()) {
+                    "Unable to finalize legacy Receptionist logout migration"
                 }
             }
 
