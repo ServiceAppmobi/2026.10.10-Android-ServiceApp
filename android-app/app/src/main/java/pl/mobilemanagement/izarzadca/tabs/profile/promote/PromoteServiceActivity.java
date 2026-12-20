@@ -354,6 +354,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         if (campaignId == null || campaignId.isEmpty()) return;
         String id = campaignId;
         campaignId = null;
+        checkoutKey = UUID.randomUUID().toString();
         promotionApi.cancelPromotionCampaign(id)
                 .compose(Rx.applySchedulers())
                 .subscribe(json -> { }, error -> { });
