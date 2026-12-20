@@ -86,7 +86,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 selectedRecipients = Integer.parseInt(selected);
                 refreshQuote();
             } catch (NumberFormatException ignored) {
-                showMessage(getString(R.string.default_error_message));
+                showMessage(getString(R.string.promotion_error_generic));
             }
         });
 
@@ -116,7 +116,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                         loadAudience();
                     }
                 }, error -> {
-                    showMessage(getString(R.string.default_error_message));
+                    showMessage(getString(R.string.promotion_error_generic));
                     updatePayButton();
                 });
     }
@@ -132,7 +132,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     String currency = stringValue(json, "currency");
                     if (!currency.isEmpty()) quoteCurrency = currency.toLowerCase(Locale.ROOT);
                     refreshRecipientOptions();
-                }, error -> showMessage(getString(R.string.default_error_message)));
+                }, error -> showMessage(getString(R.string.promotion_error_generic)));
     }
 
     private void loadAudience() {
@@ -150,7 +150,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     audienceCount = 0;
                     binding.countOfPotentialCustomers.setText("0");
                     updatePayButton();
-                    showMessage(getString(R.string.default_error_message));
+                    showMessage(getString(R.string.promotion_error_generic));
                 });
     }
 
@@ -211,13 +211,13 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     quoteValid = false;
                     binding.totalPriceText.setText("—");
                     updatePayButton();
-                    showMessage(getString(R.string.default_error_message));
+                    showMessage(getString(R.string.promotion_error_generic));
                 });
     }
 
     private void startCheckout() {
         if (!quoteValid || services.isEmpty() || selectedRecipients < effectiveMinimumRecipients()) {
-            showMessage(getString(R.string.default_error_message));
+            showMessage(getString(R.string.promotion_error_generic));
             return;
         }
         ServiceModel selected = null;
@@ -243,7 +243,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 .subscribe(json -> handleCheckout(json), error -> {
                     checkoutKey = UUID.randomUUID().toString();
                     updatePayButton();
-                    showMessage(getString(R.string.default_error_message));
+                    showMessage(getString(R.string.promotion_error_generic));
                 });
     }
 
@@ -265,7 +265,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         }
         if (paymentIntentClientSecret == null || paymentIntentClientSecret.isEmpty()) {
             updatePayButton();
-            showMessage(getString(R.string.default_error_message));
+            showMessage(getString(R.string.promotion_error_generic));
             return;
         }
         String publishableKey = stringValue(json, "publishableKey", "stripePublishableKey");
@@ -287,7 +287,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
             verifyCampaign();
         } else if (result instanceof PaymentSheetResult.Failed) {
             cancelCampaign();
-            showMessage(getString(R.string.default_error_message));
+            showMessage(getString(R.string.promotion_error_generic));
         } else {
             cancelCampaign();
         }
@@ -295,7 +295,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
     private void verifyCampaign() {
         if (campaignId == null || campaignId.isEmpty()) {
-            showMessage(getString(R.string.default_error_message));
+            showMessage(getString(R.string.promotion_error_generic));
             return;
         }
         verifySubscription = promotionApi.verifyPromotionCampaign(campaignId)
@@ -304,7 +304,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     campaignId = null;
                     showMessage("Promocja została potwierdzona.");
                     finish();
-                }, error -> showMessage(getString(R.string.default_error_message)));
+                }, error -> showMessage(getString(R.string.promotion_error_generic)));
     }
 
     private void cancelCampaign() {
