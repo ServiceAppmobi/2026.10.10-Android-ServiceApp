@@ -1469,10 +1469,14 @@ object ReceptionistApi {
                     .post(jsonBody(body)).build()
             }.use { response ->
                 if (!response.isSuccessful) throw httpError(response)
-                // Persist only the exact token confirmed by the server.
-                prefs(context).edit()
-                    .putString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, fcmToken)
-                    .apply()
+                // Serialize this write with clearOnLogout(). If logout snapshots
+                // preferences before this POST completes, the confirmed token must
+                // still be retained for the queued DELETE (which waits on this mutex).
+                synchronized(sessionLifecycleLock) {
+                    prefs(context).edit()
+                        .putString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, fcmToken)
+                        .apply()
+                }
             }
         }
     }
