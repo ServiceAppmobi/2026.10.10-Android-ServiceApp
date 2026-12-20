@@ -281,7 +281,8 @@ object ReceptionistApi {
         }
         provisionInternal(
             context, userId = null, businessName = null, ownerName = null, phone = null,
-            expectedSessionGeneration = expectedSessionGeneration
+            expectedSessionGeneration = expectedSessionGeneration,
+            isSessionRecovery = true
         )
         val newTid = synchronized(sessionLifecycleLock) {
             if (currentSessionGeneration(context) != expectedSessionGeneration) {
@@ -827,13 +828,18 @@ object ReceptionistApi {
     fun isPushEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_PUSH, true)
     fun setPushEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean(KEY_PUSH, enabled).apply() }
 
-    fun link(context: Context, tenantId: String, apiKey: String, baseUrl: String = PRODUCTION_BASE_URL) {
-        // A new tenant link, or a relink after logout, advances the epoch.
-        // Same-tenant 401 recovery is not a new login and must not cancel an
-        // in-flight registration or make the pending logout DELETE look stale.
-        synchronized(pushTokenEpochLock) {
-            val sameActiveTenant = getTenantId(context) == tenantId
-            if (!sameActiveTenant || isFcmLogoutPending(context, tenantId)) {
+    fun link(
+        context: Context,
+        tenantId: String,
+        apiKey: String,
+        baseUrl: String = PRODUCTION_BASE_URL,
+        isNewAuthenticatedSession: Boolean = true
+    ) {
+        // Only a new authenticated session may advance the epoch or clear the
+        // logout tombstone. Same-session 401 recovery must leave lifecycle state
+        // untouched so it cannot cancel a queued logout DELETE.
+        if (isNewAuthenticatedSession) {
+            synchronized(pushTokenEpochLock) {
                 bumpPushTokenEpoch(context, tenantId)
             }
         }
@@ -844,10 +850,11 @@ object ReceptionistApi {
             // Demo-purge stays: it is permanent once a paid plan was active.
             editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_CONFIG)
         }
-        // Explicit tenant linking marks a new authenticated session. It clears
-        // the active logout tombstone; the immutable cleanup record is retained
-        // until its worker notices the newer epoch and safely retires it.
-        editor.remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
+        // Only an explicit new authenticated session clears the logout tombstone.
+        // Recovery for the same session must not revive a tenant being logged out.
+        if (isNewAuthenticatedSession) {
+            editor.remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
+        }
         editor
             .putString(KEY_TENANT_ID, tenantId)
             .putString(KEY_API_KEY, apiKey)
@@ -982,7 +989,8 @@ object ReceptionistApi {
         businessName: String?,
         ownerName: String?,
         phone: String?,
-        expectedSessionGeneration: Long = currentSessionGeneration(context)
+        expectedSessionGeneration: Long = currentSessionGeneration(context),
+        isSessionRecovery: Boolean = false
     ): TenantInfo {
         synchronized(sessionLifecycleLock) {
             if (currentSessionGeneration(context) != expectedSessionGeneration) {
@@ -1007,7 +1015,8 @@ object ReceptionistApi {
                 context, body, token = null,
                 includeAppApiKey = true,
                 tenantApiKey = storedApiKey,
-                expectedSessionGeneration = expectedSessionGeneration
+                expectedSessionGeneration = expectedSessionGeneration,
+                isNewAuthenticatedSession = !isSessionRecovery
             )
         }
         val deviceId = deviceOwnerId(context)
@@ -1020,7 +1029,8 @@ object ReceptionistApi {
                 context, body, token,
                 includeAppApiKey = false,
                 tenantApiKey = storedApiKey,
-                expectedSessionGeneration = expectedSessionGeneration
+                expectedSessionGeneration = expectedSessionGeneration,
+                isNewAuthenticatedSession = !isSessionRecovery
             )
         } catch (e: HttpException) {
             if (e.code != 401 || e.errorCode != "tenant_recovery_requires_login") throw e
@@ -1037,7 +1047,8 @@ object ReceptionistApi {
                     context, retryBody, token,
                     includeAppApiKey = false,
                     tenantApiKey = storedApiKey,
-                    expectedSessionGeneration = expectedSessionGeneration
+                    expectedSessionGeneration = expectedSessionGeneration,
+                isNewAuthenticatedSession = !isSessionRecovery
                 )
             } catch (retryError: HttpException) {
                 if (retryError.code != 400) throw retryError
@@ -1045,7 +1056,8 @@ object ReceptionistApi {
                     context, baseBody, token,
                     includeAppApiKey = false,
                     tenantApiKey = storedApiKey,
-                    expectedSessionGeneration = expectedSessionGeneration
+                    expectedSessionGeneration = expectedSessionGeneration,
+                isNewAuthenticatedSession = !isSessionRecovery
                 )
             }
         }
@@ -1065,7 +1077,8 @@ object ReceptionistApi {
         token: String?,
         includeAppApiKey: Boolean,
         tenantApiKey: String?,
-        expectedSessionGeneration: Long
+        expectedSessionGeneration: Long,
+        isNewAuthenticatedSession: Boolean = true
     ): TenantInfo {
         val reqBuilder = Request.Builder()
             .url("${getBaseUrl(context)}/api/tenants/provision")
@@ -1083,7 +1096,10 @@ object ReceptionistApi {
                     throw IllegalStateException("Login session ended during tenant provisioning.")
                 }
                 if (!info.apiKey.isNullOrBlank()) {
-                    link(context, info.id, info.apiKey, getBaseUrl(context))
+                    link(
+                        context, info.id, info.apiKey, getBaseUrl(context),
+                        isNewAuthenticatedSession = isNewAuthenticatedSession
+                    )
                 }
                 info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
                     prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
@@ -1527,20 +1543,26 @@ object ReceptionistApi {
             .getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, null)
             ?.takeIf { it.isNotBlank() }
 
-        synchronized(pushTokenEpochLock) {
-            val next = bumpPushTokenEpoch(appContext, tenantId)
-            prefs(appContext).edit()
-                .putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true)
-                .putBoolean(KEY_FCM_CLEANUP_PENDING_PREFIX + tenantId, true)
-                .putString(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId, tenantKey)
-                .putString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, bearer)
-                .putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, registeredToken)
-                .putLong(KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId, next)
-                // Synchronous persistence is intentional: logout may kill this process
-                // immediately. App startup scans this record and re-enqueues the worker.
-                .commit()
-                .also { persisted -> check(persisted) { "Unable to persist FCM cleanup record" } }
-            next
+        synchronized(sessionLifecycleLock) {
+            // Invalidate any in-flight 401 recovery before persisting/scheduling
+            // cleanup. Recovery checks this generation before it can relink the tenant.
+            synchronized(pushTokenEpochLock) {
+                val preferences = prefs(appContext)
+                val nextEpoch = currentPushTokenEpoch(appContext, tenantId) + 1L
+                val nextSessionGeneration = currentSessionGeneration(appContext) + 1L
+                val persisted = preferences.edit()
+                    .putLong(KEY_FCM_EPOCH_PREFIX + tenantId, nextEpoch)
+                    .putLong(KEY_SESSION_GENERATION, nextSessionGeneration)
+                    .putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true)
+                    .putBoolean(KEY_FCM_CLEANUP_PENDING_PREFIX + tenantId, true)
+                    .putString(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId, tenantKey)
+                    .putString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, bearer)
+                    .putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, registeredToken)
+                    .putLong(KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId, nextEpoch)
+                    // Both session invalidation and cleanup credentials become durable together.
+                    .commit()
+                check(persisted) { "Unable to persist FCM cleanup and logout generation" }
+            }
         }
         schedulePendingFcmUnregistration(appContext, tenantId)
     }
