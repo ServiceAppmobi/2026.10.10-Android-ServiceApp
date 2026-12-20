@@ -1521,7 +1521,7 @@ object ReceptionistApi {
             .getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, null)
             ?.takeIf { it.isNotBlank() }
 
-        val epoch = synchronized(pushTokenEpochLock) {
+        synchronized(pushTokenEpochLock) {
             val next = bumpPushTokenEpoch(appContext, tenantId)
             prefs(appContext).edit()
                 .putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true)
