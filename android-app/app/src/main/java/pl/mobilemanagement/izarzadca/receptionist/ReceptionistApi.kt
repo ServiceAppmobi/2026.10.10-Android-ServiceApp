@@ -29,6 +29,7 @@ import java.io.IOException
 import java.net.URI
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
+import timber.log.Timber
 
 /**
  * Unified Android client for the ServiceApp AI Receptionist backend hosted inside the
