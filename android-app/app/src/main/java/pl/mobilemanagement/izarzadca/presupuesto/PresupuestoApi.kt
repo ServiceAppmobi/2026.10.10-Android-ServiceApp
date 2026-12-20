@@ -102,13 +102,14 @@ object PresupuestoApi {
         }
     }
 
+    /**
+     * The shared WebService has no Presupuesto/Prices endpoint. Match iOS:
+     * show the server-confirmed amount after CreatePaymentIntent returns it.
+     * The package screen already falls back to "Precio final en Stripe".
+     */
     suspend fun fetchPrices(context: Context, country: String): Prices =
         withContext(Dispatchers.IO) {
-            val json = post(context, "Presupuesto/Prices", mapOf("country" to country))
-            Prices(
-                inicio = priceInfo(json.obj("inicio")),
-                completo = priceInfo(json.obj("completo"))
-            )
+            Prices(inicio = null, completo = null)
         }
 
     suspend fun createPaymentIntent(
