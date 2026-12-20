@@ -937,7 +937,8 @@ object ReceptionistApi {
         }
         val provisioned = provisionInternal(
             context, userId, businessName, ownerName, phone,
-            expectedSessionGeneration = expectedSessionGeneration
+            expectedSessionGeneration = expectedSessionGeneration,
+            isSessionRecovery = isLinked(context)
         )
         synchronized(sessionLifecycleLock) {
             if (currentSessionGeneration(context) != expectedSessionGeneration) {
