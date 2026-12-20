@@ -38,6 +38,8 @@ import timber.log.Timber
 object ReceptionistApi {
 
     private const val PREFS_NAME = "serviceapp_receptionist_prefs"
+    private const val FCM_PREFS_NAME = "serviceapp_receptionist_fcm_lifecycle_prefs"
+    private const val KEY_FCM_MIGRATED_EPOCH_PREFIX = "fcm_cleanup_migrated_epoch_"
     private const val KEY_TENANT_ID = "tenant_id"
     private const val KEY_API_KEY = "api_key"
     private const val KEY_BASE_URL = "base_url"
@@ -588,6 +590,43 @@ object ReceptionistApi {
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val fcmPrefsMigrationLock = Any()
+
+    /**
+     * Keep device-bound FCM credentials and logout work out of the portable
+     * Receptionist preferences so backup/restore can retain calendar history
+     * and ordinary user settings without copying device tokens or credentials.
+     * Migrate old keys durably before removing them from the legacy file.
+     */
+    private fun fcmPrefs(context: Context): SharedPreferences {
+        val app = context.applicationContext
+        val target = app.getSharedPreferences(FCM_PREFS_NAME, Context.MODE_PRIVATE)
+        synchronized(fcmPrefsMigrationLock) {
+            val legacy = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val oldValues = legacy.all.filter { (key, _) ->
+                key.startsWith("fcm_") || key == KEY_SESSION_GENERATION
+            }
+            if (oldValues.isNotEmpty()) {
+                val editor = target.edit()
+                oldValues.forEach { (key, value) ->
+                    when (value) {
+                        is String -> editor.putString(key, value)
+                        is Boolean -> editor.putBoolean(key, value)
+                        is Int -> editor.putInt(key, value)
+                        is Long -> editor.putLong(key, value)
+                        is Float -> editor.putFloat(key, value)
+                        is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+                    }
+                }
+                check(editor.commit()) { "Unable to migrate Receptionist FCM lifecycle preferences" }
+                val removeLegacy = legacy.edit()
+                oldValues.keys.forEach { removeLegacy.remove(it) }
+                check(removeLegacy.commit()) { "Unable to retire legacy Receptionist FCM preferences" }
+            }
+        }
+        return target
+    }
 
     fun isLinked(context: Context): Boolean {
         val p = prefs(context)
