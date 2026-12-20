@@ -9,6 +9,7 @@ import com.google.firebase.messaging.FirebaseMessaging;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 import pl.mobilemanagement.izarzadca.tabs.MainActivity;
@@ -25,6 +26,8 @@ public class NotificationRegisterService {
     private static final Scheduler DEVICE_REGISTRATION_SCHEDULER =
             Schedulers.from(DEVICE_REGISTRATION_EXECUTOR);
     private static final AtomicLong DEVICE_REGISTRATION_GENERATION = new AtomicLong();
+    private static final Object DEVICE_REGISTRATION_LOCK = new Object();
+    private static boolean logoutPending = false;
 
     private final NotificationApi notificationApi;
     private final Context context;
@@ -35,15 +38,47 @@ public class NotificationRegisterService {
     }
 
     public void registerUserDeviceToPushNotification(boolean isActive, Action0 func) {
-        // A newer login/logout request supersedes callbacks that have not yet
-        // reached the API. Requests already in flight are serialized so the
-        // final server state follows the order of the latest user action.
-        final long requestGeneration = DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+        final long requestGeneration;
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            // An explicit authenticated app registration starts/continues a session.
+            // Logout blocks background token-refresh registrations until the next
+            // explicit app registration, so a late FCM callback cannot undo logout.
+            logoutPending = !isActive;
+            requestGeneration = DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+        }
+        enqueueRegistration(isActive, func, requestGeneration);
+    }
+
+    /** Called only by Firebase token refresh while the app may be backgrounded. */
+    public void registerFromTokenRefresh() {
+        final long requestGeneration;
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            if (logoutPending) {
+                Timber.d("Skipping FCM token refresh registration while logout is pending");
+                return;
+            }
+            requestGeneration = DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+        }
+        enqueueRegistration(true, null, requestGeneration);
+    }
+
+    private void enqueueRegistration(boolean isActive, Action0 func, long requestGeneration) {
+        final AtomicBoolean actionInvoked = new AtomicBoolean(false);
+        Action0 completeAction = () -> {
+            if (func != null && actionInvoked.compareAndSet(false, true)
+                    && DEVICE_REGISTRATION_GENERATION.get() == requestGeneration) {
+                func.call();
+            }
+        };
+
         FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
             if (!task.isSuccessful()) {
                 if (task.getException() != null) {
                     Timber.e(task.getException(), "FCM token retrieval failed");
                 }
+                // Do not trap the user on the logout screen if Firebase cannot
+                // provide a token. The tenant cleanup still runs from LogoutService.
+                if (!isActive) completeAction.run();
                 return;
             }
             if (DEVICE_REGISTRATION_GENERATION.get() != requestGeneration) {
@@ -64,11 +99,12 @@ public class NotificationRegisterService {
                     .subscribeOn(DEVICE_REGISTRATION_SCHEDULER)
                     .observeOn(AndroidSchedulers.mainThread())
                     .subscribe(aVoid -> {
-                        if (func != null &&
-                                DEVICE_REGISTRATION_GENERATION.get() == requestGeneration) {
-                            func.call();
-                        }
-                    }, throwable -> Timber.e(throwable, "Device registration failed"));
+                        // Retrofit Observable<Void> normally completes without
+                        // an onNext value; completion below is the reliable signal.
+                    }, throwable -> {
+                        Timber.e(throwable, "Device registration failed");
+                        if (!isActive) completeAction.run();
+                    }, completeAction::call);
         });
     }
 
