@@ -1603,12 +1603,16 @@ object ReceptionistApi {
     /** Clear the local logout identity only after the account token is gone. */
     fun clearLogoutBearerAfterLocalTokenRemoval(context: Context) {
         if (loginToken(context) != null) return
-        val lifecycle = fcmPrefs(context)
-        val editor = lifecycle.edit()
-        lifecycle.all.keys
-            .filter { it.startsWith(KEY_FCM_LOGOUT_BEARER_PREFIX) }
-            .forEach { editor.remove(it) }
-        check(editor.commit()) { "Unable to clear completed Receptionist logout identity" }
+        synchronized(sessionLifecycleLock) {
+            synchronized(pushTokenEpochLock) {
+                val lifecycle = fcmPrefs(context)
+                val editor = lifecycle.edit()
+                lifecycle.all.keys
+                    .filter { it.startsWith(KEY_FCM_LOGOUT_BEARER_PREFIX) }
+                    .forEach { editor.remove(it) }
+                check(editor.commit()) { "Unable to clear completed Receptionist logout identity" }
+            }
+        }
     }
 
     fun hasPendingLogoutForCurrentTenant(context: Context): Boolean {
