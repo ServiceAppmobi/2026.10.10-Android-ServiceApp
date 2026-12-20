@@ -87,7 +87,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         try {
             val component = App.component
             if (component != null && component.provideTokenDataSource().hasToken()) {
-                component.provideNotificationRegisterService().register(true, null)
+                component.provideNotificationRegisterService().registerFromTokenRefresh()
             }
             // AI Receptionist has its own tenant-scoped push subscription
             // in addition to the app-wide device registration.
