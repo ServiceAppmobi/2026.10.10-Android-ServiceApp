@@ -518,4 +518,7 @@
     <string name="notif_arrival_2000_title">Your service provider is on the way</string>
     <string name="notif_arrival_2000_body">Arriving in about 5 minutes, get ready for the visit</string>
     <string name="notif_now_label">Now</string>
+    <string name="notif_prompt_body">Turn on ServiceApp notifications for new requests, arrival alerts, and order updates.</string>
+    <string name="notif_prompt_allow">Enable notifications</string>
+    <string name="notif_prompt_later">Maybe later</string>
 </resources>
