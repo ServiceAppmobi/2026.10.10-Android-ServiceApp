@@ -62,6 +62,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private String quoteCurrency = "brl";
     private String quotePriceId = "";
     private boolean paymentRequired = true;
+    private boolean paymentAvailable = true;
     private int currencyDecimals = 2;
     private boolean quoteValid;
     private String checkoutKey = UUID.randomUUID().toString();
@@ -198,14 +199,28 @@ public class PromoteServiceActivity extends AppCompatActivity {
         quoteSubscription = promotionApi.getPromotionQuote(request)
                 .compose(Rx.applySchedulers())
                 .subscribe(json -> {
-                    quoteTotalMinor = longValue(json, "totalAmountMinor", "amountCents", "amount", "0");
+                    quoteTotalMinor = longValue(json, "totalAmountMinor", "amountMinor", "amountCents", "0");
                     minimumTotalMinor = longValue(json, "minimumTotalAmountMinor", "minTotalAmountMinor", String.valueOf(minimumTotalMinor));
                     unitAmountMinor = longValue(json, "unitAmountMinor", "pricePerRecipientMinor", String.valueOf(unitAmountMinor));
                     String currency = stringValue(json, "currency");
                     if (!currency.isEmpty()) quoteCurrency = currency.toLowerCase(Locale.ROOT);
                     currencyDecimals = Math.max(0, intValue(json, "currencyDecimals", "decimals", "minorUnitDigits", String.valueOf(currencyDecimals)));
-                    quotePriceId = stringValue(json, "priceId");
-                    paymentRequired = boolValue(json, "paymentRequired", true);
+                    quotePriceId = stringValue(json, "priceId", "stripePriceId");
+                    paymentRequired = boolValue(json, "paymentRequired", quoteTotalMinor > 0);
+                    paymentAvailable = boolValue(json, "paymentAvailable", true);
+                    int quoteMin = intValue(json, "minRecipients", "minimumRecipients", "minCustomerCount", String.valueOf(minimumRecipients));
+                    minimumRecipients = Math.max(minimumRecipients, quoteMin);
+                    if (unitAmountMinor <= 0 && quoteTotalMinor > 0 && selectedRecipients > 0) {
+                        unitAmountMinor = Math.max(1, Math.round((double) quoteTotalMinor / selectedRecipients));
+                    }
+                    if (selectedRecipients < effectiveMinimumRecipients() && audienceCount >= effectiveMinimumRecipients()) {
+                        selectedRecipients = effectiveMinimumRecipients();
+                        quoteValid = false;
+                        refreshRecipientOptions();
+                        refreshQuote();
+                        return;
+                    }
+                    checkoutKey = UUID.randomUUID().toString();
                     if (quoteTotalMinor > 0 || !paymentRequired) {
                         quoteValid = true;
                         binding.totalPriceText.setText(formatAmount(quoteTotalMinor, quoteCurrency));
@@ -335,7 +350,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void updatePayButton() {
-        binding.payNowButton.setEnabled(quoteValid && audienceCount >= effectiveMinimumRecipients()
+        binding.payNowButton.setEnabled(quoteValid && (!paymentRequired || paymentAvailable) && audienceCount >= effectiveMinimumRecipients()
                 && selectedRecipients >= effectiveMinimumRecipients() && !services.isEmpty());
     }
 
