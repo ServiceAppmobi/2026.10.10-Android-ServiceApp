@@ -60,7 +60,14 @@ object ReceptionistApi {
     private const val KEY_FCM_EPOCH_PREFIX = "fcm_registration_epoch_"
     private const val KEY_FCM_LOGOUT_PENDING_PREFIX = "fcm_logout_pending_"
     private const val KEY_FCM_REGISTERED_TOKEN_PREFIX = "fcm_registered_token_"
+    // Cleanup records are isolated from the active tenant link and survive account changes.
+    private const val KEY_FCM_CLEANUP_PENDING_PREFIX = "fcm_cleanup_pending_"
+    private const val KEY_FCM_CLEANUP_API_KEY_PREFIX = "fcm_cleanup_api_key_"
+    private const val KEY_FCM_CLEANUP_BEARER_PREFIX = "fcm_cleanup_bearer_"
+    private const val KEY_FCM_CLEANUP_TOKEN_PREFIX = "fcm_cleanup_token_"
+    private const val KEY_FCM_CLEANUP_EPOCH_PREFIX = "fcm_cleanup_epoch_"
     private const val FCM_UNREGISTER_WORK_PREFIX = "serviceapp_fcm_unregister_"
+    private const val FCM_UNREGISTER_TENANT_INPUT = "tenant_id"
     private const val KEY_SESSION_GENERATION = "auth_session_generation"
 
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
@@ -621,17 +628,17 @@ object ReceptionistApi {
         synchronized(sessionLifecycleLock) {
             val preferences = prefs(context)
             val nextSessionGeneration = preferences.getLong(KEY_SESSION_GENERATION, 0L) + 1L
-            // Keep the last confirmed tenant token until the queued remote
-            // unregister completes. Clearing it here races the asynchronous
-            // DELETE request and can leave a logged-out device subscribed.
-            val pendingTenantId = preferences.getString(KEY_TENANT_ID, null)
-            val keepTenantCredentials = !pendingTenantId.isNullOrBlank() &&
-                preferences.getBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + pendingTenantId, false)
+            // Preserve only immutable cleanup records. The active tenant link and
+            // its credentials are always cleared so another account cannot inherit them.
             val pushLifecycleState = preferences.all.filterKeys { key ->
                 key.startsWith(KEY_FCM_EPOCH_PREFIX) ||
                     key.startsWith(KEY_FCM_LOGOUT_PENDING_PREFIX) ||
                     key.startsWith(KEY_FCM_REGISTERED_TOKEN_PREFIX) ||
-                    (keepTenantCredentials && (key == KEY_TENANT_ID || key == KEY_API_KEY))
+                    key.startsWith(KEY_FCM_CLEANUP_PENDING_PREFIX) ||
+                    key.startsWith(KEY_FCM_CLEANUP_API_KEY_PREFIX) ||
+                    key.startsWith(KEY_FCM_CLEANUP_BEARER_PREFIX) ||
+                    key.startsWith(KEY_FCM_CLEANUP_TOKEN_PREFIX) ||
+                    key.startsWith(KEY_FCM_CLEANUP_EPOCH_PREFIX)
             }
             val editor = preferences.edit().clear()
                 .putLong(KEY_SESSION_GENERATION, nextSessionGeneration)
@@ -820,6 +827,12 @@ object ReceptionistApi {
     fun setPushEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean(KEY_PUSH, enabled).apply() }
 
     fun link(context: Context, tenantId: String, apiKey: String, baseUrl: String = PRODUCTION_BASE_URL) {
+        // A fresh authenticated link advances the epoch. Any older queued cleanup
+        // for this tenant will then self-cancel before issuing DELETE; if DELETE is
+        // already in flight, token registration waits on tenantPushTokenMutex.
+        synchronized(pushTokenEpochLock) {
+            bumpPushTokenEpoch(context, tenantId)
+        }
         val editor = prefs(context).edit()
         if (getTenantId(context) != tenantId) {
             // A different/new login tenant (including the same tenant after logout):
@@ -828,7 +841,8 @@ object ReceptionistApi {
             editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_CONFIG)
         }
         // Explicit tenant linking marks a new authenticated session. It clears
-        // a logout tombstone left by the previous session for this tenant.
+        // the active logout tombstone; the immutable cleanup record is retained
+        // until its worker notices the newer epoch and safely retires it.
         editor.remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
         editor
             .putString(KEY_TENANT_ID, tenantId)
@@ -1501,29 +1515,45 @@ object ReceptionistApi {
     fun unregisterCurrentFcmToken(context: Context) {
         val appContext = context.applicationContext
         val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
-        if (getApiKey(appContext).isNullOrBlank()) return
+        val tenantKey = getApiKey(appContext)?.takeIf { it.isNotBlank() } ?: return
+        val bearer = loginToken(appContext)
+        val registeredToken = prefs(appContext)
+            .getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, null)
+            ?.takeIf { it.isNotBlank() }
 
-        synchronized(pushTokenEpochLock) {
-            bumpPushTokenEpoch(appContext, tenantId)
-            // Persist the logout intent before local tenant state is cleared.
-            // WorkManager will retry the DELETE after process death or loss of network.
+        val epoch = synchronized(pushTokenEpochLock) {
+            val next = bumpPushTokenEpoch(appContext, tenantId)
             prefs(appContext).edit()
                 .putBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, true)
+                .putBoolean(KEY_FCM_CLEANUP_PENDING_PREFIX + tenantId, true)
+                .putString(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId, tenantKey)
+                .putString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, bearer)
+                .putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, registeredToken)
+                .putLong(KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId, next)
                 .apply()
+            next
         }
-        schedulePendingFcmUnregistration(appContext)
+        schedulePendingFcmUnregistration(appContext, tenantId)
     }
 
-    /** Enqueue/re-enqueue cleanup even when the user is already logged out. */
+    /** Enqueue cleanup from its isolated record, even after the active link is cleared. */
     fun schedulePendingFcmUnregistration(context: Context) {
         val appContext = context.applicationContext
-        val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return
-        if (!isFcmLogoutPending(appContext, tenantId) || getApiKey(appContext).isNullOrBlank()) return
+        val tenantIds = prefs(appContext).all.keys
+            .filter { it.startsWith(KEY_FCM_CLEANUP_PENDING_PREFIX) }
+            .map { it.removePrefix(KEY_FCM_CLEANUP_PENDING_PREFIX) }
+        tenantIds.forEach { schedulePendingFcmUnregistration(appContext, it) }
+    }
 
+    private fun schedulePendingFcmUnregistration(context: Context, tenantId: String) {
+        val appContext = context.applicationContext
+        val p = prefs(appContext)
+        if (!p.getBoolean(KEY_FCM_CLEANUP_PENDING_PREFIX + tenantId, false)) return
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
         val request = OneTimeWorkRequestBuilder<ReceptionistFcmUnregisterWorker>()
+            .setInputData(androidx.work.workDataOf(FCM_UNREGISTER_TENANT_INPUT to tenantId))
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
@@ -1535,34 +1565,43 @@ object ReceptionistApi {
     }
 
     /** Called by the persistent worker. Returns false for retryable failures. */
-    suspend fun retryPendingFcmUnregistration(context: Context): Boolean = withContext(Dispatchers.IO) {
+    suspend fun retryPendingFcmUnregistration(context: Context, tenantId: String): Boolean = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
-        val tenantId = getTenantId(appContext)?.takeIf { it.isNotBlank() } ?: return@withContext true
-        val tenantKey = getApiKey(appContext)?.takeIf { it.isNotBlank() } ?: return@withContext true
-        if (!isFcmLogoutPending(appContext, tenantId)) return@withContext true
+        val p = prefs(appContext)
+        val pendingKey = KEY_FCM_CLEANUP_PENDING_PREFIX + tenantId
+        if (!p.getBoolean(pendingKey, false)) return@withContext true
+        val tenantKey = p.getString(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId, null)
+            ?.takeIf { it.isNotBlank() } ?: return@withContext false
+        val cleanupEpoch = p.getLong(KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId, -1L)
 
         tenantPushTokenMutex.withLock {
-            if (!isFcmLogoutPending(appContext, tenantId)) return@withLock true
+            if (!p.getBoolean(pendingKey, false)) return@withLock true
+            // A newer login for this tenant owns the device now. Do not let an
+            // older worker delete its registration; retire only this old record.
+            if (currentPushTokenEpoch(appContext, tenantId) != cleanupEpoch) {
+                clearFcmCleanupRecord(appContext, tenantId)
+                return@withLock true
+            }
 
-            // The token cache was introduced after some users had already
-            // registered. For those legacy installs, try the current Firebase
-            // token instead of silently skipping the server-side removal.
-            val registeredToken = prefs(appContext)
-                .getString(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId, null)
+            // Resolve legacy installs once and persist the exact token before DELETE.
+            val registeredToken = p.getString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, null)
                 ?.takeIf { it.isNotBlank() }
                 ?: try {
                     com.google.android.gms.tasks.Tasks.await(
                         FirebaseMessaging.getInstance().token, 15, TimeUnit.SECONDS
                     ).takeIf { it.isNotBlank() }
-                } catch (_: Exception) {
-                    null
-                } ?: return@withLock false
+                } catch (_: Exception) { null } ?: return@withLock false
+            if (p.getString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, null) != registeredToken) {
+                p.edit().putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, registeredToken).commit()
+            }
 
             val body = gson.toJson(mapOf("token" to registeredToken, "platform" to "android"))
+            val bearer = p.getString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, null)
             val request = Request.Builder()
                 .url("$PRODUCTION_BASE_URL/api/tenants/$tenantId/push-token")
                 .header("Api-Key", APP_API_KEY)
                 .header("x-api-key", tenantKey)
+                .apply { bearer?.takeIf { it.isNotBlank() }?.let { header("Authorization", "Bearer $it") } }
                 .delete(jsonBody(body))
                 .build()
 
@@ -1570,17 +1609,29 @@ object ReceptionistApi {
                 httpClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful && response.code != 404) return@withLock false
                 }
-                prefs(appContext).edit()
-                    .remove(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId)
-                    .remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
-                    .remove(KEY_TENANT_ID)
-                    .remove(KEY_API_KEY)
-                    .apply()
+                // Finalize only the same cleanup generation. Never clear a newer
+                // active tenant link or a newer logout for this account.
+                synchronized(pushTokenEpochLock) {
+                    if (p.getLong(KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId, -1L) == cleanupEpoch &&
+                        currentPushTokenEpoch(appContext, tenantId) == cleanupEpoch) {
+                        clearFcmCleanupRecord(appContext, tenantId)
+                        p.edit().remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
+                            .remove(KEY_FCM_REGISTERED_TOKEN_PREFIX + tenantId).apply()
+                    }
+                }
                 true
-            } catch (_: Exception) {
-                false
-            }
+            } catch (_: Exception) { false }
         }
+    }
+
+    private fun clearFcmCleanupRecord(context: Context, tenantId: String) {
+        prefs(context).edit()
+            .remove(KEY_FCM_CLEANUP_PENDING_PREFIX + tenantId)
+            .remove(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId)
+            .remove(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId)
+            .remove(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId)
+            .remove(KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId)
+            .apply()
     }
 
 }
