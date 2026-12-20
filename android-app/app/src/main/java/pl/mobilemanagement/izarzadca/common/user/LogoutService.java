@@ -4,6 +4,7 @@ import android.content.Context;
 
 import pl.mobilemanagement.izarzadca.common.user.profile.UserProfileDataSource;
 import pl.mobilemanagement.izarzadca.receptionist.ReceptionistApi;
+import pl.mobilemanagement.izarzadca.common.notification.api.NotificationRegisterService;
 import pl.mobilemanagement.izarzadca.common.user.token.TokenDataSource;
 import rx.Completable;
 
@@ -21,6 +22,8 @@ public class LogoutService {
     public void clearPersonalData() {
         // Capture tenant credentials and start best-effort token removal before
         // local credentials are wiped. The request runs independently of logout.
+        // Stop delayed Firebase refresh callbacks before clearing account credentials.
+        NotificationRegisterService.markLogoutPending(context);
         ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context);
         tokenDataSource.clear();
         userDataSource.clear();
