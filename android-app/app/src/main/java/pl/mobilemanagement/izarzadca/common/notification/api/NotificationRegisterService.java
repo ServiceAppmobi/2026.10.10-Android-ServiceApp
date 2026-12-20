@@ -84,7 +84,7 @@ public class NotificationRegisterService {
                 }
                 // Do not trap the user on the logout screen if Firebase cannot
                 // provide a token. The tenant cleanup still runs from LogoutService.
-                if (!isActive) completeAction.run();
+                if (!isActive) completeAction.call();
                 return;
             }
             if (DEVICE_REGISTRATION_GENERATION.get() != requestGeneration) {
@@ -109,7 +109,7 @@ public class NotificationRegisterService {
                         // an onNext value; completion below is the reliable signal.
                     }, throwable -> {
                         Timber.e(throwable, "Device registration failed");
-                        if (!isActive) completeAction.run();
+                        if (!isActive) completeAction.call();
                     }, completeAction::call);
         });
     }
