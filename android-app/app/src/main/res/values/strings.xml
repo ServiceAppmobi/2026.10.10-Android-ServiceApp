@@ -514,7 +514,7 @@
     <string name="notif_calendar_title">Service visit reminder</string>
     <string name="notif_whatsapp_title">Invite your friends to ServiceApp</string>
     <string name="notif_arrival_200_title">Your service provider is at your door.</string>
-    <string name="notif_arrival_200_body">No waiting. They're here!</string>
+    <string name="notif_arrival_200_body">No waiting. Your provider is here!</string>
     <string name="notif_arrival_2000_title">Your service provider is on the way</string>
     <string name="notif_arrival_2000_body">Arriving in about 5 minutes, get ready for the visit</string>
     <string name="notif_now_label">Now</string>
