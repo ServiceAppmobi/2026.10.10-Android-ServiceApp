@@ -22,6 +22,7 @@ import javax.inject.Inject;
 
 import pl.mobilemanagement.izarzadca.App;
 import pl.mobilemanagement.izarzadca.common.model.api.OrderId;
+import pl.mobilemanagement.izarzadca.common.notification.ServiceAppCalendarReminderReceiver;
 import pl.mobilemanagement.izarzadca.databinding.OrderDetailsActivityBinding;
 import pl.mobilemanagement.izarzadca.tabs.myservices.common.api.ProviderOrdersApi;
 import pl.mobilemanagement.izarzadca.tabs.myservices.common.api.model.CompleteOrderDetailsApiModel;
@@ -48,6 +49,9 @@ public class OrderDetailsActivity extends AppCompatActivity implements View.OnCl
     private OrderDetailsActivityBinding binding;
 
     private Subscription subscription;
+    private String pendingCalendarTitle;
+    private String pendingCalendarNotes;
+    private long pendingCalendarStart;
 
     public static void start(Context context, String orderId, OrderServiceType orderType) {
         final Intent startIntent = getIntent(context, orderId, orderType);
@@ -167,6 +171,9 @@ public class OrderDetailsActivity extends AppCompatActivity implements View.OnCl
     private void saveInCalendar(String title, String description, String location, Date startTime, Date endTime) {
         long start = ((startTime == null) ? new Date() : startTime).getTime();
         long end = ((endTime == null) ? new Date() : endTime).getTime();
+        pendingCalendarTitle = title;
+        pendingCalendarNotes = location == null || location.trim().isEmpty() ? description : location;
+        pendingCalendarStart = start;
         Intent intent = new Intent(Intent.ACTION_INSERT)
                 .setData(Events.CONTENT_URI)
                 .putExtra(EXTRA_EVENT_BEGIN_TIME, start)
@@ -176,6 +183,23 @@ public class OrderDetailsActivity extends AppCompatActivity implements View.OnCl
                 .putExtra(Events.EVENT_LOCATION, location)
                 .putExtra(Events.AVAILABILITY, Events.AVAILABILITY_BUSY);
         startActivityForResult(intent, 124);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 124 && resultCode == RESULT_OK && pendingCalendarStart > System.currentTimeMillis()) {
+            String orderId = getIntent().getStringExtra(ORDER_ID_KEY);
+            ServiceAppCalendarReminderReceiver.schedule(
+                    getApplicationContext(), pendingCalendarTitle, pendingCalendarNotes,
+                    pendingCalendarStart, orderId
+            );
+        }
+        if (requestCode == 124) {
+            pendingCalendarTitle = null;
+            pendingCalendarNotes = null;
+            pendingCalendarStart = 0L;
+        }
     }
 
     private void callToCustomer(String phoneNumber) {
