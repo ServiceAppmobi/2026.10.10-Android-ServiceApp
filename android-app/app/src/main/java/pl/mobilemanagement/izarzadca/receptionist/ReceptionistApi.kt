@@ -10,6 +10,7 @@ import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import androidx.work.BackoffPolicy
@@ -914,42 +915,51 @@ object ReceptionistApi {
         tenantId: String,
         apiKey: String,
         baseUrl: String = PRODUCTION_BASE_URL,
-        isNewAuthenticatedSession: Boolean = true
+        isNewAuthenticatedSession: Boolean = true,
+        expectedSessionGeneration: Long? = null
     ) {
-        // Complete any legacy logout migration before replacing the active tenant.
-        // A failed durable migration must prevent this link from overwriting the old link.
-        migrateLegacyPendingFcmUnregistrations(context)
-        // Serialize tenant replacement with logout snapshotting. A recovery that
-        // belongs to the same session never clears the logout tombstone.
-        synchronized(sessionLifecycleLock) {
-            val ordinary = prefs(context)
-            val lifecycle = fcmPrefs(context)
-            val previousTenantId = ordinary.getString(KEY_TENANT_ID, null)
-            // A legacy logout migration invalidates the old link even if this
-            // provisioning call originally entered through the recovery path.
-            val startsNewSession = isNewAuthenticatedSession ||
-                lifecycle.getBoolean(KEY_ACTIVE_LINK_INVALIDATED, false)
-            if (startsNewSession) {
-                bumpPushTokenEpoch(context, tenantId)
-            }
-            val editor = ordinary.edit()
-            if (previousTenantId != tenantId || startsNewSession) {
-                // A re-login after logout is a new local tenant session even when
-                // the backend returns the same tenant ID; do not inherit stale cache.
-                editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_CONFIG)
-            }
-            editor
-                .putString(KEY_TENANT_ID, tenantId)
-                .putString(KEY_API_KEY, apiKey)
-                .putString(KEY_BASE_URL, PRODUCTION_BASE_URL)
-            check(editor.commit()) { "Unable to persist Receptionist tenant link" }
+        // Wait for any in-flight registration/cleanup HTTP operation before
+        // activating this tenant. This prevents an old DELETE from racing a new
+        // same-tenant login and removing the newly registered token.
+        runBlocking(Dispatchers.IO) {
+            tenantPushTokenMutex.withLock {
+                // Complete any legacy logout migration before replacing the active tenant.
+                migrateLegacyPendingFcmUnregistrations(context)
+                synchronized(sessionLifecycleLock) {
+                    if (expectedSessionGeneration != null &&
+                        currentSessionGeneration(context) != expectedSessionGeneration) {
+                        throw IllegalStateException("Login session ended before tenant link activation.")
+                    }
+                    val ordinary = prefs(context)
+                    val lifecycle = fcmPrefs(context)
+                    val previousTenantId = ordinary.getString(KEY_TENANT_ID, null)
+                    // A legacy logout migration invalidates the old link even if this
+                    // provisioning call originally entered through the recovery path.
+                    val startsNewSession = isNewAuthenticatedSession ||
+                        lifecycle.getBoolean(KEY_ACTIVE_LINK_INVALIDATED, false)
+                    if (startsNewSession) {
+                        bumpPushTokenEpoch(context, tenantId)
+                    }
+                    val editor = ordinary.edit()
+                    if (previousTenantId != tenantId || startsNewSession) {
+                        // A re-login after logout is a new local tenant session even when
+                        // the backend returns the same tenant ID; do not inherit stale cache.
+                        editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_CONFIG)
+                    }
+                    editor
+                        .putString(KEY_TENANT_ID, tenantId)
+                        .putString(KEY_API_KEY, apiKey)
+                        .putString(KEY_BASE_URL, PRODUCTION_BASE_URL)
+                    check(editor.commit()) { "Unable to persist Receptionist tenant link" }
 
-            if (startsNewSession) {
-                check(lifecycle.edit()
-                    .remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
-                    .remove(KEY_FCM_MIGRATED_EPOCH_PREFIX + tenantId)
-                    .putBoolean(KEY_ACTIVE_LINK_INVALIDATED, false)
-                    .commit()) { "Unable to activate Receptionist tenant link" }
+                    if (startsNewSession) {
+                        check(lifecycle.edit()
+                            .remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
+                            .remove(KEY_FCM_MIGRATED_EPOCH_PREFIX + tenantId)
+                            .putBoolean(KEY_ACTIVE_LINK_INVALIDATED, false)
+                            .commit()) { "Unable to activate Receptionist tenant link" }
+                    }
+                }
             }
         }
     }
@@ -1188,11 +1198,17 @@ object ReceptionistApi {
                 if (currentSessionGeneration(context) != expectedSessionGeneration) {
                     throw IllegalStateException("Login session ended during tenant provisioning.")
                 }
-                if (!info.apiKey.isNullOrBlank()) {
-                    link(
-                        context, info.id, info.apiKey, getBaseUrl(context),
-                        isNewAuthenticatedSession = isNewAuthenticatedSession
-                    )
+            }
+            if (!info.apiKey.isNullOrBlank()) {
+                link(
+                    context, info.id, info.apiKey, getBaseUrl(context),
+                    isNewAuthenticatedSession = isNewAuthenticatedSession,
+                    expectedSessionGeneration = expectedSessionGeneration
+                )
+            }
+            synchronized(sessionLifecycleLock) {
+                if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                    throw IllegalStateException("Login session ended while saving tenant settings.")
                 }
                 info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {
                     prefs(context).edit().putString(KEY_FORWARDING_NUMBER, it).apply()
