@@ -1752,8 +1752,7 @@ object ReceptionistApi {
                 // A new authenticated link owns this tenant now. Retire only the
                 // stale cleanup record; leave the active logout marker and token
                 // state for the new link transition to reconcile.
-                clearFcmCleanupRecord(appContext, tenantId, cleanupEpoch)
-                return@withLock true
+                return@withLock clearFcmCleanupRecord(appContext, tenantId, cleanupEpoch)
             }
 
             // Registration POSTs share this mutex. Read the last server-confirmed
