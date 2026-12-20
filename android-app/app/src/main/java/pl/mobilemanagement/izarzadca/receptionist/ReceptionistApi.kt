@@ -1730,7 +1730,7 @@ object ReceptionistApi {
                 ?.takeIf { it.isNotBlank() }
             if (tenantKey == null) {
                 Timber.w("Retiring unusable FCM cleanup record without tenant credentials")
-                clearFcmCleanupRecord(appContext, tenantId)
+                clearFcmCleanupRecord(appContext, tenantId, cleanupEpoch)
                 return@withLock true
             }
 
@@ -1741,7 +1741,7 @@ object ReceptionistApi {
                 // A new authenticated link owns this tenant now. Retire only the
                 // stale cleanup record; leave the active logout marker and token
                 // state for the new link transition to reconcile.
-                clearFcmCleanupRecord(appContext, tenantId)
+                clearFcmCleanupRecord(appContext, tenantId, cleanupEpoch)
                 return@withLock true
             }
 
@@ -1759,14 +1759,15 @@ object ReceptionistApi {
                 } catch (_: Exception) { null } ?: return@withLock false
 
             // DELETE is allowed only after the exact token has been durably pinned.
-            if (p.getString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, null) != registeredToken) {
-                val persisted = p.edit()
-                    .putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, registeredToken)
-                    .commit()
-                if (!persisted) {
-                    Timber.e("Unable to persist FCM cleanup token; postponing DELETE")
-                    return@withLock false
-                }
+            // Commit on every attempt. SharedPreferences updates its in-memory
+            // view even when commit() fails, so equality alone is not proof that the
+            // token snapshot reached disk in an earlier attempt.
+            val tokenPersisted = p.edit()
+                .putString(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId, registeredToken)
+                .commit()
+            if (!tokenPersisted) {
+                Timber.e("Unable to persist FCM cleanup token; postponing DELETE")
+                return@withLock false
             }
 
             val body = gson.toJson(mapOf("token" to registeredToken, "platform" to "android"))
@@ -1783,13 +1784,12 @@ object ReceptionistApi {
                 httpClient.newCall(request).execute().use { response ->
                     when {
                         response.isSuccessful || response.code == 404 -> Unit
-                        response.code == 401 || response.code == 403 -> {
-                            // The server has rejected the stored credentials. Retrying
-                            // the same revoked credentials forever is not recoverable;
-                            // discard secrets and stop retrying. The logout tombstone
-                            // remains until a new authenticated link explicitly clears it.
-                            Timber.w("Stopping FCM cleanup retries after HTTP %s", response.code)
-                            clearFcmCleanupRecord(appContext, tenantId)
+                        response.code in 400..499 -> {
+                            // Client errors are terminal: replaying an unchanged request
+                            // cannot repair it. In particular, HTTP 405 confirms that the
+                            // current API contract does not expose this DELETE route.
+                            Timber.w("Stopping FCM cleanup retries after terminal HTTP %s", response.code)
+                            clearFcmCleanupRecord(appContext, tenantId, cleanupEpoch)
                             return@withLock true
                         }
                         else -> return@withLock false
@@ -1800,16 +1800,7 @@ object ReceptionistApi {
                 // or registered-token key here: a late Firebase callback must not
                 // be able to revive the logged-out tenant; link() clears the marker
                 // only when a new authenticated link is established.
-                synchronized(pushTokenEpochLock) {
-                    val currentCleanupEpoch = p.getLong(KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId, -1L)
-                    // Retire this completed record if it is still the same logout.
-                    // A newer login may already have advanced the active epoch; the
-                    // matching old record must still be removed, while newer token
-                    // state and the logout tombstone remain untouched.
-                    if (p.getBoolean(pendingKey, false) && currentCleanupEpoch == cleanupEpoch) {
-                        clearFcmCleanupRecord(appContext, tenantId)
-                    }
-                }
+                clearFcmCleanupRecord(appContext, tenantId, cleanupEpoch)
                 true
             } catch (_: Exception) {
                 false
@@ -1817,15 +1808,22 @@ object ReceptionistApi {
         }
     }
 
-    private fun clearFcmCleanupRecord(context: Context, tenantId: String) {
-        fcmPrefs(context).edit()
-            .remove(KEY_FCM_CLEANUP_PENDING_PREFIX + tenantId)
-            .remove(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId)
-            .remove(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId)
-            .remove(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId)
-            .remove(KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId)
-            .commit()
-            .also { persisted -> check(persisted) { "Unable to retire FCM cleanup record" } }
-    }
+    private fun clearFcmCleanupRecord(context: Context, tenantId: String, expectedEpoch: Long): Boolean =
+        synchronized(pushTokenEpochLock) {
+            val lifecycle = fcmPrefs(context)
+            val pendingKey = KEY_FCM_CLEANUP_PENDING_PREFIX + tenantId
+            val epochKey = KEY_FCM_CLEANUP_EPOCH_PREFIX + tenantId
+            if (!lifecycle.getBoolean(pendingKey, false) ||
+                lifecycle.getLong(epochKey, -1L) != expectedEpoch) {
+                return@synchronized true
+            }
+            lifecycle.edit()
+                .remove(pendingKey)
+                .remove(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId)
+                .remove(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId)
+                .remove(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId)
+                .remove(epochKey)
+                .commit()
+        }
 
 }
