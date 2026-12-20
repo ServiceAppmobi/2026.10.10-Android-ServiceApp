@@ -72,6 +72,7 @@ object ReceptionistApi {
     private const val FCM_UNREGISTER_WORK_PREFIX = "serviceapp_fcm_unregister_"
     private const val FCM_UNREGISTER_TENANT_INPUT = "tenant_id"
     private const val KEY_SESSION_GENERATION = "auth_session_generation"
+    private const val KEY_ACTIVE_LINK_INVALIDATED = "active_tenant_link_invalidated"
 
     const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
@@ -667,29 +668,17 @@ object ReceptionistApi {
      */
     fun clearOnLogout(context: Context) {
         synchronized(sessionLifecycleLock) {
-            val preferences = prefs(context)
-            val nextSessionGeneration = preferences.getLong(KEY_SESSION_GENERATION, 0L) + 1L
-            // Remove ordinary Receptionist settings without snapshotting and restoring
-            // FCM lifecycle keys. A worker may update those keys concurrently; removing
-            // only non-lifecycle keys cannot resurrect a completed record or erase a
-            // token pinned by the worker.
-            val lifecyclePrefixes = listOf(
-                KEY_FCM_EPOCH_PREFIX,
-                KEY_FCM_LOGOUT_PENDING_PREFIX,
-                KEY_FCM_REGISTERED_TOKEN_PREFIX,
-                KEY_FCM_CLEANUP_PENDING_PREFIX,
-                KEY_FCM_CLEANUP_API_KEY_PREFIX,
-                KEY_FCM_CLEANUP_BEARER_PREFIX,
-                KEY_FCM_CLEANUP_TOKEN_PREFIX,
-                KEY_FCM_CLEANUP_EPOCH_PREFIX
-            )
-            val editor = preferences.edit()
-            preferences.all.keys
-                .filter { key -> key != KEY_SESSION_GENERATION && lifecyclePrefixes.none { prefix -> key.startsWith(prefix) } }
-                .forEach { key -> editor.remove(key) }
-            // Persist the session invalidation synchronously before returning.
-            check(editor.putLong(KEY_SESSION_GENERATION, nextSessionGeneration).commit()) {
-                "Unable to persist Receptionist logout state"
+            val lifecycle = fcmPrefs(context)
+            val nextSessionGeneration = lifecycle.getLong(KEY_SESSION_GENERATION, 0L) + 1L
+            // Invalidate the active link first in the non-backed-up lifecycle store.
+            // If clearing ordinary settings fails or the process dies, accessors still
+            // hide the previous tenant and API key from the next account.
+            check(lifecycle.edit()
+                .putLong(KEY_SESSION_GENERATION, nextSessionGeneration)
+                .putBoolean(KEY_ACTIVE_LINK_INVALIDATED, true)
+                .commit()) { "Unable to persist Receptionist logout state" }
+            check(prefs(context).edit().clear().commit()) {
+                "Unable to clear Receptionist account settings"
             }
         }
     }
@@ -716,8 +705,14 @@ object ReceptionistApi {
         if (usage.hasPaidPlan) purgeDemoData(context)
     }
 
-    fun getTenantId(context: Context): String? = prefs(context).getString(KEY_TENANT_ID, null)
-    fun getApiKey(context: Context): String? = prefs(context).getString(KEY_API_KEY, null)
+    fun getTenantId(context: Context): String? {
+        if (fcmPrefs(context).getBoolean(KEY_ACTIVE_LINK_INVALIDATED, false)) return null
+        return prefs(context).getString(KEY_TENANT_ID, null)
+    }
+    fun getApiKey(context: Context): String? {
+        if (fcmPrefs(context).getBoolean(KEY_ACTIVE_LINK_INVALIDATED, false)) return null
+        return prefs(context).getString(KEY_API_KEY, null)
+    }
     fun getBaseUrl(context: Context): String {
         // Receptionist billing and the main ServiceApp payment APIs share the
         // EU production backend. Migrate any persisted standalone/legacy host.
