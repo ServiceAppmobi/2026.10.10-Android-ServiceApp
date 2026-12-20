@@ -1812,11 +1812,15 @@ object ReceptionistApi {
             val tenantKey = p.getString(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId, null)
                 ?.takeIf { it.isNotBlank() }
             // App startup may schedule this worker after a process died between
-            // persisting logout intent and clearing the account token. Never send
-            // tenant DELETE while any authenticated account token is still active;
-            // MainActivity will finish that logout first.
-            if (loginToken(appContext) != null) {
-                Timber.d("Deferring Receptionist FCM cleanup until local logout completes")
+            // persisting logout intent and clearing the account token. Do not send
+            // DELETE while the exact session that requested logout is still active.
+            // A different/new login may proceed, but link() waits on this same mutex
+            // before activating a tenant, so old cleanup finishes first.
+            val cleanupBearer = p.getString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, null)
+                ?.takeIf { it.isNotBlank() }
+            val activeLoginToken = loginToken(appContext)
+            if (activeLoginToken != null && activeLoginToken == cleanupBearer) {
+                Timber.d("Deferring Receptionist FCM cleanup until the logging-out session is cleared")
                 return@withLock false
             }
             if (tenantKey == null) {
@@ -1868,7 +1872,7 @@ object ReceptionistApi {
             }
 
             val body = gson.toJson(mapOf("token" to registeredToken, "platform" to "android"))
-            val bearer = p.getString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, null)
+            val bearer = cleanupBearer
             val request = Request.Builder()
                 .url("$PRODUCTION_BASE_URL/api/tenants/$tenantId/push-token")
                 .header("Api-Key", APP_API_KEY)
