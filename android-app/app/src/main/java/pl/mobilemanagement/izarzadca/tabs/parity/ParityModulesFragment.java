@@ -33,6 +33,11 @@ import java.util.function.IntConsumer;
  */
 public class ParityModulesFragment extends Fragment {
     private static final String STATE_TAB = "property_preview_selected_tab";
+    private static final String STATE_GUEST_ROLE = "property_preview_guest_role";
+    private static final String STATE_RESIDENT_GUEST_TAB = "property_preview_resident_guest_tab";
+    private static final String STATE_SECURITY_GUEST_TAB = "property_preview_security_guest_tab";
+    private static final String STATE_POOL_BOOKING_TAB = "property_preview_pool_booking_tab";
+    private static final String STATE_GYM_BOOKING_TAB = "property_preview_gym_booking_tab";
     private static final int NAVY = Color.rgb(15, 23, 42);
     private static final int BLUE = Color.rgb(47, 128, 255);
     private static final int PALE_BLUE = Color.rgb(239, 246, 255);
@@ -55,7 +60,11 @@ public class ParityModulesFragment extends Fragment {
     private int selectedTab;
     private int guestRole;
     private int guestSection;
+    private int residentGuestSection;
+    private int securityGuestSection;
     private int bookingSection;
+    private int poolBookingSection;
+    private int gymBookingSection;
     private Typeface poppinsRegular;
     private Typeface poppinsBold;
     private Typeface poppinsMedium;
@@ -70,7 +79,14 @@ public class ParityModulesFragment extends Fragment {
     public View onCreateView(@NonNull android.view.LayoutInflater inflater,
                              @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
-        if (savedInstanceState != null) selectedTab = savedInstanceState.getInt(STATE_TAB, 0);
+        if (savedInstanceState != null) {
+            selectedTab = savedInstanceState.getInt(STATE_TAB, 0);
+            guestRole = savedInstanceState.getInt(STATE_GUEST_ROLE, 0);
+            residentGuestSection = savedInstanceState.getInt(STATE_RESIDENT_GUEST_TAB, 0);
+            securityGuestSection = savedInstanceState.getInt(STATE_SECURITY_GUEST_TAB, 0);
+            poolBookingSection = savedInstanceState.getInt(STATE_POOL_BOOKING_TAB, 0);
+            gymBookingSection = savedInstanceState.getInt(STATE_GYM_BOOKING_TAB, 0);
+        }
         LinearLayout root = new LinearLayout(requireContext());
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(SURFACE);
@@ -104,6 +120,11 @@ public class ParityModulesFragment extends Fragment {
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         outState.putInt(STATE_TAB, selectedTab);
+        outState.putInt(STATE_GUEST_ROLE, guestRole);
+        outState.putInt(STATE_RESIDENT_GUEST_TAB, residentGuestSection);
+        outState.putInt(STATE_SECURITY_GUEST_TAB, securityGuestSection);
+        outState.putInt(STATE_POOL_BOOKING_TAB, poolBookingSection);
+        outState.putInt(STATE_GYM_BOOKING_TAB, gymBookingSection);
         super.onSaveInstanceState(outState);
     }
 
@@ -203,7 +224,7 @@ public class ParityModulesFragment extends Fragment {
                 new String[]{tr("Mieszkaniec", "Resident"), tr("Security / Portier", "Security / Concierge")},
                 guestRole, index -> {
                     guestRole = index;
-                    guestSection = 0;
+                    guestSection = guestRole == 0 ? residentGuestSection : securityGuestSection;
                     rerenderGuests();
                 });
         content.addView(roles, params(-1, dp(46)));
@@ -213,6 +234,8 @@ public class ParityModulesFragment extends Fragment {
         if (guestSection >= sections.length) guestSection = 0;
         LinearLayout inner = pillTabs(sections, guestSection, index -> {
             guestSection = index;
+            if (guestRole == 0) residentGuestSection = index;
+            else securityGuestSection = index;
             rerenderGuests();
         });
         LinearLayout.LayoutParams innerLp = params(-1, dp(46));
@@ -564,9 +587,13 @@ public class ParityModulesFragment extends Fragment {
     }
 
     private void renderBooking(String facility) {
+        boolean pool = facility.equalsIgnoreCase(tr("Basen", "Pool"));
+        bookingSection = pool ? poolBookingSection : gymBookingSection;
         LinearLayout tabs = pillTabs(new String[]{tr("Grafik", "Schedule"), tr("Rezerwacje", "Bookings")},
                 bookingSection, index -> {
                     bookingSection = index;
+                    if (pool) poolBookingSection = index;
+                    else gymBookingSection = index;
                     renderSelected();
                 });
         content.addView(tabs, params(-1, dp(46)));
