@@ -524,4 +524,6 @@
     <string name="notif_whatsapp_prompt_body">Invite friends to ServiceApp and share the app with people you know.</string>
     <string name="notif_whatsapp_invite_action">Invite friends</string>
     <string name="notif_saved_search_order_action">Order service</string>
+    <string name="notif_calendar_one_hour_default">Visit in 1 hour</string>
+    <string name="notif_calendar_one_hour_body">%1$s — %2$s</string>
 </resources>
