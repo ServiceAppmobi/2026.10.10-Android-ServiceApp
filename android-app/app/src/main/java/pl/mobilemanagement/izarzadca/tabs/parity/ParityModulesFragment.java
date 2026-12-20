@@ -17,13 +17,12 @@ import androidx.annotation.Nullable;
 import androidx.core.content.res.ResourcesCompat;
 import androidx.fragment.app.Fragment;
 
-import com.google.android.material.tabs.TabLayout;
-
 import pl.mobilemanagement.izarzadca.R;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Locale;
+import java.util.function.IntConsumer;
 
 /**
  * Visual-only property-management module previews.
@@ -38,6 +37,16 @@ public class ParityModulesFragment extends Fragment {
     private static final int TEXT = Color.rgb(51, 65, 85);
     private static final int MUTED = Color.rgb(100, 116, 139);
     private static final int LINE = Color.rgb(226, 232, 240);
+    private static final int TILE = Color.rgb(241, 245, 249);
+    private static final int SOFT = Color.rgb(248, 250, 252);
+    private static final int FAINT = Color.rgb(148, 163, 184);
+    private static final int CYAN = Color.rgb(0, 198, 255);
+    private static final int AMBER = Color.rgb(180, 83, 9);
+    private static final int AMBER_SOFT = Color.rgb(255, 251, 235);
+    private static final int RED = Color.rgb(225, 29, 72);
+    private static final int RED_SOFT = Color.rgb(255, 241, 242);
+    private static final int GREEN = Color.rgb(5, 150, 105);
+    private static final int GREEN_SOFT = Color.rgb(236, 253, 245);
     private LinearLayout content;
     private int selectedTab;
     private int guestRole;
@@ -45,6 +54,8 @@ public class ParityModulesFragment extends Fragment {
     private int bookingSection;
     private Typeface poppinsRegular;
     private Typeface poppinsBold;
+    private Typeface poppinsMedium;
+    private final ScrollView[] scrollRef = new ScrollView[1];
 
     private String tr(String pl, String en) {
         return "pl".equals(Locale.getDefault().getLanguage()) ? pl : en;
@@ -61,49 +72,27 @@ public class ParityModulesFragment extends Fragment {
         root.setBackgroundColor(SURFACE);
         root.setPadding(dp(16), dp(12), dp(16), 0);
 
-        LinearLayout notice = panel(PALE_BLUE, 12, LINE);
-        TextView dot = label("●", 10, BLUE, true);
-        TextView noticeText = label(tr("PODGLĄD WIZUALNY  •  DANE PRZYKŁADOWE",
-                "VISUAL PREVIEW  •  SAMPLE DATA"), 10, NAVY, true);
-        notice.addView(dot, params(-2, -2));
-        LinearLayout.LayoutParams nt = params(0, -2, 1);
-        nt.leftMargin = dp(8);
-        notice.addView(noticeText, nt);
-        root.addView(notice, params(-1, -2));
-
-        TabLayout tabs = new TabLayout(requireContext());
-        tabs.setTabMode(TabLayout.MODE_SCROLLABLE);
-        tabs.setSelectedTabIndicatorColor(BLUE);
-        tabs.setSelectedTabIndicatorHeight(dp(3));
-        tabs.setTabTextColors(MUTED, BLUE);
-        tabs.setBackgroundColor(Color.TRANSPARENT);
-        tabs.addTab(tabs.newTab().setText(tr("Głosowania", "Voting")));
-        tabs.addTab(tabs.newTab().setText(tr("Goście QR + Paczki", "Guests QR + Parcels")));
-        tabs.addTab(tabs.newTab().setText(tr("Basen", "Pool")));
-        tabs.addTab(tabs.newTab().setText(tr("Siłownia", "Gym")));
-        LinearLayout.LayoutParams tabLp = params(-1, dp(48));
-        tabLp.topMargin = dp(8);
-        root.addView(tabs, tabLp);
+        LinearLayout tabs = pillTabs(
+                new String[]{tr("Głosowania", "Voting"), tr("Goście", "Guests"), tr("Basen", "Pool"), tr("Siłownia", "Gym")},
+                selectedTab, index -> {
+                    selectedTab = index;
+                    renderSelected();
+                    if (scrollRef[0] != null) scrollRef[0].scrollTo(0, 0);
+                });
+        root.addView(tabs, params(-1, dp(46)));
 
         ScrollView scroll = new ScrollView(requireContext());
         scroll.setFillViewport(false);
         scroll.setClipToPadding(false);
+        scroll.setVerticalScrollBarEnabled(false);
         content = new LinearLayout(requireContext());
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(0, dp(14), 0, dp(28));
+        content.setPadding(0, dp(16), 0, dp(32));
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-
-        tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
-            @Override public void onTabSelected(TabLayout.Tab tab) {
-                selectedTab = tab.getPosition();
-                renderSelected();
-                scroll.scrollTo(0, 0);
-            }
-            @Override public void onTabUnselected(TabLayout.Tab tab) { }
-            @Override public void onTabReselected(TabLayout.Tab tab) { }
-        });
-        tabs.getTabAt(Math.max(0, Math.min(selectedTab, 3))).select();
+        LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(-1, 0, 1);
+        scrollLp.topMargin = dp(8);
+        root.addView(scroll, scrollLp);
+        scrollRef[0] = scroll;
         renderSelected();
         return root;
     }
@@ -192,27 +181,26 @@ public class ParityModulesFragment extends Fragment {
     }
 
     private void renderGuests() {
-        TabLayout roles = subTabs(new String[]{tr("Mieszkaniec", "Resident"), tr("Security / Portier", "Security / Concierge")}, guestRole);
-        content.addView(roles, params(-1, dp(44)));
-        roles.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
-            @Override public void onTabSelected(TabLayout.Tab tab) { guestRole = tab.getPosition(); guestSection = 0; rerenderGuests(); }
-            @Override public void onTabUnselected(TabLayout.Tab tab) { }
-            @Override public void onTabReselected(TabLayout.Tab tab) { }
-        });
+        LinearLayout roles = pillTabs(
+                new String[]{tr("Mieszkaniec", "Resident"), tr("Security / Portier", "Security / Concierge")},
+                guestRole, index -> {
+                    guestRole = index;
+                    guestSection = 0;
+                    rerenderGuests();
+                });
+        content.addView(roles, params(-1, dp(46)));
         String[] sections = guestRole == 0
                 ? new String[]{tr("Goście", "Guests"), tr("Paczki", "Parcels"), tr("Historia", "History")}
                 : new String[]{tr("Skanuj QR", "Scan QR"), tr("Goście dziś", "Guests today"), tr("Paczki", "Parcels"), tr("Historia", "History")};
         if (guestSection >= sections.length) guestSection = 0;
-        TabLayout inner = subTabs(sections, guestSection);
-        LinearLayout.LayoutParams innerLp = params(-1, dp(44));
-        innerLp.topMargin = dp(6);
-        content.addView(inner, innerLp);
-        inner.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
-            @Override public void onTabSelected(TabLayout.Tab tab) { guestSection = tab.getPosition(); rerenderGuests(); }
-            @Override public void onTabUnselected(TabLayout.Tab tab) { }
-            @Override public void onTabReselected(TabLayout.Tab tab) { }
+        LinearLayout inner = pillTabs(sections, guestSection, index -> {
+            guestSection = index;
+            rerenderGuests();
         });
-        addGap(content, 12);
+        LinearLayout.LayoutParams innerLp = params(-1, dp(46));
+        innerLp.topMargin = dp(8);
+        content.addView(inner, innerLp);
+        addGap(content, 16);
         LinearLayout host = content;
         LinearLayout body = new LinearLayout(requireContext());
         body.setOrientation(LinearLayout.VERTICAL);
@@ -236,49 +224,87 @@ public class ParityModulesFragment extends Fragment {
     }
 
     private void renderResidentInvites() {
-        section(tr("Goście QR", "Guests QR"),
-                tr("Zaproszenia dla Twoich gości.", "Invitations for your guests."));
-        LinearLayout card = card();
         LinearLayout heading = row();
-        heading.addView(label(tr("Aktywne zaproszenia", "Active invitations"), 16, NAVY, true), params(0, -2, 1));
-        heading.addView(pill("2", PALE_BLUE, BLUE), params(-2, -2));
-        card.addView(heading);
-        content.addView(card);
-        addGap(content, 12);
-        inviteCard("Maria Silva", tr("Dzisiaj · 18:00–22:00 · Gość · 1 os. · Mieszkanie 402", "Today · 6–10 PM · Guest · 1 person · Apartment 402"), tr("QR AKTYWNY", "QR ACTIVE"));
-        inviteCard("João Pereira", tr("Jutro · 10:00–12:00 · Gość · 2 os. · Mieszkanie 402", "Tomorrow · 10 AM–12 PM · Guest · 2 people · Apartment 402"), tr("OCZEKUJE", "PENDING"));
-        addGap(content, 10);
-        LinearLayout form = card();
-        form.addView(label(tr("Nowe zaproszenie", "New invitation"), 16, NAVY, true));
-        addGap(form, 12);
-        fieldPreview(form, tr("Imię i nazwisko gościa", "Guest full name"), "Maria Silva");
-        fieldPreview(form, tr("Data i godzina wizyty", "Visit date and time"), "21.12.2026 · 18:00–22:00");
-        fieldPreview(form, tr("Typ wizyty", "Visit type"), tr("Gość", "Guest"));
-        fieldPreview(form, tr("Liczba osób", "Number of people"), "1");
-        fieldPreview(form, tr("Mieszkanie", "Apartment"), "402");
-        content.addView(form);
-        content.addView(label(tr("Podgląd formularza — bez generowania przepustki QR.", "Form preview — no QR pass is generated."), 11, MUTED, false));
+        LinearLayout title = new LinearLayout(requireContext());
+        title.setOrientation(LinearLayout.VERTICAL);
+        title.addView(label(tr("Goście QR", "Guests QR"), 20, NAVY, true));
+        title.addView(label(tr("Zaproszenia dla Twoich gości.", "Invitations for your guests."), 12, MUTED, false));
+        heading.addView(title, params(0, -2, 1));
+        heading.addView(primaryAction(tr("Zaproś gościa", "Invite guest"), 38), params(-2, dp(38)));
+        content.addView(heading);
+        addGap(content, 14);
+
+        LinearLayout active = card();
+        LinearLayout top = row();
+        top.addView(label(tr("Aktywne zaproszenia", "Active invitations"), 16, NAVY, true), params(0, -2, 1));
+        top.addView(pill("2", PALE_BLUE, BLUE), params(-2, -2));
+        active.addView(top);
+        addGap(active, 12);
+        inviteRow(active, "Maria Silva",
+                tr("Dzisiaj, 18:00–22:00 · Gość · 1 os. · Mieszkanie 402",
+                        "Today, 18:00–22:00 · Guest · 1 person · Apartment 402"),
+                tr("QR AKTYWNY", "QR ACTIVE"), GREEN, GREEN_SOFT);
+        inviteRow(active, "João Pereira",
+                tr("Jutro, 10:00–12:00 · Gość · 2 os. · Mieszkanie 402",
+                        "Tomorrow, 10:00–12:00 · Guest · 2 people · Apartment 402"),
+                tr("QR AKTYWNY", "QR ACTIVE"), GREEN, GREEN_SOFT);
+        content.addView(active);
+    }
+
+    private void inviteRow(LinearLayout parent, String name, String detail, String status,
+                           int statusColor, int statusBackground) {
+        LinearLayout item = panel(SOFT, 16, Color.TRANSPARENT);
+        LinearLayout head = row();
+        head.addView(label(name, 14, NAVY, true), params(0, -2, 1));
+        head.addView(pill(status, statusBackground, statusColor), params(-2, -2));
+        item.addView(head);
+        addGap(item, 5);
+        item.addView(label(detail, 11, MUTED, false));
+        addGap(item, 10);
+        LinearLayout actions = row();
+        actions.addView(softAction(tr("Pokaż QR", "Show QR")), params(0, dp(40), 1));
+        LinearLayout.LayoutParams cancelLp = params(0, dp(40), 1);
+        cancelLp.leftMargin = dp(8);
+        actions.addView(dangerAction(tr("Anuluj", "Cancel")), cancelLp);
+        item.addView(actions);
+        parent.addView(item);
+        addGap(parent, 10);
     }
 
     private void renderGuestScan() {
-        section(tr("Skanuj QR", "Scan QR"), tr("Weryfikacja przepustki gościa", "Guest pass verification"));
-        LinearLayout scanner = card();
-        TextView qr = label("▦", 64, BLUE, true);
-        qr.setGravity(Gravity.CENTER);
-        scanner.addView(qr, params(-1, dp(180)));
-        scanner.addView(label(tr("Obszar skanera QR", "QR scanner area"), 14, NAVY, true));
-        addGap(scanner, 6);
-        scanner.addView(label(tr("Podgląd interfejsu — aparat nie jest uruchamiany.", "Interface preview — camera is not started."), 11, MUTED, false));
-        addGap(scanner, 12);
-        scanner.addView(softAction(tr("Włącz latarkę · podgląd", "Turn flashlight on · preview")));
-        content.addView(scanner);
+        section(tr("Skanuj QR", "Scan QR"), null);
+        LinearLayout scanner = new LinearLayout(requireContext());
+        scanner.setOrientation(LinearLayout.VERTICAL);
+        scanner.setGravity(Gravity.CENTER);
+        scanner.setBackground(round(NAVY, 22, NAVY));
+        scanner.setClipToOutline(true);
+        scanner.setPadding(dp(24), dp(20), dp(24), dp(20));
+        scanner.addView(label("⌗", 36, Color.WHITE, true));
+        TextView scanTitle = label(tr("Skieruj kamerę na kod QR gościa", "Point the camera at the guest's QR code"), 13, Color.WHITE, true);
+        scanTitle.setGravity(Gravity.CENTER);
+        scanner.addView(scanTitle);
+        TextView scanState = label(tr("Latarka wyłączona", "Flashlight off"), 11, Color.rgb(203, 213, 225), false);
+        scanState.setGravity(Gravity.CENTER);
+        scanner.addView(scanState);
+        content.addView(scanner, params(-1, dp(240)));
         addGap(content, 10);
-        LinearLayout manual = card();
-        manual.addView(label(tr("Wpisz kod ręcznie", "Enter code manually"), 15, NAVY, true));
-        addGap(manual, 8);
-        fieldPreview(manual, tr("Kod gościa", "Guest code"), "SA-4821");
-        manual.addView(softAction(tr("Szukaj · podgląd", "Search · preview")));
+        LinearLayout controls = row();
+        controls.addView(softAction(tr("Włącz latarkę", "Turn flashlight on")), params(0, dp(48), 1));
+        LinearLayout.LayoutParams simulateLp = params(0, dp(48), 1);
+        simulateLp.leftMargin = dp(8);
+        controls.addView(primaryAction(tr("Symuluj skan", "Simulate scan"), 48), simulateLp);
+        content.addView(controls);
+        addGap(content, 10);
+        LinearLayout manual = row();
+        TextView code = label(tr("Wpisz kod ręcznie — np. Maria Silva", "Enter code manually — e.g. Maria Silva"), 12, FAINT, false);
+        code.setPadding(dp(14), 0, dp(10), 0);
+        code.setBackground(round(Color.WHITE, 12, LINE));
+        manual.addView(code, params(0, dp(48), 1));
+        LinearLayout.LayoutParams searchLp = params(-2, dp(48));
+        searchLp.leftMargin = dp(8);
+        manual.addView(softAction(tr("Szukaj", "Search")), searchLp);
         content.addView(manual);
+        content.addView(label(tr("Podgląd skanera QR — bez dostępu do aparatu.", "QR scanner preview — camera access is disabled."), 11, MUTED, false));
     }
 
     private void renderGuestToday() {
@@ -337,16 +363,53 @@ public class ParityModulesFragment extends Fragment {
         addGap(content, 10);
     }
 
-    private TabLayout subTabs(String[] titles, int selected) {
-        TabLayout tabs = new TabLayout(requireContext());
-        tabs.setTabMode(TabLayout.MODE_SCROLLABLE);
-        tabs.setSelectedTabIndicatorColor(BLUE);
-        tabs.setSelectedTabIndicatorHeight(dp(2));
-        tabs.setTabTextColors(MUTED, BLUE);
-        tabs.setBackgroundColor(Color.TRANSPARENT);
-        for (String title : titles) tabs.addTab(tabs.newTab().setText(title));
-        if (selected > 0 && selected < tabs.getTabCount()) tabs.getTabAt(selected).select();
-        return tabs;
+    private interface TabSelection { void onSelected(int index); }
+
+    private LinearLayout pillTabs(String[] titles, int selected, TabSelection selection) {
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.HORIZONTAL);
+        container.setGravity(Gravity.CENTER);
+        container.setPadding(dp(4), dp(4), dp(4), dp(4));
+        container.setBackground(round(TILE, 16, TILE));
+        for (int i = 0; i < titles.length; i++) {
+            final int index = i;
+            TextView tab = label(titles[i].toUpperCase(Locale.getDefault()), 11,
+                    i == selected ? Color.WHITE : MUTED, true);
+            tab.setGravity(Gravity.CENTER);
+            tab.setMaxLines(1);
+            tab.setPadding(dp(4), 0, dp(4), 0);
+            if (i == selected) {
+                GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                        new int[]{BLUE, CYAN});
+                gradient.setCornerRadius(dp(14));
+                tab.setBackground(gradient);
+                tab.setElevation(dp(4));
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
+            if (i > 0) lp.leftMargin = dp(2);
+            container.addView(tab, lp);
+            tab.setOnClickListener(v -> selection.onSelected(index));
+        }
+        return container;
+    }
+
+    private View primaryAction(String text, int height) {
+        TextView view = label(text, 12, Color.WHITE, true);
+        view.setGravity(Gravity.CENTER);
+        view.setPadding(dp(12), 0, dp(12), 0);
+        GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{BLUE, CYAN});
+        gradient.setCornerRadius(dp(Math.min(16, height / 2)));
+        view.setBackground(gradient);
+        view.setElevation(dp(3));
+        return view;
+    }
+
+    private View dangerAction(String text) {
+        TextView view = label(text, 13, RED, true);
+        view.setGravity(Gravity.CENTER);
+        view.setBackground(round(RED_SOFT, 12, RED_SOFT));
+        return view;
     }
 
     private void inviteCard(String name, String detail, String status) {
@@ -369,146 +432,200 @@ public class ParityModulesFragment extends Fragment {
     }
 
     private void renderParcels() {
-        section(guestRole == 1 ? tr("Paczki", "Parcels") : tr("Moje paczki", "My parcels"),
-                tr("Przesyłki przyjęte przez portiernię", "Deliveries received by the concierge desk"));
         LinearLayout heading = row();
-        heading.addView(label(guestRole == 1 ? tr("Paczki w portierni", "Parcels at concierge") :
-                tr("Oczekujące na odbiór", "Awaiting pickup"), 15, NAVY, true), params(0, -2, 1));
-        heading.addView(pill("1", PALE_BLUE, BLUE), params(-2, -2));
+        LinearLayout title = new LinearLayout(requireContext());
+        title.setOrientation(LinearLayout.VERTICAL);
+        if (guestRole == 1) {
+            title.addView(label(tr("Paczki", "Parcels"), 20, NAVY, true));
+            heading.addView(title, params(0, -2, 1));
+            heading.addView(primaryAction(tr("Zarejestruj paczkę", "Register parcel"), 38), params(-2, dp(38)));
+        } else {
+            title.addView(label(tr("Moje paczki", "My parcels"), 20, NAVY, true));
+            title.addView(label(tr("1 czeka na odbiór", "1 waiting for collection"), 12, MUTED, false));
+            heading.addView(title, params(0, -2, 1));
+            heading.addView(pill(tr("1 OCZEKUJE", "1 WAITING"), AMBER_SOFT, AMBER), params(-2, -2));
+        }
         content.addView(heading);
-        addGap(content, 10);
+        addGap(content, 14);
         parcelCard("Mercado Libre", "ML-8841",
-                tr("Dzisiaj, 12:40 · Portiernia · Mieszkanie 402", "Today, 12:40 · Concierge desk · Apartment 402"),
+                guestRole == 1
+                        ? tr("Mieszkanie 402 · Przyjęta dzisiaj, 12:40", "Apartment 402 · Received today, 12:40")
+                        : tr("Paczka #ML-8841 · Mieszkanie 402\nPrzyjęta przez portiernię dzisiaj, 12:40", "Parcel #ML-8841 · Apartment 402\nReceived by concierge today, 12:40"),
                 tr("CZEKA NA ODBIÓR", "AWAITING PICKUP"), true);
         parcelCard("Amazon", "AMZ-2290",
-                tr("Dzisiaj, 10:15 · Odebrana 11:05 · Mieszkanie 402", "Today, 10:15 · Collected 11:05 · Apartment 402"),
+                guestRole == 1
+                        ? tr("Mieszkanie 402 · Przyjęta dzisiaj, 10:15", "Apartment 402 · Received today, 10:15")
+                        : tr("Paczka #AMZ-2290 · Mieszkanie 402\nOdebrana przez portiernię dzisiaj, 10:15", "Parcel #AMZ-2290 · Apartment 402\nReceived by concierge today, 10:15"),
                 tr("ODEBRANA", "COLLECTED"), false);
         parcelCard("iFood / Rappi", "FOOD-118",
-                tr("Dzisiaj, 09:20 · Dostawa do drzwi", "Today, 09:20 · Delivered to door"),
+                guestRole == 1
+                        ? tr("Mieszkanie 402 · Dostawa dzisiaj, 09:20", "Apartment 402 · Delivered today, 09:20")
+                        : tr("Mieszkanie 402 · Dostawa dzisiaj, 09:20", "Apartment 402 · Delivered today, 09:20"),
                 tr("DOSTARCZONA DO DRZWI", "DELIVERED TO DOOR"), false);
-        if (guestRole == 1) {
-            addGap(content, 4);
-            content.addView(softAction(tr("Zarejestruj paczkę · podgląd", "Register parcel · preview")));
-        }
     }
 
     private void parcelCard(String sender, String tracking, String detail, String status, boolean waiting) {
-        LinearLayout card = card();
+        LinearLayout box = card();
         LinearLayout head = row();
-        head.addView(label(sender, 14, NAVY, true), params(0, -2, 1));
-        head.addView(pill(status, waiting ? PALE_BLUE : SURFACE, waiting ? BLUE : MUTED), params(-2, -2));
-        card.addView(head);
-        addGap(card, 6);
-        card.addView(label(tr("Paczka #", "Parcel #") + tracking, 12, TEXT, true));
-        addGap(card, 4);
-        card.addView(label(detail, 11, MUTED, false));
+        String heading = guestRole == 1 ? sender + " · #" + tracking : sender;
+        head.addView(label(heading, 14, NAVY, true), params(0, -2, 1));
+        int statusColor = waiting ? AMBER : status.contains("ODEBRANA") || status.contains("COLLECTED") ? GREEN : BLUE;
+        int statusBackground = waiting ? AMBER_SOFT : statusColor == GREEN ? GREEN_SOFT : PALE_BLUE;
+        head.addView(pill(status, statusBackground, statusColor), params(-2, -2));
+        box.addView(head);
+        addGap(box, 6);
+        if (guestRole == 0) box.addView(label(tr("Paczka #", "Parcel #") + tracking + " · " + tr("Mieszkanie 402", "Apartment 402"), 12, TEXT, false));
+        box.addView(label(detail, 11, MUTED, false));
         if (waiting) {
-            addGap(card, 12);
-            card.addView(softAction(guestRole == 1
-                    ? tr("Wydaj paczkę · podgląd", "Hand over parcel · preview")
-                    : tr("Odbiorę · podgląd", "I'll collect it · preview")));
+            addGap(box, 12);
+            box.addView(primaryAction(guestRole == 1
+                    ? tr("Wydaj", "Hand over") : tr("Odbiorę", "I'll collect it"), 44));
             if (guestRole == 0) {
-                addGap(card, 8);
-                card.addView(softAction(tr("Autoryzuj odbiór przez sąsiada · podgląd",
-                        "Authorise neighbour pickup · preview")));
+                addGap(box, 8);
+                box.addView(softAction(tr("Autoryzuj odbiór przez sąsiada", "Authorise pickup by a neighbour")));
             }
+        } else if (statusColor == GREEN) {
+            addGap(box, 6);
+            box.addView(label(tr("Odebrana · Podpis potwierdzony", "Collected · Signature confirmed"), 12, GREEN, true));
         }
-        content.addView(card);
+        content.addView(box);
         addGap(content, 10);
     }
 
     private void renderBooking(String facility) {
-        TabLayout tabs = subTabs(new String[]{tr("Grafik", "Schedule"), tr("Rezerwacje", "Bookings")}, bookingSection);
-        content.addView(tabs, params(-1, dp(44)));
-        tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
-            @Override public void onTabSelected(TabLayout.Tab tab) { bookingSection = tab.getPosition(); renderSelected(); }
-            @Override public void onTabUnselected(TabLayout.Tab tab) { }
-            @Override public void onTabReselected(TabLayout.Tab tab) { }
-        });
-        addGap(content, 12);
+        LinearLayout tabs = pillTabs(new String[]{tr("Grafik", "Schedule"), tr("Rezerwacje", "Bookings")},
+                bookingSection, index -> {
+                    bookingSection = index;
+                    renderSelected();
+                });
+        content.addView(tabs, params(-1, dp(46)));
+        addGap(content, 16);
         if (bookingSection == 0) renderBookingSchedule(facility);
         else renderMyBookings(facility);
     }
 
     private void renderBookingSchedule(String facility) {
-        section(tr("Grafik", "Schedule") + " " + facility.toLowerCase(Locale.getDefault()),
-                tr("Wybierz dzień, a potem zarezerwuj termin.", "Tap a day, then book a slot."));
+        LinearLayout heading = row();
+        LinearLayout title = new LinearLayout(requireContext());
+        title.setOrientation(LinearLayout.VERTICAL);
+        title.addView(label(tr("Grafik ", " ") + facility, 20, NAVY, true));
+        title.addView(label(tr("Wybierz dzień, a potem zarezerwuj termin.", "Tap a day, then book a slot."), 12, MUTED, false));
+        heading.addView(title, params(0, -2, 1));
+        heading.addView(primaryAction(tr("Rezerwuj", "Book"), 38), params(-2, dp(38)));
+        content.addView(heading);
+        addGap(content, 14);
+
         LinearLayout month = card();
         LinearLayout monthHead = row();
-        monthHead.addView(label("‹", 22, BLUE, true), params(dp(32), dp(34)));
-        monthHead.addView(label(tr("Czerwiec 2023", "June 2023"), 15, NAVY, true),
-                new LinearLayout.LayoutParams(0, -2, 1));
-        monthHead.addView(label("›", 22, BLUE, true), params(dp(32), dp(34)));
+        TextView previous = label("‹", 22, NAVY, true);
+        previous.setGravity(Gravity.CENTER);
+        previous.setBackground(round(SOFT, 17, SOFT));
+        monthHead.addView(previous, params(dp(34), dp(34)));
+        TextView monthTitle = label(tr("Czerwiec 2023", "June 2023"), 15, NAVY, true);
+        monthTitle.setGravity(Gravity.CENTER);
+        monthHead.addView(monthTitle, params(0, -2, 1));
+        TextView next = label("›", 22, NAVY, true);
+        next.setGravity(Gravity.CENTER);
+        next.setBackground(round(SOFT, 17, SOFT));
+        monthHead.addView(next, params(dp(34), dp(34)));
         month.addView(monthHead);
-        addGap(month, 10);
+        addGap(month, 14);
+
         String[] days = {tr("Pn", "Mo"), tr("Wt", "Tu"), tr("Śr", "We"), tr("Cz", "Th"), tr("Pt", "Fr"), tr("So", "Sa"), tr("Nd", "Su")};
         LinearLayout week = row();
-        for (String day : days) week.addView(label(day, 10, MUTED, true), new LinearLayout.LayoutParams(0, dp(26), 1));
+        for (String day : days) {
+            TextView dayLabel = label(day, 11, FAINT, true);
+            dayLabel.setGravity(Gravity.CENTER);
+            week.addView(dayLabel, new LinearLayout.LayoutParams(0, dp(26), 1));
+        }
         month.addView(week);
         int[][] dates = {{0,0,0,1,2,3,4},{5,6,7,8,9,10,11},{12,13,14,15,16,17,18},{19,20,21,22,23,24,25},{26,27,28,29,30,0,0}};
         for (int w = 0; w < dates.length; w++) {
             LinearLayout weekRow = row();
             for (int d = 0; d < 7; d++) {
                 int value = dates[w][d];
-                TextView cell = label(value == 0 ? "" : String.valueOf(value), 12, value == 12 ? Color.WHITE : TEXT, value == 12);
+                LinearLayout cell = new LinearLayout(requireContext());
                 cell.setGravity(Gravity.CENTER);
-                if (value == 12) cell.setBackground(round(BLUE, 18, BLUE));
-                weekRow.addView(cell, new LinearLayout.LayoutParams(0, dp(38), 1));
+                cell.setOrientation(LinearLayout.VERTICAL);
+                TextView day = label(value == 0 ? "" : String.valueOf(value), 13, value == 12 ? Color.WHITE : NAVY, true);
+                day.setGravity(Gravity.CENTER);
+                cell.addView(day, params(-1, dp(28)));
+                if (value == 12) {
+                    GradientDrawable selected = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                            new int[]{BLUE, CYAN});
+                    selected.setCornerRadius(dp(20));
+                    cell.setBackground(selected);
+                    cell.setElevation(dp(4));
+                }
+                weekRow.addView(cell, new LinearLayout.LayoutParams(0, dp(40), 1));
             }
             month.addView(weekRow);
         }
-        addGap(month, 8);
-        month.addView(label(tr("Wybrano: 12 czerwca 2023  ·  • rezerwacja", "Selected: 12 June 2023  ·  • booking"), 10, MUTED, false));
+        addGap(month, 10);
+        TextView footer = label(tr("Wybrano: 12 czerwca 2023  ·  Kropka = rezerwacja",
+                "Selected: 12 June 2023  ·  Dot = booking"), 11, MUTED, false);
+        footer.setGravity(Gravity.CENTER);
+        month.addView(footer);
         content.addView(month);
         addGap(content, 16);
-        content.addView(label(tr("Terminy · Poniedziałek, 12 czerwca", "Slots · Monday, 12 June"), 16, NAVY, true));
-        addGap(content, 8);
+        content.addView(label(tr("Terminy · 12 czerwca 2023", "Slots · 12 June 2023"), 16, NAVY, true));
+        addGap(content, 12);
+
         boolean pool = facility.equalsIgnoreCase(tr("Basen", "Pool"));
         String[] activities = pool
                 ? new String[]{tr("Pływanie torowe", "Lap Swimming"), tr("Aqua aerobik", "Aqua Aerobics"), tr("Pływanie rodzinne", "Family Swim")}
                 : new String[]{tr("Joga", "Yoga"), "CrossFit", "Pilates", "Spinning"};
-        String[] hours = {"09:00 – 10:00", "10:00 – 11:00", "11:00 – 12:00", "11:00 – 12:00", "11:00 – 12:00"};
+        int[] hours = {9, 10, 11, 11, 11};
+        int[] activityIndexes = {0, 1, 2, 0, 1};
         for (int i = 0; i < hours.length; i++) {
-            String activity = activities[i % activities.length];
-            slotCard(hours[i], activity + " · " + (i == 1 ? tr("Brak miejsc", "Full") : tr("Dostępne", "Available")),
-                    i != 1);
+            boolean full = i == 0;
+            slotCard(timeRange(hours[i]), activities[activityIndexes[i]], full);
         }
+    }
+
+    private String timeRange(int hour) {
+        return String.format(Locale.getDefault(), "%02d:00 – %02d:00", hour, hour + 1);
     }
 
     private void renderMyBookings(String facility) {
         section(tr("Moje rezerwacje", "My Bookings"),
-                tr("0 rezerwacji · Anulowanie zwalnia termin", "0 bookings · Cancelling frees the slot"));
-        LinearLayout empty = card();
-        TextView icon = label("▦", 40, MUTED, true);
+                tr("0 rezerwacji basenu · Anulowanie zwalnia termin", "0 pool bookings · Cancelling frees the slot"));
+        LinearLayout empty = new LinearLayout(requireContext());
+        empty.setOrientation(LinearLayout.VERTICAL);
+        empty.setGravity(Gravity.CENTER);
+        empty.setPadding(dp(20), dp(28), dp(20), dp(28));
+        empty.setBackground(round(SOFT, 18, Color.TRANSPARENT));
+        TextView icon = label("▦", 36, FAINT, true);
         icon.setGravity(Gravity.CENTER);
-        empty.addView(icon, params(-1, dp(80)));
-        TextView title = label(tr("Brak rezerwacji", "No bookings"), 15, NAVY, true);
+        empty.addView(icon, params(-1, dp(64)));
+        TextView title = label(tr("Brak rezerwacji", "No bookings yet"), 15, NAVY, true);
         title.setGravity(Gravity.CENTER);
         empty.addView(title);
-        TextView detail = label(tr("Twoje rezerwacje pojawią się tutaj.", "Your bookings will appear here."), 12, MUTED, false);
+        TextView detail = label(tr("Wybierz termin w Grafiku i stuknij Rezerwuj.",
+                "Pick a slot in Schedule and tap Book."), 12, MUTED, false);
         detail.setGravity(Gravity.CENTER);
         empty.addView(detail);
         content.addView(empty);
     }
 
-    private void slotCard(String time, String detail, boolean available) {
-        LinearLayout card = card();
+    private void slotCard(String time, String activity, boolean full) {
+        LinearLayout box = card();
         LinearLayout line = row();
         LinearLayout left = new LinearLayout(requireContext());
         left.setOrientation(LinearLayout.VERTICAL);
         left.addView(label(time, 14, NAVY, true));
-        addGap(left, 3);
-        left.addView(label(detail, 11, MUTED, false));
+        addGap(left, 2);
+        left.addView(label(activity, 12, MUTED, false));
         line.addView(left, params(0, -2, 1));
-        line.addView(pill(available ? tr("REZERWUJ", "BOOK") : tr("BRAK MIEJSC", "FULL"),
-                available ? PALE_BLUE : SURFACE, available ? BLUE : MUTED), params(-2, -2));
-        card.addView(line);
-        content.addView(card);
-        addGap(content, 8);
+        line.addView(full ? pill(tr("BRAK MIEJSC", "FULL"), TILE, FAINT)
+                : primaryAction(tr("Rezerwuj", "Book"), 36), params(-2, dp(36)));
+        box.addView(line);
+        content.addView(box);
+        addGap(content, 10);
     }
 
     private void section(String title, String subtitle) {
-        content.addView(label(title, 21, NAVY, true));
+        content.addView(label(title, 20, NAVY, true));
         addGap(content, 4);
         content.addView(label(subtitle, 12, MUTED, false));
         addGap(content, 14);
@@ -545,8 +662,9 @@ public class ParityModulesFragment extends Fragment {
     }
 
     private LinearLayout card() {
-        LinearLayout box = panel(Color.WHITE, 18, LINE);
-        box.setPadding(dp(15), dp(14), dp(15), dp(14));
+        LinearLayout box = panel(Color.WHITE, 22, TILE);
+        box.setPadding(dp(16), dp(16), dp(16), dp(16));
+        box.setElevation(dp(2));
         return box;
     }
 
@@ -559,18 +677,18 @@ public class ParityModulesFragment extends Fragment {
     }
 
     private TextView pill(String text, int background, int foreground) {
-        TextView view = label(text, 9, foreground, true);
+        TextView view = label(text, 11, foreground, true);
         view.setGravity(Gravity.CENTER);
-        view.setPadding(dp(9), dp(6), dp(9), dp(6));
+        view.setPadding(dp(10), dp(4), dp(10), dp(4));
         view.setBackground(round(background, 20, background));
         return view;
     }
 
     private View softAction(String text) {
-        TextView view = label(text, 11, BLUE, true);
+        TextView view = label(text, 13, BLUE, true);
         view.setGravity(Gravity.CENTER);
-        view.setPadding(dp(10), dp(9), dp(10), dp(9));
-        view.setBackground(round(PALE_BLUE, 12, PALE_BLUE));
+        view.setPadding(dp(12), dp(10), dp(12), dp(10));
+        view.setBackground(round(PALE_BLUE, 16, PALE_BLUE));
         return view;
     }
 
@@ -591,6 +709,7 @@ public class ParityModulesFragment extends Fragment {
         TextView view = new TextView(requireContext());
         view.setText(text);
         view.setTextSize(size);
+        view.setIncludeFontPadding(false);
         view.setTextColor(color);
         if (bold) {
             if (poppinsBold == null) poppinsBold = ResourcesCompat.getFont(requireContext(), R.font.poppins_bold);
