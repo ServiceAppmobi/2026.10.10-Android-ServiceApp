@@ -1869,8 +1869,10 @@ object ReceptionistApi {
             // before activating a tenant, so old cleanup finishes first.
             val cleanupBearer = p.getString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, null)
                 ?.takeIf { it.isNotBlank() }
+            val logoutBearer = p.getString(KEY_FCM_LOGOUT_BEARER_PREFIX + tenantId, null)
+                ?.takeIf { it.isNotBlank() }
             val activeLoginToken = loginToken(appContext)
-            if (activeLoginToken != null && activeLoginToken == cleanupBearer) {
+            if (activeLoginToken != null && activeLoginToken == logoutBearer) {
                 Timber.d("Deferring Receptionist FCM cleanup until the logging-out session is cleared")
                 return@withLock false
             }
