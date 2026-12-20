@@ -65,6 +65,7 @@ object ReceptionistApi {
     private const val KEY_GOOGLE_CALENDAR_CONNECTED = "google_calendar_connected"
     private const val KEY_FCM_EPOCH_PREFIX = "fcm_registration_epoch_"
     private const val KEY_FCM_LOGOUT_PENDING_PREFIX = "fcm_logout_pending_"
+    private const val KEY_FCM_LOGOUT_BEARER_PREFIX = "fcm_logout_bearer_"
     private const val KEY_FCM_REGISTERED_TOKEN_PREFIX = "fcm_registered_token_"
     // Cleanup records are isolated from the active tenant link and survive account changes.
     private const val KEY_FCM_CLEANUP_PENDING_PREFIX = "fcm_cleanup_pending_"
