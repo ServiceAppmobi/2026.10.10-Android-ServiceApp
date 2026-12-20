@@ -56,6 +56,8 @@ public final class ArrivalGeofenceManager {
         return tokenHash(token).equals(saved);
     }
 
+    public static String fingerprint(String token) { return tokenHash(token); }
+
     public static void grantConsent(Context context) {
         String token = token(context);
         if (token == null || token.isEmpty()) return;
@@ -83,10 +85,9 @@ public final class ArrivalGeofenceManager {
                 }
                 try {
                     String body = response.body().string();
-                    JSONArray orders = new JSONArray(body);
-                    if (orders.length() == 0) {
-                        try { orders = new JSONObject(body).optJSONArray("orders"); } catch (Exception ignored) {}
-                    }
+                    JSONArray orders;
+                    try { orders = new JSONArray(body); }
+                    catch (Exception notArray) { orders = new JSONObject(body).optJSONArray("orders"); }
                     if (orders == null) return;
                     List<Geofence> fences = new ArrayList<>();
                     for (int i = 0; i < orders.length(); i++) {
