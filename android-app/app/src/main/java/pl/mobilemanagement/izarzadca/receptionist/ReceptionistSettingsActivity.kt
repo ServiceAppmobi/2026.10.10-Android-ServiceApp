@@ -3,6 +3,8 @@ package pl.mobilemanagement.izarzadca.receptionist
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.pm.PackageManager
+import android.content.Intent
+import pl.mobilemanagement.izarzadca.start_screen.LoginOrRegisterActivity
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -69,6 +71,16 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!ReceptionistApi.hasAuthenticatedLogin(this)) {
+            Toast.makeText(
+                this,
+                "Zaloguj się, aby otworzyć ustawienia AI Recepcjonistki.",
+                Toast.LENGTH_LONG
+            ).show()
+            startActivity(Intent(this, LoginOrRegisterActivity::class.java))
+            finish()
+            return
+        }
         title = "Ustawienia AI Recepcjonistki"
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         if (intent?.data?.scheme == "serviceapp") {
