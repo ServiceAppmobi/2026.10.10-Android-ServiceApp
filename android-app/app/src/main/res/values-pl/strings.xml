@@ -478,17 +478,21 @@
     <string name="notif_channel_social">Zaproszenia</string>
     <string name="notif_arrival_title">Wykonawca jest blisko</string>
     <string name="notif_arrival_body">Twój wykonawca zbliża się do miejsca realizacji usługi.</string>
-    <string name="notif_demand_title">Nowe zapytania w okolicy</string>
-    <string name="notif_demand_body">W Twojej okolicy jest %1$s otwartych zapytań o usługę.</string>
-    <string name="notif_promo_title">Promocja usługi w pobliżu</string>
-    <string name="notif_promo_reminder_title">Przypomnienie o promocji</string>
-    <string name="notif_promo_reminder_body">Twoja promocja usługi może zostać odnowiona.</string>
+    <string name="notif_demand_title">Brakuje usługodawców</string>
+    <string name="notif_demand_body">W Twojej okolicy brakuje usługodawców, jest %1$s otwartych zapytań. Zwiększ swój obszar świadczenia usług i zgarnij zlecenia</string>
+    <string name="notif_promo_title">Usługodawca w pobliżu</string>
+    <string name="notif_promo_reminder_title">Zwiększ swoją widoczność!</string>
+    <string name="notif_promo_reminder_body">Promuj swoje usługi i zdobywaj więcej klientów w swojej okolicy.</string>
     <string name="notif_saved_search_title">Dostępna usługa z zapisanego wyszukiwania</string>
-    <string name="notif_saved_search_body">Pojawiła się nowa usługa pasująca do zapisanego wyszukiwania: %1$s.</string>
+    <string name="notif_saved_search_body">Już jest oferowana usługa "%1$s" w Twojej okolicy!</string>
     <string name="notif_new_enquiry_title">Nowe zapytanie o usługę</string>
     <string name="notif_order_accepted_title">Twoje zapytanie zostało zaakceptowane</string>
     <string name="notif_order_completed_title">Usługa została zakończona</string>
     <string name="notif_order_expired_title">Zapytanie o usługę wygasło</string>
     <string name="notif_calendar_title">Przypomnienie o wizycie</string>
     <string name="notif_whatsapp_title">Zaproś znajomych do ServiceApp</string>
+    <string name="notif_arrival_200_title">Usługodawca już pod Twoimi drzwiami.</string>
+    <string name="notif_arrival_200_body">Zero czekania. Już jest!</string>
+    <string name="notif_arrival_2000_title">Twój usługodawca już jedzie</string>
+    <string name="notif_arrival_2000_body">Za 5 minut będzie u Ciebie, przyszykuj się na wizytę</string>
 </resources>
