@@ -1600,6 +1600,24 @@ object ReceptionistApi {
         fcmPrefs(context).getBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, false)
 
     /** Detect a Receptionist logout interrupted before the app token was cleared. */
+    /**
+     * An explicit successful login may reuse the same access token. Clear only the
+     * startup-detection identity; keep the cleanup record so link() can serialize
+     * tenant activation behind any in-flight cleanup attempt.
+     */
+    fun clearLogoutBearerForExplicitLogin(context: Context) {
+        synchronized(sessionLifecycleLock) {
+            synchronized(pushTokenEpochLock) {
+                val lifecycle = fcmPrefs(context)
+                val editor = lifecycle.edit()
+                lifecycle.all.keys
+                    .filter { it.startsWith(KEY_FCM_LOGOUT_BEARER_PREFIX) }
+                    .forEach { editor.remove(it) }
+                check(editor.commit()) { "Unable to clear prior logout identity for explicit login" }
+            }
+        }
+    }
+
     /** Clear the local logout identity only after the account token is gone. */
     fun clearLogoutBearerAfterLocalTokenRemoval(context: Context) {
         if (loginToken(context) != null) return
@@ -1624,7 +1642,6 @@ object ReceptionistApi {
         return pendingTenantIds.any { tenantId ->
             val pending = lifecycle.getBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, false)
             val logoutBearer = lifecycle.getString(KEY_FCM_LOGOUT_BEARER_PREFIX + tenantId, null)
-                ?: lifecycle.getString(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId, null)
             pending && !logoutBearer.isNullOrBlank() && logoutBearer == activeToken
         }
     }
@@ -1784,6 +1801,12 @@ object ReceptionistApi {
                 val editor = lifecycle.edit()
                     .putBoolean(KEY_ACTIVE_LINK_INVALIDATED, true)
                 if (!alreadyMigrated) editor.putLong(migratedEpochKey, epoch)
+                if (lifecycle.getString(KEY_FCM_LOGOUT_BEARER_PREFIX + activeTenantId, null).isNullOrBlank()) {
+                    editor.putString(
+                        KEY_FCM_LOGOUT_BEARER_PREFIX + activeTenantId,
+                        lifecycle.getString(KEY_FCM_CLEANUP_BEARER_PREFIX + activeTenantId, null)
+                    )
+                }
                 check(editor.commit()) {
                     "Unable to finalize legacy Receptionist logout migration"
                 }
