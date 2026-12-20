@@ -629,19 +629,23 @@ class PresupuestoFragment : Fragment() {
                 intent.publishableKey?.takeIf { it.isNotBlank() }?.let { key ->
                     PaymentConfiguration.init(requireContext(), key)
                 }
-                val configuration = if (
-                    !intent.customerId.isNullOrBlank() && !intent.ephemeralKeySecret.isNullOrBlank()
-                ) {
-                    PaymentSheet.Configuration(
-                        "ServiceApp",
+                val configurationBuilder = PaymentSheet.Configuration.Builder("ServiceApp")
+                    .googlePay(
+                        PaymentSheet.GooglePayConfiguration(
+                            PaymentSheet.GooglePayConfiguration.Environment.Test,
+                            "ES"
+                        )
+                    )
+                if (!intent.customerId.isNullOrBlank() && !intent.ephemeralKeySecret.isNullOrBlank()) {
+                    configurationBuilder.customer(
                         PaymentSheet.CustomerConfiguration(
                             intent.customerId, intent.ephemeralKeySecret
                         )
                     )
-                } else {
-                    PaymentSheet.Configuration("ServiceApp")
                 }
-                paymentSheet.presentWithPaymentIntent(intent.clientSecret, configuration)
+                paymentSheet.presentWithPaymentIntent(
+                    intent.clientSecret, configurationBuilder.build()
+                )
             } catch (e: Exception) {
                 Timber.w(e, "Presupuesto create payment intent failed")
                 isPaying = false
