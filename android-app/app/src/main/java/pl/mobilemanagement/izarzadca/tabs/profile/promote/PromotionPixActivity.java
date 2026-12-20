@@ -230,13 +230,8 @@ public class PromotionPixActivity extends AppCompatActivity {
 
     private void cancelAndClose() {
         handler.removeCallbacks(pollRunnable);
-        if (campaignId != null && !campaignId.isEmpty()) {
-            promotionApi.cancelPromotionCampaign(campaignId)
-                    .compose(Rx.applySchedulers())
-                    .subscribe(json -> finish(), error -> finish());
-        } else {
-            finish();
-        }
+        setResult(Activity.RESULT_CANCELED);
+        finish();
     }
 
     private boolean isValidBrazilianTaxId(String digits) {
