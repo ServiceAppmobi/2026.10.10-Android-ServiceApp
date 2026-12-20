@@ -42,6 +42,11 @@ public class LogoutService {
         }
         try {
             tokenDataSource.clear();
+            try {
+                ReceptionistApi.INSTANCE.clearLogoutBearerAfterLocalTokenRemoval(context);
+            } catch (Exception error) {
+                Log.e("LogoutService", "Could not retire local Receptionist logout identity", error);
+            }
         } catch (Exception error) {
             Log.e("LogoutService", "Could not clear local login token", error);
         }
