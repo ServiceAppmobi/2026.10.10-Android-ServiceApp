@@ -869,31 +869,33 @@ object ReceptionistApi {
         baseUrl: String = PRODUCTION_BASE_URL,
         isNewAuthenticatedSession: Boolean = true
     ) {
-        // Only a new authenticated session may advance the epoch or clear the
-        // logout tombstone. Same-session 401 recovery must leave lifecycle state
-        // untouched so it cannot cancel a queued logout DELETE.
-        if (isNewAuthenticatedSession) {
-            synchronized(pushTokenEpochLock) {
+        // Serialize tenant replacement with logout snapshotting. A recovery that
+        // belongs to the same session never clears the logout tombstone.
+        synchronized(sessionLifecycleLock) {
+            val ordinary = prefs(context)
+            val previousTenantId = ordinary.getString(KEY_TENANT_ID, null)
+            if (isNewAuthenticatedSession) {
                 bumpPushTokenEpoch(context, tenantId)
             }
+            val editor = ordinary.edit()
+            if (previousTenantId != tenantId) {
+                editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_CONFIG)
+            }
+            editor
+                .putString(KEY_TENANT_ID, tenantId)
+                .putString(KEY_API_KEY, apiKey)
+                .putString(KEY_BASE_URL, PRODUCTION_BASE_URL)
+            check(editor.commit()) { "Unable to persist Receptionist tenant link" }
+
+            if (isNewAuthenticatedSession) {
+                val lifecycle = fcmPrefs(context)
+                check(lifecycle.edit()
+                    .remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
+                    .remove(KEY_FCM_MIGRATED_EPOCH_PREFIX + tenantId)
+                    .putBoolean(KEY_ACTIVE_LINK_INVALIDATED, false)
+                    .commit()) { "Unable to activate Receptionist tenant link" }
+            }
         }
-        val editor = prefs(context).edit()
-        if (getTenantId(context) != tenantId) {
-            // A different/new login tenant (including the same tenant after logout):
-            // cached paid status/forwarding belonged to the old tenant.
-            // Demo-purge stays: it is permanent once a paid plan was active.
-            editor.remove(KEY_CACHED_USAGE).remove(KEY_FORWARDING_NUMBER).remove(KEY_CACHED_CONFIG)
-        }
-        // Only an explicit new authenticated session clears the logout tombstone.
-        // Recovery for the same session must not revive a tenant being logged out.
-        if (isNewAuthenticatedSession) {
-            editor.remove(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId)
-        }
-        editor
-            .putString(KEY_TENANT_ID, tenantId)
-            .putString(KEY_API_KEY, apiKey)
-            .putString(KEY_BASE_URL, PRODUCTION_BASE_URL)
-            .apply()
     }
 
     fun buildConfigFromPrefs(context: Context): ReceptionistConfig {
