@@ -60,6 +60,7 @@ import pl.mobilemanagement.izarzadca.tabs.orderservice.OrderServiceTabFragment;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.DifferentAddressActivity;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.model.AddressPlace;
 import pl.mobilemanagement.izarzadca.tabs.profile.ProfileTabFragment;
+import pl.mobilemanagement.izarzadca.tabs.parity.ParityModulesFragment;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.Bills;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.FailureReport;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.Messages;
@@ -451,6 +452,13 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 drawerLayout.closeDrawer(GravityCompat.END);
                 setTitle(R.string.file_manager);
                 fragment = new FileManagerFragment();
+                break;
+            case 'v':
+            case 'g':
+            case 'w':
+                drawerLayout.closeDrawer(GravityCompat.END);
+                setTitle(R.string.ios_parity_modules_title);
+                fragment = new ParityModulesFragment();
                 break;
             case 'x':
                 Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://serviceapp.mobi/privacy"));
