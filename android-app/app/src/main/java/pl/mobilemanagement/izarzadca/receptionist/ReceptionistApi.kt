@@ -638,11 +638,8 @@ object ReceptionistApi {
         return target
     }
 
-    fun isLinked(context: Context): Boolean {
-        val p = prefs(context)
-        return !p.getString(KEY_TENANT_ID, null).isNullOrBlank() &&
-            !p.getString(KEY_API_KEY, null).isNullOrBlank()
-    }
+    fun isLinked(context: Context): Boolean =
+        !getTenantId(context).isNullOrBlank() && !getApiKey(context).isNullOrBlank()
 
     /**
      * True permanently once a paid subscription has been active. From then
