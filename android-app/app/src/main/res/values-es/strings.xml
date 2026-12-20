@@ -396,4 +396,37 @@
 
     <string name="principal">Principal</string>
     <string name="presupuesto_title">Presupuesto</string>
+    <string name="notif_channel_arrival">Avisos de llegada</string>
+    <string name="notif_channel_demand">Nuevas solicitudes cercanas</string>
+    <string name="notif_channel_orders">Pedidos y solicitudes</string>
+    <string name="notif_channel_promotions">Promociones</string>
+    <string name="notif_channel_saved_search">Búsquedas guardadas</string>
+    <string name="notif_channel_calendar">Recordatorios de visitas</string>
+    <string name="notif_channel_social">Invitaciones</string>
+    <string name="notif_arrival_200_title">Tu profesional está en la puerta.</string>
+    <string name="notif_arrival_200_body">No esperes. ¡Ya está aquí!</string>
+    <string name="notif_arrival_2000_title">Tu profesional está de camino</string>
+    <string name="notif_arrival_2000_body">Llegará en unos 5 minutos. Prepárate para la visita.</string>
+    <string name="notif_demand_title">Se necesitan profesionales</string>
+    <string name="notif_demand_body">Hay %1$s solicitudes abiertas en tu zona. Amplía tu área de servicio para conseguir más trabajos.</string>
+    <string name="notif_promo_title">Profesional cerca de ti</string>
+    <string name="notif_promo_reminder_title">¡Aumenta tu visibilidad!</string>
+    <string name="notif_promo_reminder_body">Promociona tus servicios y consigue más clientes en tu zona.</string>
+    <string name="notif_saved_search_title">Servicio disponible</string>
+    <string name="notif_saved_search_body">¡El servicio "%1$s" ya se ofrece en tu zona!</string>
+    <string name="notif_new_enquiry_title">Nueva solicitud de servicio</string>
+    <string name="notif_order_accepted_title">Tu solicitud ha sido aceptada</string>
+    <string name="notif_order_completed_title">Servicio completado</string>
+    <string name="notif_order_expired_title">La solicitud de servicio ha caducado</string>
+    <string name="notif_calendar_title">Recordatorio de visita</string>
+    <string name="notif_whatsapp_title">Invita a tus amigos a ServiceApp</string>
+    <string name="notif_now_label">Ahora</string>
+    <string name="notif_prompt_body">Activa las notificaciones de ServiceApp para recibir nuevas solicitudes, avisos de llegada y actualizaciones de pedidos.</string>
+    <string name="notif_prompt_allow">Activar notificaciones</string>
+    <string name="notif_prompt_later">Quizás más tarde</string>
+    <string name="notif_whatsapp_prompt_body">Invita a tus amigos a ServiceApp y comparte la aplicación con personas que conoces.</string>
+    <string name="notif_whatsapp_invite_action">Invitar amigos</string>
+    <string name="notif_saved_search_order_action">Solicitar servicio</string>
+    <string name="notif_calendar_one_hour_default">Visita en 1 hora</string>
+    <string name="notif_calendar_one_hour_body">%1$s — %2$s</string>
 </resources>
