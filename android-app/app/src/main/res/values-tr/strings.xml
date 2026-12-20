@@ -396,4 +396,37 @@
     <string name="service_summary">hizmet özeti</string>
 
     <string name="principal">Müdür</string>
+    <string name="notif_channel_arrival">Varış bildirimleri</string>
+    <string name="notif_channel_demand">Yakındaki yeni talepler</string>
+    <string name="notif_channel_orders">İşler ve talepler</string>
+    <string name="notif_channel_promotions">Promosyonlar</string>
+    <string name="notif_channel_saved_search">Kayıtlı aramalar</string>
+    <string name="notif_channel_calendar">Randevu hatırlatmaları</string>
+    <string name="notif_channel_social">Davetler</string>
+    <string name="notif_arrival_200_title">Hizmet sağlayıcınız kapınızda.</string>
+    <string name="notif_arrival_200_body">Beklemeyin. Hizmet sağlayıcınız geldi!</string>
+    <string name="notif_arrival_2000_title">Hizmet sağlayıcınız yolda</string>
+    <string name="notif_arrival_2000_body">Yaklaşık 5 dakika içinde gelecek. Ziyaret için hazırlanın.</string>
+    <string name="notif_demand_title">Hizmet sağlayıcı aranıyor</string>
+    <string name="notif_demand_body">Bölgenizde %1$s açık talep var. Daha fazla iş almak için hizmet alanınızı genişletin.</string>
+    <string name="notif_promo_title">Yakınınızda hizmet sağlayıcı</string>
+    <string name="notif_promo_reminder_title">Görünürlüğünüzü artırın!</string>
+    <string name="notif_promo_reminder_body">Hizmetlerinizi tanıtın ve bölgenizde daha fazla müşteri kazanın.</string>
+    <string name="notif_saved_search_title">Uygun hizmet mevcut</string>
+    <string name="notif_saved_search_body">"%1$s" hizmeti artık bölgenizde sunuluyor!</string>
+    <string name="notif_new_enquiry_title">Yeni hizmet talebi</string>
+    <string name="notif_order_accepted_title">Talebiniz kabul edildi</string>
+    <string name="notif_order_completed_title">Hizmet tamamlandı</string>
+    <string name="notif_order_expired_title">Hizmet talebinin süresi doldu</string>
+    <string name="notif_calendar_title">Randevu hatırlatması</string>
+    <string name="notif_whatsapp_title">Arkadaşlarınızı ServiceApp'e davet edin</string>
+    <string name="notif_now_label">Şimdi</string>
+    <string name="notif_prompt_body">Yeni talepler, varış uyarıları ve iş güncellemeleri için ServiceApp bildirimlerini açın.</string>
+    <string name="notif_prompt_allow">Bildirimleri aç</string>
+    <string name="notif_prompt_later">Daha sonra</string>
+    <string name="notif_whatsapp_prompt_body">Arkadaşlarınızı ServiceApp'e davet edin ve uygulamayı tanıdıklarınızla paylaşın.</string>
+    <string name="notif_whatsapp_invite_action">Arkadaşları davet et</string>
+    <string name="notif_saved_search_order_action">Hizmet iste</string>
+    <string name="notif_calendar_one_hour_default">1 saat içinde randevu</string>
+    <string name="notif_calendar_one_hour_body">%1$s — %2$s</string>
 </resources>
