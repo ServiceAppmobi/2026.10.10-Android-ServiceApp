@@ -57,6 +57,18 @@ public final class ArrivalTrackingConsentActivity {
         } else ArrivalGeofenceManager.start(activity);
     }
 
+    public static void openSettings(Activity activity) {
+        if (ArrivalGeofenceManager.hasCurrentConsent(activity)) {
+            new AlertDialog.Builder(activity).setTitle("Śledzenie przyjazdu")
+                    .setMessage("Śledzenie lokalizacji jest włączone dla aktywnych zleceń.")
+                    .setNegativeButton("Zamknij", (d, w) -> {})
+                    .setPositiveButton("Wyłącz zgodę", (d, w) -> ArrivalGeofenceManager.revokeConsent(activity)).show();
+        } else {
+            activity.getSharedPreferences(ArrivalGeofenceManager.PREFS, Activity.MODE_PRIVATE).edit().remove(ASKED_HASH).apply();
+            maybePrompt(activity, true);
+        }
+    }
+
     public static void handlePermissionResult(Activity activity, int requestCode, int[] grantResults) {
         boolean granted = grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
         if (requestCode == REQUEST_FOREGROUND) {
