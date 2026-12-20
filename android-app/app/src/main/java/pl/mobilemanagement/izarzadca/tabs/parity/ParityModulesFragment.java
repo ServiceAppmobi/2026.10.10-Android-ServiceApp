@@ -370,6 +370,7 @@ public class ParityModulesFragment extends Fragment {
 
     private View progress(int percent) {
         LinearLayout track = new LinearLayout(requireContext());
+        track.setOrientation(LinearLayout.HORIZONTAL);
         track.setBackground(round(LINE, 8, LINE));
         track.setClipToOutline(true);
         View fill = new View(requireContext());
