@@ -189,7 +189,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         pendingNotificationIntent = hasNotificationPayload(getIntent()) ? getIntent() : null;
         observe(savedInstanceState);
 
-        viewModel.loginIntercom();
+        viewModel.loginIntercom(getApplicationContext());
         Intercom.client().setLauncherVisibility(Intercom.Visibility.GONE);
 
         drawerLayout.addDrawerListener(new DrawerLayout.DrawerListener() {
