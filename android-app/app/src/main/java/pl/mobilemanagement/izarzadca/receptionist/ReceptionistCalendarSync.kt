@@ -29,6 +29,7 @@ object ReceptionistCalendarSync {
      * bookings remove it. Legacy IDs without a stored event URI are left alone
      * to avoid creating duplicates of events from older app versions.
      */
+    @Synchronized
     fun syncBookings(
         context: Context,
         bookings: List<ReceptionistApi.BookingRecord>,
