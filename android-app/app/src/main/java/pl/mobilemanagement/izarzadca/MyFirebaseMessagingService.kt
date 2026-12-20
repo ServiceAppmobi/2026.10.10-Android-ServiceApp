@@ -61,7 +61,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(resolved.second))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setColor(ContextCompat.getColor(this, R.color.colorPrimary))
+            .setColor(ContextCompat.getColor(this, R.color.main))
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setGroup(NOTIFICATION_GROUP)
@@ -163,8 +163,13 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         first(data, "type", "Type", "notificationType", "NotificationType", "eventType", "action")
             .trim().lowercase(Locale.ROOT)
 
-    private fun first(data: Map<String, String>, vararg keys: String): String =
-        keys.firstNotNullOfOrNull { key -> data[key]?.takeIf { it.isNotBlank() } }.orEmpty()
+    private fun first(data: Map<String, String>, vararg keys: String): String {
+        for (key in keys) {
+            val value = data[key]
+            if (!value.isNullOrBlank()) return value
+        }
+        return ""
+    }
 
     private fun channelFor(type: String): String = when (type) {
         "geofence_arrival", "arrival", "arrival_wakeup" -> CHANNEL_ARRIVAL
@@ -234,14 +239,23 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         @JvmStatic
         fun createNotificationChannel(context: Context) {
-            (context as? MyFirebaseMessagingService)?.ensureChannels()
-                ?: run {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                        val channel = NotificationChannel(CHANNEL_ORDERS, context.getString(R.string.notif_channel_orders), NotificationManager.IMPORTANCE_HIGH)
-                        manager.createNotificationChannel(channel)
-                    }
-                }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channels = listOf(
+                NotificationChannel(CHANNEL_ARRIVAL, context.getString(R.string.notif_channel_arrival), NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CHANNEL_DEMAND, context.getString(R.string.notif_channel_demand), NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CHANNEL_ORDERS, context.getString(R.string.notif_channel_orders), NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CHANNEL_PROMOTIONS, context.getString(R.string.notif_channel_promotions), NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CHANNEL_SAVED_SEARCH, context.getString(R.string.notif_channel_saved_search), NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CHANNEL_CALENDAR, context.getString(R.string.notif_channel_calendar), NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CHANNEL_SOCIAL, context.getString(R.string.notif_channel_social), NotificationManager.IMPORTANCE_DEFAULT)
+            )
+            channels.forEach { channel ->
+                channel.enableVibration(true)
+                channel.enableLights(true)
+                channel.lightColor = 0xFF3F9CFF.toInt()
+                manager.createNotificationChannel(channel)
+            }
         }
     }
 }
