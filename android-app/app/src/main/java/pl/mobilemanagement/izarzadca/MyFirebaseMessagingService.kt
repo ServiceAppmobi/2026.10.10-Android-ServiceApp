@@ -209,7 +209,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         "savedsearchavailable", "saved_search_available" -> CHANNEL_SAVED_SEARCH
         "servicecalendarreminder", "calendar_reminder" -> CHANNEL_CALENDAR
         "whatsappinvite", "whatsapp_invite" -> CHANNEL_SOCIAL
-        else -> CHANNEL_ORDERS
+        else -> DEFAULT_CHANNEL_ID
     }
 
     private fun stableNotificationId(data: Map<String, String>, type: String): Int {
@@ -236,7 +236,8 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             NotificationChannel(CHANNEL_PROMOTIONS, getString(R.string.notif_channel_promotions), NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(CHANNEL_SAVED_SEARCH, getString(R.string.notif_channel_saved_search), NotificationManager.IMPORTANCE_HIGH),
             NotificationChannel(CHANNEL_CALENDAR, getString(R.string.notif_channel_calendar), NotificationManager.IMPORTANCE_HIGH),
-            NotificationChannel(CHANNEL_SOCIAL, getString(R.string.notif_channel_social), NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(CHANNEL_SOCIAL, getString(R.string.notif_channel_social), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(DEFAULT_CHANNEL_ID, DEFAULT_CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH)
         )
         channels.forEach { channel ->
             channel.enableVibration(true)
@@ -260,6 +261,8 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         private const val KEY_SEEN = "serviceapp_seen_notification_ids"
         private const val KEY_ARRIVAL_200 = "serviceapp_arrival_200_shown"
         private const val NOTIFICATION_GROUP = "serviceapp_notifications"
+        private const val DEFAULT_CHANNEL_ID = "default_channel"
+        private const val DEFAULT_CHANNEL_NAME = "notifications"
         private const val CHANNEL_ARRIVAL = "serviceapp_arrival"
         private const val CHANNEL_DEMAND = "serviceapp_demand"
         private const val CHANNEL_ORDERS = "serviceapp_orders"
@@ -288,7 +291,8 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
                 NotificationChannel(CHANNEL_PROMOTIONS, context.getString(R.string.notif_channel_promotions), NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(CHANNEL_SAVED_SEARCH, context.getString(R.string.notif_channel_saved_search), NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(CHANNEL_CALENDAR, context.getString(R.string.notif_channel_calendar), NotificationManager.IMPORTANCE_HIGH),
-                NotificationChannel(CHANNEL_SOCIAL, context.getString(R.string.notif_channel_social), NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(CHANNEL_SOCIAL, context.getString(R.string.notif_channel_social), NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(DEFAULT_CHANNEL_ID, DEFAULT_CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH)
             )
             channels.forEach { channel ->
                 channel.enableVibration(true)
