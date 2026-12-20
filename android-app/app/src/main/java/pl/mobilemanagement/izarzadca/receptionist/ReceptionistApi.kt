@@ -1544,6 +1544,13 @@ object ReceptionistApi {
     private fun isFcmLogoutPending(context: Context, tenantId: String): Boolean =
         fcmPrefs(context).getBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, false)
 
+    /** Detect a Receptionist logout interrupted before the app token was cleared. */
+    fun hasPendingLogoutForCurrentTenant(context: Context): Boolean {
+        val tenantId = prefs(context).getString(KEY_TENANT_ID, null)?.takeIf { it.isNotBlank() }
+            ?: return false
+        return fcmPrefs(context).getBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, false)
+    }
+
     private fun bumpPushTokenEpoch(context: Context, tenantId: String): Long =
         synchronized(pushTokenEpochLock) {
             val preferences = fcmPrefs(context)
