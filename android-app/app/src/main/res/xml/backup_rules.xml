@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- FCM cleanup records contain device-bound tokens and account credentials. -->
-    <exclude domain="sharedpref" path="serviceapp_receptionist_prefs.xml" />
+    <!-- Only device-bound FCM tokens and account cleanup credentials are excluded.
+         Calendar settings and booking history remain eligible for backup. -->
+    <exclude domain="sharedpref" path="serviceapp_receptionist_fcm_lifecycle_prefs.xml" />
 </full-backup-content>
