@@ -23,7 +23,7 @@ public class LogoutService {
         // Capture tenant credentials and start best-effort token removal before
         // local credentials are wiped. The request runs independently of logout.
         // Stop delayed Firebase refresh callbacks before clearing account credentials.
-        NotificationRegisterService.markLogoutPending(context);
+        NotificationRegisterService.markLogoutPending(context, tokenDataSource.getTokenInfo());
         ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context);
         tokenDataSource.clear();
         userDataSource.clear();
