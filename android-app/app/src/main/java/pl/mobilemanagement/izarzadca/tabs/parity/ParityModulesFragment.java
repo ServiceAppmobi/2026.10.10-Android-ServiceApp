@@ -153,7 +153,7 @@ public class ParityModulesFragment extends Fragment {
         head.addView(pill(kind, finished ? TILE : PALE_BLUE, finished ? MUTED : BLUE), params(-2, -2));
         card.addView(head);
         addGap(card, 4);
-        card.addView(label(question, choice ? 12 : 13, choice ? MUTED : TEXT, !choice));
+        card.addView(mediumLabel(question, choice ? 12 : 13, choice ? MUTED : TEXT));
         if (!choice && voters >= 0) {
             addGap(card, 4);
             card.addView(label(tr("♙  Liczba głosujących: ", "♙  Number of voters: ") + voters, 11, MUTED, false));
@@ -800,6 +800,13 @@ public class ParityModulesFragment extends Fragment {
             if (poppinsRegular != null) view.setTypeface(poppinsRegular);
         }
         view.setGravity(Gravity.CENTER_VERTICAL);
+        return view;
+    }
+
+    private TextView mediumLabel(String text, int size, int color) {
+        TextView view = label(text, size, color, false);
+        if (poppinsMedium == null) poppinsMedium = ResourcesCompat.getFont(requireContext(), R.font.poppins_medium);
+        if (poppinsMedium != null) view.setTypeface(poppinsMedium);
         return view;
     }
 
