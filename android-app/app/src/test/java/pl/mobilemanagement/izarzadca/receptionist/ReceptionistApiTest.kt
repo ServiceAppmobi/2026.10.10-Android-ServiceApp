@@ -186,7 +186,8 @@ class ReceptionistApiTest {
         assertTrue(ReceptionistApi.isTerminalFcmCleanupStatus(405))
         assertTrue(ReceptionistApi.isTerminalFcmCleanupStatus(410))
         assertTrue(ReceptionistApi.isTerminalFcmCleanupStatus(422))
-        assertFalse(ReceptionistApi.isTerminalFcmCleanupStatus(404))
+        // 404 is terminal too; the worker handles it earlier as "already unregistered".
+        assertTrue(ReceptionistApi.isTerminalFcmCleanupStatus(404))
         assertFalse(ReceptionistApi.isTerminalFcmCleanupStatus(408))
         assertFalse(ReceptionistApi.isTerminalFcmCleanupStatus(425))
         assertFalse(ReceptionistApi.isTerminalFcmCleanupStatus(429))
