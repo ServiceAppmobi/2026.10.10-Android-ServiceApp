@@ -107,6 +107,7 @@ public interface ApplicationComponent {
     void inject(SplashScreenActivity splashScreenActivity);
 
     void inject(MainActivity mainActivity);
+    void inject(pl.mobilemanagement.izarzadca.MyFirebaseMessagingService messagingService);
 
     void inject(MyServicesTabFragment myServicesTabFragment);
 
