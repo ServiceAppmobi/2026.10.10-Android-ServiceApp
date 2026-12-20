@@ -59,10 +59,12 @@ public class NotificationRegisterService {
             if (accessToken != null && !accessToken.trim().isEmpty()) {
                 editor.putString(KEY_ACTIVE_SESSION_FINGERPRINT, fingerprint(accessToken));
             }
+            // Invalidate queued/in-flight callbacks in this process even if disk
+            // persistence fails. The caller still completes local logout in a finally path.
+            DEVICE_REGISTRATION_GENERATION.incrementAndGet();
             if (!editor.commit()) {
                 throw new IllegalStateException("Unable to persist notification logout state");
             }
-            DEVICE_REGISTRATION_GENERATION.incrementAndGet();
         }
     }
 
