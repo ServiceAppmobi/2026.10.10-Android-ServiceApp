@@ -74,6 +74,13 @@
         </activity>
 
         <activity
+            android:name=".tabs.profile.promote.PromoteServiceActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:screenOrientation="portrait"
+            android:theme="@style/WhiteStatusBarTheme" />
+
+        <activity
             android:name=".tabs.MainActivity"
             android:exported="false"
             android:label="@string/gielda_uslug"
