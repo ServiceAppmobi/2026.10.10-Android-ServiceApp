@@ -1600,6 +1600,17 @@ object ReceptionistApi {
         fcmPrefs(context).getBoolean(KEY_FCM_LOGOUT_PENDING_PREFIX + tenantId, false)
 
     /** Detect a Receptionist logout interrupted before the app token was cleared. */
+    /** Clear the local logout identity only after the account token is gone. */
+    fun clearLogoutBearerAfterLocalTokenRemoval(context: Context) {
+        if (loginToken(context) != null) return
+        val lifecycle = fcmPrefs(context)
+        val editor = lifecycle.edit()
+        lifecycle.all.keys
+            .filter { it.startsWith(KEY_FCM_LOGOUT_BEARER_PREFIX) }
+            .forEach { editor.remove(it) }
+        check(editor.commit()) { "Unable to clear completed Receptionist logout identity" }
+    }
+
     fun hasPendingLogoutForCurrentTenant(context: Context): Boolean {
         val activeToken = loginToken(context) ?: return false
         val lifecycle = fcmPrefs(context)
@@ -1940,6 +1951,7 @@ object ReceptionistApi {
                 .remove(KEY_FCM_CLEANUP_API_KEY_PREFIX + tenantId)
                 .remove(KEY_FCM_CLEANUP_BEARER_PREFIX + tenantId)
                 .remove(KEY_FCM_CLEANUP_TOKEN_PREFIX + tenantId)
+                .remove(KEY_FCM_LOGOUT_BEARER_PREFIX + tenantId)
                 .remove(epochKey)
                 .commit()
             if (!retired) {
