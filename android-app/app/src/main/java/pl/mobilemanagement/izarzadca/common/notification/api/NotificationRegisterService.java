@@ -68,40 +68,56 @@ public class NotificationRegisterService {
         }
     }
 
+    /** Activity recreation must never clear a pending logout marker. */
     public void registerAuthenticatedSession(String accessToken, Action0 action) {
+        registerAuthenticatedSessionInternal(accessToken, action, false);
+    }
+
+    /** Called only after password/social login has explicitly succeeded. */
+    public void registerAfterExplicitLogin(String accessToken, Action0 action) {
+        registerAuthenticatedSessionInternal(accessToken, action, true);
+    }
+
+    private void registerAuthenticatedSessionInternal(
+            String accessToken, Action0 action, boolean explicitLogin) {
         if (accessToken == null || accessToken.trim().isEmpty()) {
             Timber.w("Skipping FCM registration without an authenticated access token");
             return;
         }
 
-        final String fingerprint = fingerprint(accessToken);
+        final String sessionFingerprint = fingerprint(accessToken);
         final long requestGeneration;
         synchronized (DEVICE_REGISTRATION_LOCK) {
             android.content.SharedPreferences preferences = context.getApplicationContext()
                     .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
             boolean logoutPending = preferences.getBoolean(KEY_LOGOUT_PENDING, false);
-            String previousFingerprint = preferences.getString(KEY_ACTIVE_SESSION_FINGERPRINT, null);
 
-            // Legacy app versions could persist logout_pending before session
-            // fingerprints existed. A successful authenticated MainActivity launch
-            // with a token is then the first reliable signal of a new login.
-            // When a fingerprint exists, require a different token as before.
-            if (shouldBlockAuthenticatedSession(logoutPending, previousFingerprint, fingerprint)) {
-                Timber.d("Skipping FCM registration while the same authenticated session is logging out");
+            // A legacy marker without a fingerprint is ambiguous: it may represent
+            // an interrupted logout with the old token still cached. Only the actual
+            // login success callback may clear any pending marker; Activity startup
+            // is never treated as proof of a new login.
+            if (logoutPending && !explicitLogin) {
+                Timber.d("Skipping FCM registration while a durable logout marker is pending");
                 return;
             }
 
-            preferences.edit()
+            boolean persisted = preferences.edit()
                     .putBoolean(KEY_LOGOUT_PENDING, false)
-                    .putString(KEY_ACTIVE_SESSION_FINGERPRINT, fingerprint)
-                    .apply();
+                    .putString(KEY_ACTIVE_SESSION_FINGERPRINT, sessionFingerprint)
+                    .commit();
+            if (!persisted) {
+                Timber.e("Unable to persist authenticated notification session; skipping FCM registration");
+                return;
+            }
             requestGeneration = DEVICE_REGISTRATION_GENERATION.incrementAndGet();
         }
         enqueueRegistration(true, action, requestGeneration);
     }
 
     static boolean shouldBlockAuthenticatedSession(boolean logoutPending, String previousFingerprint, String currentFingerprint) {
-        return logoutPending && previousFingerprint != null && previousFingerprint.equals(currentFingerprint);
+        // The presence of a durable marker is sufficient to block Activity startup.
+        // Explicit successful login clears it through registerAfterExplicitLogin().
+        return logoutPending;
     }
 
     /** Detect an interrupted logout before MainActivity exposes the signed-in UI. */
@@ -110,10 +126,7 @@ public class NotificationRegisterService {
         synchronized (DEVICE_REGISTRATION_LOCK) {
             android.content.SharedPreferences preferences = context.getApplicationContext()
                     .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
-            return shouldBlockAuthenticatedSession(
-                    preferences.getBoolean(KEY_LOGOUT_PENDING, false),
-                    preferences.getString(KEY_ACTIVE_SESSION_FINGERPRINT, null),
-                    fingerprint(accessToken));
+            return preferences.getBoolean(KEY_LOGOUT_PENDING, false);
         }
     }
 
