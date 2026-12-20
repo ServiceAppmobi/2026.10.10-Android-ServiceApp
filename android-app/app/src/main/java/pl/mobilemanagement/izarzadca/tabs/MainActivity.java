@@ -604,9 +604,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                     bottom.setSelectedItemId(R.id.home);
                 break;
         }
-        if (Objects.equals(getIntent().getStringExtra(MyFirebaseMessagingService.ALERT), "6")) {
-            openItemInDrawer('a', false);
-        }
+        routeNotificationIntent(getIntent());
     }
 
     private int notificationDp(float value) {
