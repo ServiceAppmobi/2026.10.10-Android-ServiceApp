@@ -468,4 +468,5 @@
     <string name="meters_saved">Odczyt zapisany</string>
     <string name="meters_updated">Odczyt zaktualizowany</string>
     <string name="promotion_error_generic">Nie udało się dokończyć promocji. Spróbuj ponownie.</string>
+    <string name="promote_my_service">Promuj moje usługi</string>
 </resources>
