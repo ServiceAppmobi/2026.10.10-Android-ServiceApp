@@ -27,7 +27,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         val payload = HashMap<String, String>()
         payload.putAll(message.data)
-        message.messageId?.let { payload.putIfAbsent("messageId", it) }
+        message.messageId?.let { if (!payload.containsKey("messageId")) payload["messageId"] = it }
 
         val rawTitle = message.notification?.title
             ?: first(payload, "title", "Title")
@@ -68,7 +68,11 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             .setOnlyAlertOnce(false)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
 
-        NotificationManagerCompat.from(this).notify(notificationId, builder.build())
+        try {
+            NotificationManagerCompat.from(this).notify(notificationId, builder.build())
+        } catch (_: SecurityException) {
+            // Android 13+ notification permission may still be awaiting the user's decision.
+        }
 
         // iOS displays the matching Premium Blue banner while the app is active.
         val foreground = Intent(ACTION_IN_APP_NOTIFICATION).setPackage(packageName).apply {
