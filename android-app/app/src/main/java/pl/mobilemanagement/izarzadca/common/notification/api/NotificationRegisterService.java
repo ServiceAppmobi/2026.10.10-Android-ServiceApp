@@ -47,11 +47,21 @@ public class NotificationRegisterService {
      * genuinely new login (different token) may start a fresh registration.
      */
     /** Mark logout synchronously so a process death cannot allow token refresh to re-register. */
-    public static void markLogoutPending(Context context) {
+    public static void markLogoutPending(Context context, String accessToken) {
         synchronized (DEVICE_REGISTRATION_LOCK) {
-            context.getApplicationContext()
-                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE)
-                    .edit().putBoolean(KEY_LOGOUT_PENDING, true).commit();
+            android.content.SharedPreferences preferences = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
+            android.content.SharedPreferences.Editor editor = preferences.edit()
+                    .putBoolean(KEY_LOGOUT_PENDING, true);
+            // Capture the current session even on older installs that never stored
+            // a fingerprint. A process death before TokenDataSource.clear() must
+            // not make the still-cached old token look like a fresh login.
+            if (accessToken != null && !accessToken.trim().isEmpty()) {
+                editor.putString(KEY_ACTIVE_SESSION_FINGERPRINT, fingerprint(accessToken));
+            }
+            if (!editor.commit()) {
+                throw new IllegalStateException("Unable to persist notification logout state");
+            }
             DEVICE_REGISTRATION_GENERATION.incrementAndGet();
         }
     }
@@ -88,7 +98,7 @@ public class NotificationRegisterService {
         enqueueRegistration(true, action, requestGeneration);
     }
 
-    private String fingerprint(String token) {
+    private static String fingerprint(String token) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(token.getBytes(StandardCharsets.UTF_8));
