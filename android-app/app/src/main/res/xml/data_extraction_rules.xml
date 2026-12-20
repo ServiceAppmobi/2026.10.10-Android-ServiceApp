@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <!-- Exclude device-bound FCM tokens and cleanup credentials only. -->
+        <!-- Exclude device-local push/session credentials only. -->
         <exclude domain="sharedpref" path="serviceapp_receptionist_fcm_lifecycle_prefs.xml" />
+        <exclude domain="sharedpref" path="serviceapp_notification_registration.xml" />
     </cloud-backup>
     <device-transfer>
-        <!-- Do not transfer device-bound FCM tokens or account cleanup credentials. -->
+        <!-- Do not transfer device-bound push tokens or auth-session fingerprints. -->
         <exclude domain="sharedpref" path="serviceapp_receptionist_fcm_lifecycle_prefs.xml" />
+        <exclude domain="sharedpref" path="serviceapp_notification_registration.xml" />
     </device-transfer>
 </data-extraction-rules>
