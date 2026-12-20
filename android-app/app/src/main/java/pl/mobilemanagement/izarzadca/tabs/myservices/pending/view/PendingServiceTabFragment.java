@@ -383,16 +383,18 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     }
 
     private void presentPaymentSheet(StripePaymentModel paymentModel) {
-        paymentSheet.presentWithPaymentIntent(
-                paymentModel.clientSecret,
-                new PaymentSheet.Configuration(
-                        getString(R.string.summary_order),
-                        new PaymentSheet.CustomerConfiguration(
+        PaymentSheet.Configuration configuration =
+                new PaymentSheet.Configuration.Builder(getString(R.string.summary_order))
+                        .customer(new PaymentSheet.CustomerConfiguration(
                                 paymentModel.customerId,
                                 paymentModel.ephemeralKey
-                        )
-                )
-        );
+                        ))
+                        .googlePay(new PaymentSheet.GooglePayConfiguration(
+                                PaymentSheet.GooglePayConfiguration.Environment.Test,
+                                "ES"
+                        ))
+                        .build();
+        paymentSheet.presentWithPaymentIntent(paymentModel.clientSecret, configuration);
     }
 
     private void onPaymentSheetResult(final PaymentSheetResult paymentSheetResult) {
@@ -480,7 +482,11 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
             if (key != null && !key.trim().isEmpty()) {
                 PaymentConfiguration.init(requireContext(), key.trim());
             }
-            PaymentSheet.Configuration.Builder configuration = new PaymentSheet.Configuration.Builder("ServiceApp");
+            PaymentSheet.Configuration.Builder configuration = new PaymentSheet.Configuration.Builder("ServiceApp")
+                    .googlePay(new PaymentSheet.GooglePayConfiguration(
+                            PaymentSheet.GooglePayConfiguration.Environment.Test,
+                            "ES"
+                    ));
             if (customerId != null && !customerId.isEmpty() && ephemeralKey != null && !ephemeralKey.isEmpty()) {
                 configuration.customer(new PaymentSheet.CustomerConfiguration(customerId, ephemeralKey));
             }
