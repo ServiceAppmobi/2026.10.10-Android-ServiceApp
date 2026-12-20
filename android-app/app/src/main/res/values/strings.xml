@@ -500,17 +500,21 @@
     <string name="notif_channel_social">Invitations</string>
     <string name="notif_arrival_title">Service provider nearby</string>
     <string name="notif_arrival_body">Your service provider is approaching.</string>
-    <string name="notif_demand_title">New service requests nearby</string>
-    <string name="notif_demand_body">There are %1$s open service requests in your area.</string>
-    <string name="notif_promo_title">Service promotion nearby</string>
-    <string name="notif_promo_reminder_title">Promotion reminder</string>
-    <string name="notif_promo_reminder_body">Your service promotion is ready to be renewed.</string>
+    <string name="notif_demand_title">Service providers needed</string>
+    <string name="notif_demand_body">There are %1$s open requests in your area. Expand your service area to win more orders!</string>
+    <string name="notif_promo_title">Service provider nearby</string>
+    <string name="notif_promo_reminder_title">Increase your visibility!</string>
+    <string name="notif_promo_reminder_body">Promote your services and get more customers in your area.</string>
     <string name="notif_saved_search_title">Saved service available</string>
-    <string name="notif_saved_search_body">A new service matching your saved search is available: %1$s.</string>
+    <string name="notif_saved_search_body">The service "%1$s" is now being offered in your area!</string>
     <string name="notif_new_enquiry_title">New service enquiry</string>
     <string name="notif_order_accepted_title">Your request was accepted</string>
     <string name="notif_order_completed_title">Service completed</string>
     <string name="notif_order_expired_title">Service request expired</string>
     <string name="notif_calendar_title">Service visit reminder</string>
     <string name="notif_whatsapp_title">Invite your friends to ServiceApp</string>
+    <string name="notif_arrival_200_title">Your service provider is at your door.</string>
+    <string name="notif_arrival_200_body">No waiting. They're here!</string>
+    <string name="notif_arrival_2000_title">Your service provider is on the way</string>
+    <string name="notif_arrival_2000_body">Arriving in about 5 minutes, get ready for the visit</string>
 </resources>
