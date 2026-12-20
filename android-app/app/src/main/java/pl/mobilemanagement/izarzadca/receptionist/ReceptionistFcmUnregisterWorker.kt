@@ -6,8 +6,7 @@ import androidx.work.WorkerParameters
 
 /**
  * Durable, network-constrained cleanup of an AI Receptionist FCM subscription.
- * Credentials and the last confirmed token are retained only until the server
- * confirms removal; WorkManager retries transient failures across process death.
+ * The tenant ID identifies an immutable cleanup record, never the active link.
  */
 class ReceptionistFcmUnregisterWorker(
     appContext: Context,
@@ -15,8 +14,10 @@ class ReceptionistFcmUnregisterWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        val tenantId = inputData.getString("tenant_id")
+            ?.takeIf { it.isNotBlank() } ?: return Result.failure()
         return try {
-            if (ReceptionistApi.retryPendingFcmUnregistration(applicationContext)) {
+            if (ReceptionistApi.retryPendingFcmUnregistration(applicationContext, tenantId)) {
                 Result.success()
             } else {
                 Result.retry()
