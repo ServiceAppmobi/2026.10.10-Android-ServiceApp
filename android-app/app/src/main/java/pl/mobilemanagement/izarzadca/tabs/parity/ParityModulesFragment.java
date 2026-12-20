@@ -14,9 +14,12 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.res.ResourcesCompat;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.tabs.TabLayout;
+
+import pl.mobilemanagement.izarzadca.R;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -40,6 +43,8 @@ public class ParityModulesFragment extends Fragment {
     private int guestRole;
     private int guestSection;
     private int bookingSection;
+    private Typeface poppinsRegular;
+    private Typeface poppinsBold;
 
     private String tr(String pl, String en) {
         return "pl".equals(Locale.getDefault().getLanguage()) ? pl : en;
@@ -541,7 +546,13 @@ public class ParityModulesFragment extends Fragment {
         view.setText(text);
         view.setTextSize(size);
         view.setTextColor(color);
-        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        if (bold) {
+            if (poppinsBold == null) poppinsBold = ResourcesCompat.getFont(requireContext(), R.font.poppins_bold);
+            view.setTypeface(poppinsBold != null ? poppinsBold : Typeface.DEFAULT_BOLD);
+        } else {
+            if (poppinsRegular == null) poppinsRegular = ResourcesCompat.getFont(requireContext(), R.font.poppins_regular);
+            if (poppinsRegular != null) view.setTypeface(poppinsRegular);
+        }
         view.setGravity(Gravity.CENTER_VERTICAL);
         return view;
     }
