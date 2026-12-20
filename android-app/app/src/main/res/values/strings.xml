@@ -521,4 +521,6 @@
     <string name="notif_prompt_body">Turn on ServiceApp notifications for new requests, arrival alerts, and order updates.</string>
     <string name="notif_prompt_allow">Enable notifications</string>
     <string name="notif_prompt_later">Maybe later</string>
+    <string name="notif_whatsapp_prompt_body">Invite friends to ServiceApp and share the app with people you know.</string>
+    <string name="notif_whatsapp_invite_action">Invite friends</string>
 </resources>
