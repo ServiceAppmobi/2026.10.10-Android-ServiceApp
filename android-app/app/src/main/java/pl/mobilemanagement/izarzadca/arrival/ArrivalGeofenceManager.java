@@ -111,7 +111,7 @@ public final class ArrivalGeofenceManager {
                     List<Geofence> fences = new ArrayList<>();
                     for (int i = 0; i < orders.length(); i++) {
                         JSONObject order = orders.optJSONObject(i);
-                        if (order == null || !order.optBoolean("active", true)) continue;
+                        if (order == null || !order.optBoolean("active", order.optBoolean("Active", true))) continue;
                         String id = first(order, "id", "Id", "orderId");
                         double lat = number(order, "latitude", "Latitude", "lat", "Lat");
                         double lng = number(order, "longitude", "Longitude", "lng", "Lng");
