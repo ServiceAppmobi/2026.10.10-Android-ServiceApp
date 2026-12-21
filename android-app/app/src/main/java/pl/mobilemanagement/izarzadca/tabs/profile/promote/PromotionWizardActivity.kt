@@ -206,7 +206,7 @@ class PromotionWizardActivity : AppCompatActivity() {
                 root.addView(outline("Wstecz"){step=3;render()})
             }
         }
-        root.addView(outline("Anuluj"){finish()})
+        root.addView(outline("Anuluj"){confirmCancelPromotion()})
     }
 
     private fun loadQuote(){
@@ -257,7 +257,40 @@ class PromotionWizardActivity : AppCompatActivity() {
                 .setPositiveButton("PIX"){_,_->pixForm()}.setNegativeButton("Karta"){_,_->stripe(result)}
                 .setNeutralButton("Anuluj"){_,_->cancelCampaign()}.show()
             else stripe(result)
-        }catch(e:Exception){error(e.message ?: getString(R.string.unknown_error))}}
+        }catch(e:Exception){
+            if (e is HttpException && e.code() == 409) {
+                try {
+                    val raw = e.response()?.errorBody()?.string().orEmpty()
+                    val conflict = try { com.google.gson.JsonParser.parseString(raw).asJsonObject } catch (_:Exception) { null }
+                    val conflictId = str(conflict,"campaignId","pendingCampaignId","activeCampaignId","promotionCampaignId")
+                    if (!conflictId.isNullOrBlank()) {
+                        withContext(Dispatchers.IO) { api.cancel(conflictId).toBlocking().first() }
+                    }
+                    checkoutKey = UUID.randomUUID().toString()
+                    quoteValid = false
+                    Toast.makeText(this@PromotionWizardActivity,"Odświeżam wycenę po konflikcie kampanii. Sprawdź ją i ponów płatność.",Toast.LENGTH_LONG).show()
+                    loadQuote()
+                } catch (refreshError:Exception) {
+                    error(refreshError.message ?: "Nie udało się odświeżyć wyceny kampanii.")
+                }
+            } else error(e.message ?: getString(R.string.unknown_error))
+        }}
+    }
+
+    private fun confirmCancelPromotion() {
+        if (campaignId.isBlank()) { finish(); return }
+        AlertDialog.Builder(this)
+            .setTitle("Anulować nieopłaconą promocję?")
+            .setMessage("Bieżąca kampania zostanie wycofana. Będziesz mógł zmienić usługę, obszar lub liczbę odbiorców.")
+            .setPositiveButton("Anuluj płatność i zmień promocję") { _, _ -> cancelCampaign() }
+            .setNegativeButton("Wróć do promocji", null)
+            .show()
+    }
+
+    override fun onBackPressed() {
+        if (campaignId.isNotBlank()) confirmCancelPromotion()
+        else if (step > 1) { step--; render() }
+        else super.onBackPressed()
     }
 
     private fun stripe(json:JsonObject){
