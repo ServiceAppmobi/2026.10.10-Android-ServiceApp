@@ -125,8 +125,8 @@ public class OrderDetailsActivity extends AppCompatActivity implements View.OnCl
         binding.tvAddress.setText(address);
         binding.addressCard.setVisibility(isEmpty(address) ? View.GONE : View.VISIBLE);
 
-        binding.tvCustomerEmail.setText(order.email);
-        binding.tvCustomerEmail.setVisibility(isEmpty(order.email) ? View.GONE : View.VISIBLE);
+        binding.tvCustomerEmail.setText(order.getEmail());
+        binding.tvCustomerEmail.setVisibility(isEmpty(order.getEmail()) ? View.GONE : View.VISIBLE);
 
         boolean hasPhone = !isEmpty(order.phone);
         binding.contactActionsRow.setVisibility(hasPhone ? View.VISIBLE : View.GONE);
@@ -134,7 +134,7 @@ public class OrderDetailsActivity extends AppCompatActivity implements View.OnCl
         binding.btnCallToCustomer.setOnClickListener(v -> callToCustomer(order.phone));
         binding.btnSaveInCalendar.setOnClickListener(v -> saveOrderInCalendar(order));
 
-        boolean hasCoordinates = order.lat != 0d && order.lng != 0d;
+        boolean hasCoordinates = order.getLatitude() != 0d && order.getLongitude() != 0d;
         binding.btnShowRoute.setVisibility(hasCoordinates || !isEmpty(address) ? View.VISIBLE : View.GONE);
         binding.btnShowRoute.setOnClickListener(v -> showRoute(order));
     }
@@ -155,14 +155,14 @@ public class OrderDetailsActivity extends AppCompatActivity implements View.OnCl
         List<String> notes = new ArrayList<>();
         addIfPresent(notes, order.getFullName());
         addIfPresent(notes, order.phone);
-        addIfPresent(notes, order.email);
+        addIfPresent(notes, order.getEmail());
         addIfPresent(notes, order.issueDescription);
         saveInCalendar(title, joinLines(notes), order.getAddress(), order.startDateTime, order.endDateTime);
     }
 
     private void showRoute(DuringOrderDetailsApiModel order) {
-        Uri destination = (order.lat != 0d && order.lng != 0d)
-                ? Uri.parse("google.navigation:q=" + order.lat + "," + order.lng)
+        Uri destination = (order.getLatitude() != 0d && order.getLongitude() != 0d)
+                ? Uri.parse("google.navigation:q=" + order.getLatitude() + "," + order.getLongitude())
                 : Uri.parse("geo:0,0?q=" + Uri.encode(order.getAddress()));
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, destination));
