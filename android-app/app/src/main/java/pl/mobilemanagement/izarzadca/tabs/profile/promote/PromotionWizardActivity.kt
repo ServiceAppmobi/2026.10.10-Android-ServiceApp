@@ -26,6 +26,13 @@ import pl.mobilemanagement.izarzadca.App
 import pl.mobilemanagement.izarzadca.BuildConfig
 import pl.mobilemanagement.izarzadca.R
 import pl.mobilemanagement.izarzadca.common.user.profile.UserProfile
+import pl.mobilemanagement.izarzadca.common.di.api.UnauthorizedApi
+import pl.mobilemanagement.izarzadca.common.model.api.DistanceArea
+import pl.mobilemanagement.izarzadca.common.model.api.SimpleServiceModel
+import pl.mobilemanagement.izarzadca.tabs.profile.api.ProfileApi
+import pl.mobilemanagement.izarzadca.tabs.profile.api.ServiceAreaUpdateRequest
+import pl.mobilemanagement.izarzadca.tabs.profile.edit.model.UpdateProviderApiModel
+import pl.mobilemanagement.izarzadca.tabs.profile.edit.model.UpdateUserApiModel
 import pl.mobilemanagement.izarzadca.common.user.profile.UserService
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.service.model.ServiceModel
 import java.util.Locale
@@ -38,6 +45,8 @@ import kotlin.math.max
 class PromotionWizardActivity : AppCompatActivity() {
     @Inject lateinit var api: PromotionApi
     @Inject lateinit var userService: UserService
+    @Inject lateinit var unauthorizedApi: UnauthorizedApi
+    @Inject lateinit var profileApi: ProfileApi
     private lateinit var paymentSheet: PaymentSheet
     private lateinit var root: LinearLayout
     private lateinit var stickyFooter: LinearLayout
@@ -196,12 +205,7 @@ class PromotionWizardActivity : AppCompatActivity() {
                     addView(label("Minimalna liczba odbiorców: " + effectiveMin,13,true,navy))
                     if(audienceCount<effectiveMin){
                         addView(label("Obecny obszar jest za mały. Zwiększ obszar usług, a następnie ponów sprawdzenie.",13,true,Color.rgb(146,64,14)))
-                        addView(primary("Zmień obszar usług"){
-                            startActivity(Intent(this@PromotionWizardActivity,pl.mobilemanagement.izarzadca.tabs.MainActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                                .putExtra("open_service_area_picker",true))
-                            finish()
-                        })
+                        addView(primary("Zmień obszar usług"){ openServiceAreaPicker() })
                     }
                     addView(outline("Odśwież odbiorców"){
                         scope?.launch{try{loading("Sprawdzanie…");loadPolicyAudience();render()}catch(e:Exception){error(e.message ?: "Błąd pobierania odbiorców")}}
@@ -309,10 +313,55 @@ class PromotionWizardActivity : AppCompatActivity() {
     }
 
     private fun openServiceAreaPicker() {
-        startActivity(Intent(this,pl.mobilemanagement.izarzadca.tabs.MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra("open_service_area_picker",true))
-        finish()
+        scope?.launch {
+            try {
+                loading("Pobieranie obszarów usług…")
+                val areas = withContext(Dispatchers.IO) { unauthorizedApi.getDistanceArea().toBlocking().first() }
+                val current = withContext(Dispatchers.IO) { userService.getProfileFromApi().toBlocking().first() }
+                if (areas.isNullOrEmpty()) throw IllegalStateException("Brak dostępnych obszarów usług.")
+                val labels = areas.map { it.value ?: it.id.toString() }.toTypedArray()
+                val selected = areas.indexOfFirst { it.id == current.companyBusinessAreaId }
+                AlertDialog.Builder(this@PromotionWizardActivity)
+                    .setTitle("Wybierz obszar usług")
+                    .setSingleChoiceItems(labels, selected) { dialog, which ->
+                        dialog.dismiss()
+                        val chosen = areas[which]
+                        scope?.launch {
+                            try {
+                                loading("Zapisywanie obszaru usług…")
+                                withContext(Dispatchers.IO) {
+                                    try {
+                                        profileApi.updateServiceArea(ServiceAreaUpdateRequest(chosen.id, chosen.value)).toBlocking().first()
+                                    } catch (saveError: Exception) {
+                                        if (saveError is HttpException && saveError.code() == 401) throw saveError
+                                        val base = UpdateUserApiModel(current.name,current.lastName,current.email,current.street,
+                                            current.number,current.postalCode,current.city,current.countryId,current.phone)
+                                        val unique = linkedMapOf<String,SimpleServiceModel>()
+                                        current.providedServices?.forEach { service ->
+                                            if (service?.serviceId?.isNotBlank() == true) unique[service.serviceId.trim()] = SimpleServiceModel(service.serviceId.trim())
+                                        }
+                                        val legacy = UpdateProviderApiModel(base,current.companyName,current.nip,current.companyDescription,
+                                            chosen.id,ArrayList(unique.values))
+                                        profileApi.updateProviderUserData(legacy).toBlocking().first()
+                                    }
+                                    userService.getProfileFromApi().toBlocking().first()
+                                }.also { updated -> profile = updated }
+                                providerLatLng = profile?.let { p ->
+                                    if (kotlin.math.abs(p.lat) > 0.0001 || kotlin.math.abs(p.lng) > 0.0001) LatLng(p.lat,p.lng) else null
+                                }
+                                loadPolicyAudience()
+                                render()
+                            } catch (e: Exception) {
+                                error(e.message ?: "Nie udało się zapisać obszaru usług.")
+                            }
+                        }
+                    }
+                    .setNegativeButton(android.R.string.cancel) { dialog, _ -> dialog.dismiss(); render() }
+                    .show()
+            } catch (e: Exception) {
+                error(e.message ?: "Nie udało się pobrać obszarów usług.")
+            }
+        }
     }
 
     private fun loadQuote(){
