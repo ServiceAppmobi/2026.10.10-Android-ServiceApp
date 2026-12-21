@@ -119,6 +119,8 @@ public interface ApplicationComponent {
 
     void inject(InviteFriendActivity inviteFriendActivity);
 
+    void inject(pl.mobilemanagement.izarzadca.tabs.profile.promote.PromotionWizardActivity activity);
+
 //    void inject(PromoteServiceActivity promoteServiceActivity);
 
     void inject(MyOrdersTabFragment myOrdersTabFragment);
