@@ -6,6 +6,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.location.Location;
+import android.os.Looper;
+import com.google.android.gms.location.LocationCallback;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationResult;
+import com.google.android.gms.location.FusedLocationProviderClient;
 import pl.mobilemanagement.izarzadca.BuildConfig;
 
 import androidx.core.content.ContextCompat;
@@ -21,6 +27,13 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -50,6 +63,14 @@ public final class ArrivalGeofenceManager {
     private static final ScheduledExecutorService RECONCILER = Executors.newSingleThreadScheduledExecutor();
     private static ScheduledFuture<?> reconcileTask;
     private static final AtomicBoolean SYNC_IN_FLIGHT = new AtomicBoolean(false);
+    private static final long LOCATION_UPLOAD_MIN_INTERVAL_MS = 15_000L;
+    private static final long MAX_LOCATION_AGE_MS = 45_000L;
+    private static final float MAX_LOCATION_ACCURACY_METERS = 100f;
+    private static final Set<String> ACTIVE_ORDER_IDS = ConcurrentHashMap.newKeySet();
+    private static final Map<String, Long> LAST_UPLOAD_MS = new ConcurrentHashMap<>();
+    private static FusedLocationProviderClient fusedLocationClient;
+    private static LocationCallback locationCallback;
+    private static final okhttp3.MediaType JSON = okhttp3.MediaType.parse("application/json; charset=utf-8");
 
     private ArrivalGeofenceManager() {}
 
@@ -109,6 +130,7 @@ public final class ArrivalGeofenceManager {
                     catch (Exception notArray) { orders = new JSONObject(body).optJSONArray("orders"); }
                     if (orders == null) return;
                     List<Geofence> fences = new ArrayList<>();
+                    ACTIVE_ORDER_IDS.clear();
                     for (int i = 0; i < orders.length(); i++) {
                         JSONObject order = orders.optJSONObject(i);
                         if (order == null || !order.optBoolean("active", order.optBoolean("Active", true))) continue;
@@ -120,11 +142,14 @@ public final class ArrivalGeofenceManager {
                         long dayStart = timestamp(order, "dayStartUtc", "DayStartUtc", now);
                         long dayEnd = timestamp(order, "dayEndUtc", "DayEndUtc", now + TimeUnit.DAYS.toMillis(1));
                         if (now < dayStart || now > dayEnd) continue;
+                        ACTIVE_ORDER_IDS.add(id);
                         addFence(fences, id, lat, lng, 2000f);
                         addFence(fences, id, lat, lng, 200f);
                         if (fences.size() >= 10) break; // Five orders, two rings each.
                     }
                     register(context, fences);
+                    if (!ACTIVE_ORDER_IDS.isEmpty()) startLocationUpdates(context.getApplicationContext());
+                    else stopLocationUpdates(context.getApplicationContext());
                 } catch (Exception e) {
                     android.util.Log.e(TAG, "Invalid arrival orders response", e);
                 } finally {
@@ -133,6 +158,92 @@ public final class ArrivalGeofenceManager {
                 }
             }
         });
+    }
+
+    private static void startLocationUpdates(Context context) {
+        if (!hasCurrentConsent(context) || !hasLocationPermissions(context) || ACTIVE_ORDER_IDS.isEmpty()) return;
+        if (locationCallback != null) return;
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(context);
+        LocationRequest request = LocationRequest.create()
+                .setPriority(LocationRequest.PRIORITY_HIGH_ACCURACY)
+                .setInterval(LOCATION_UPLOAD_MIN_INTERVAL_MS)
+                .setFastestInterval(10_000L)
+                .setSmallestDisplacement(25f);
+        locationCallback = new LocationCallback() {
+            @Override public void onLocationResult(LocationResult result) {
+                if (result == null || result.getLastLocation() == null) return;
+                Location location = result.getLastLocation();
+                long age = Math.abs(System.currentTimeMillis() - location.getTime());
+                if (age > MAX_LOCATION_AGE_MS || !location.hasAccuracy()
+                        || location.getAccuracy() < 0 || location.getAccuracy() > MAX_LOCATION_ACCURACY_METERS
+                        || Math.abs(location.getLatitude()) > 90 || Math.abs(location.getLongitude()) > 180) return;
+                long now = System.currentTimeMillis();
+                for (String orderId : new ArrayList<>(ACTIVE_ORDER_IDS)) {
+                    Long last = LAST_UPLOAD_MS.get(orderId);
+                    if (last != null && now - last < LOCATION_UPLOAD_MIN_INTERVAL_MS) continue;
+                    LAST_UPLOAD_MS.put(orderId, now);
+                    uploadLocation(context, orderId, location);
+                }
+            }
+        };
+        try {
+            fusedLocationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
+                    .addOnFailureListener(e -> android.util.Log.w(TAG, "Could not start arrival location updates", e));
+        } catch (SecurityException e) {
+            android.util.Log.w(TAG, "Location permission was revoked", e);
+        }
+    }
+
+    private static void stopLocationUpdates(Context context) {
+        if (fusedLocationClient != null && locationCallback != null) fusedLocationClient.removeLocationUpdates(locationCallback);
+        locationCallback = null;
+        ACTIVE_ORDER_IDS.clear();
+        LAST_UPLOAD_MS.clear();
+    }
+
+    private static void uploadLocation(Context context, String orderId, Location location) {
+        if (!hasCurrentConsent(context)) return;
+        String auth = token(context);
+        if (auth == null || auth.isEmpty()) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("latitude", location.getLatitude());
+            body.put("longitude", location.getLongitude());
+            body.put("accuracy", location.getAccuracy());
+            SimpleDateFormat utc = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+            utc.setTimeZone(TimeZone.getTimeZone("UTC"));
+            body.put("capturedUtc", utc.format(new Date(location.getTime())));
+            body.put("mock", Build.VERSION.SDK_INT >= 18 && location.isFromMockProvider());
+            Request request = new Request.Builder()
+                    .url(BuildConfig.BASE_URL + "Provider/Arrival/" + java.net.URLEncoder.encode(orderId, "UTF-8") + "/Location")
+                    .header("Authorization", auth)
+                    .post(okhttp3.RequestBody.create(JSON, body.toString())).build();
+            HTTP.newCall(request).enqueue(new Callback() {
+                @Override public void onFailure(Call call, IOException e) {
+                    android.util.Log.w(TAG, "Arrival location upload failed", e);
+                }
+                @Override public void onResponse(Call call, Response response) throws IOException {
+                    try {
+                        if (!response.isSuccessful() || response.body() == null) return;
+                        JSONObject result = new JSONObject(response.body().string());
+                        boolean shouldStop = result.optBoolean("stop", result.optBoolean("Stop", false));
+                        String status = result.optString("status", result.optString("Status", "")).toLowerCase(Locale.ROOT);
+                        if (shouldStop || "arrived".equals(status) || "completed".equals(status)
+                                || "canceled".equals(status) || "cancelled".equals(status)) {
+                            ACTIVE_ORDER_IDS.remove(orderId);
+                            LAST_UPLOAD_MS.remove(orderId);
+                            LocationServices.getGeofencingClient(context).removeGeofences(
+                                    java.util.Arrays.asList("arrival:2000:" + orderId, "arrival:200:" + orderId));
+                            if (ACTIVE_ORDER_IDS.isEmpty()) stopLocationUpdates(context);
+                        }
+                    } catch (Exception e) {
+                        android.util.Log.w(TAG, "Could not process arrival location response", e);
+                    } finally { response.close(); }
+                }
+            });
+        } catch (Exception e) {
+            android.util.Log.w(TAG, "Could not create arrival location payload", e);
+        }
     }
 
     private static void startPeriodicReconciliation(Context context) {
@@ -191,6 +302,7 @@ public final class ArrivalGeofenceManager {
     }
 
     public static void stop(Context context) {
+        stopLocationUpdates(context);
         stopPeriodicReconciliation();
         SYNC_IN_FLIGHT.set(false);
         LocationServices.getGeofencingClient(context).removeGeofences(pendingIntent(context));
