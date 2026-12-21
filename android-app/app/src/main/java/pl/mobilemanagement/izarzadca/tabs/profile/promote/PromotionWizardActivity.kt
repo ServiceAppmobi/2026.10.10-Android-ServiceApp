@@ -8,7 +8,6 @@ import android.widget.FrameLayout
 import android.os.*
 import android.view.Gravity
 import android.view.View
-import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -320,7 +319,7 @@ class PromotionWizardActivity : AppCompatActivity() {
                 val current = withContext(Dispatchers.IO) { userService.getProfileFromApi().toBlocking().first() }
                 if (areas.isNullOrEmpty()) throw IllegalStateException("Brak dostępnych obszarów usług.")
                 val labels = areas.map { it.value ?: it.id.toString() }.toTypedArray()
-                val selected = areas.indexOfFirst { it.id == current.companyBusinessAreaId }
+                val selected = areas.indexOfFirst { it.id.toLong() == current.companyBusinessAreaId }
                 AlertDialog.Builder(this@PromotionWizardActivity)
                     .setTitle("Wybierz obszar usług")
                     .setSingleChoiceItems(labels, selected) { dialog, which ->
