@@ -901,6 +901,13 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             case "demand":
                 bottom.setSelectedItemId(R.id.my_services);
                 break;
+            case "promotionreminder":
+            case "promotion_reminder":
+                // The old payment Activity is disabled; route safely to the provider's services
+                // instead of opening a non-functional payment screen.
+                bottom.setSelectedItemId(R.id.my_services);
+                showPromotionReminderDialog();
+                break;
             case "servicepromotion":
             case "service_promotion":
             case "partner_proximity":
@@ -945,6 +952,14 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             }
         }
         return fallback;
+    }
+
+    private void showPromotionReminderDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.notif_promo_reminder_title)
+                .setMessage(R.string.notif_promo_reminder_body)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> dialog.dismiss())
+                .show();
     }
 
     private void showPromotionNotificationDialog(Intent source) {
