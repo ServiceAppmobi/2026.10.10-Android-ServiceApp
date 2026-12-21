@@ -77,6 +77,13 @@
         </activity>
 
         <activity
+            android:name=".tabs.profile.promote.PromotionWizardActivity"
+            android:exported="false"
+            android:label="@string/notif_promo_title"
+            android:screenOrientation="portrait"
+            android:theme="@style/WhiteStatusBarTheme" />
+
+        <activity
             android:name=".tabs.MainActivity"
             android:exported="false"
             android:label="@string/gielda_uslug"
