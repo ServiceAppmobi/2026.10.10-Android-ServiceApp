@@ -43,7 +43,7 @@ public final class WhatsAppInviteCampaign extends BroadcastReceiver {
         }
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String token = context.getSharedPreferences("izarzadca_preference", Context.MODE_PRIVATE).getString("token", null);
-        if (token == null || token.trim().isEmpty() || prefs.getBoolean(FINISHED, false)) return;
+        if (token == null || token.trim().isEmpty() || "null".equalsIgnoreCase(token.trim()) || prefs.getBoolean(FINISHED, false)) return;
         MyFirebaseMessagingService.createNotificationChannel(context);
         Intent open = new Intent(context, SplashScreenActivity.class)
                 .putExtra("type", "whatsappinvite")
@@ -52,8 +52,8 @@ public final class WhatsAppInviteCampaign extends BroadcastReceiver {
                 PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
         NotificationCompat.Builder notification = new NotificationCompat.Builder(context, "serviceapp_social")
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle(context.getString(R.string.notif_whatsapp_title))
-                .setContentText(context.getString(R.string.notif_whatsapp_prompt_body))
+                .setContentTitle(context.getString(R.string.whatsapp_invite_title))
+                .setContentText(context.getString(R.string.whatsapp_invite_body))
                 .setContentIntent(tap)
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT);
@@ -67,7 +67,7 @@ public final class WhatsAppInviteCampaign extends BroadcastReceiver {
     public static void onSessionStart(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String token = context.getSharedPreferences("izarzadca_preference", Context.MODE_PRIVATE).getString("token", null);
-        if (token == null || token.trim().isEmpty()) {
+        if (token == null || token.trim().isEmpty() || "null".equalsIgnoreCase(token.trim())) {
             cancelAlarm(context);
             return;
         }
@@ -116,8 +116,8 @@ public final class WhatsAppInviteCampaign extends BroadcastReceiver {
 
     public static void showPrompt(Activity activity) {
         new android.app.AlertDialog.Builder(activity)
-                .setTitle(R.string.notif_whatsapp_title)
-                .setMessage(R.string.notif_whatsapp_prompt_body)
+                .setTitle(R.string.whatsapp_invite_title)
+                .setMessage(R.string.whatsapp_invite_body)
                 .setPositiveButton(R.string.notif_whatsapp_invite_action, (dialog, which) -> shareViaWhatsApp(activity))
                 .setNegativeButton(R.string.notif_prompt_later, (dialog, which) -> onDeclined(activity))
                 .show();
@@ -131,7 +131,17 @@ public final class WhatsAppInviteCampaign extends BroadcastReceiver {
         try {
             activity.startActivity(whatsapp);
             onSent(activity);
+            return;
         } catch (Exception notInstalled) {
+            Intent business = new Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp-smb://send?text=" + Uri.encode(message)));
+            business.setPackage("com.whatsapp.w4b");
+            try {
+                activity.startActivity(business);
+                onSent(activity);
+                return;
+            } catch (Exception businessNotInstalled) {
+                // Continue with the system share sheet when neither WhatsApp app is installed.
+            }
             Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message);
             try {
                 activity.startActivity(Intent.createChooser(share, activity.getString(R.string.notif_whatsapp_title)));
@@ -158,7 +168,7 @@ public final class WhatsAppInviteCampaign extends BroadcastReceiver {
     private static void reschedule(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long due = prefs.getLong(DUE, 0L);
-        if (!prefs.getBoolean(FINISHED, false) && due > System.currentTimeMillis()) schedule(context, due);
+        if (!prefs.getBoolean(FINISHED, false) && due > 0L) schedule(context, Math.max(System.currentTimeMillis() + 10_000L, due));
     }
 
     private static void cancelAlarm(Context context) {
