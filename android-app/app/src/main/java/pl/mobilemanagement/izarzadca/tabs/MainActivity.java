@@ -62,6 +62,7 @@ import pl.mobilemanagement.izarzadca.R;
 import pl.mobilemanagement.izarzadca.common.BackHandlerInterface;
 import pl.mobilemanagement.izarzadca.common.invite.InviteFriendActivity;
 import pl.mobilemanagement.izarzadca.common.notification.ServiceAppCalendarReminderReceiver;
+import pl.mobilemanagement.izarzadca.common.notification.ServiceAreaNotificationHelper;
 import pl.mobilemanagement.izarzadca.common.notification.WhatsAppInviteCampaign;
 import pl.mobilemanagement.izarzadca.common.di.api.UnauthorizedApi;
 import pl.mobilemanagement.izarzadca.common.model.api.DistanceArea;
@@ -988,7 +989,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 .compose(Rx.applySchedulers())
                 .subscribe(areas -> {
                     if (areas == null || areas.isEmpty()) {
-                        ApiErrorDialogHelper.show(this, new IllegalStateException(getString(R.string.default_error)));
+                        ApiErrorDialogHelper.show(this, new IllegalStateException(getString(R.string.unknown_error)));
                         return;
                     }
                     serviceAreaProfileSubscription = userService.getProfileFromApi()
@@ -1015,7 +1016,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                     dialog.dismiss();
                     saveServiceArea(profile, chosen);
                 })
-                .setNegativeButton(R.string.cancel, (dialog, which) -> dialog.dismiss())
+                .setNegativeButton(R.string.send_cancel, (dialog, which) -> dialog.dismiss())
                 .show();
     }
 
