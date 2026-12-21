@@ -511,4 +511,7 @@
     <string name="whatsapp_invite_title">Zaproś znajomych do ServiceApp</string>
     <string name="whatsapp_invite_body">Podziel się ServiceApp ze znajomymi i pomóż im znaleźć sprawdzonych lokalnych usługodawców.</string>
     <string name="notif_arrival_wakeup_body">Otwórz ServiceApp, aby wznowić przypomnienia o zbliżającej się wizycie.</string>
+
+    <string name="notif_choose_service_area">Wybierz obszar usług</string>
+    <string name="notif_service_area_updated">Zaktualizowano obszar usług: %1$s</string>
 </resources>
