@@ -62,6 +62,7 @@ import pl.mobilemanagement.izarzadca.R;
 import pl.mobilemanagement.izarzadca.common.BackHandlerInterface;
 import pl.mobilemanagement.izarzadca.common.invite.InviteFriendActivity;
 import pl.mobilemanagement.izarzadca.common.notification.ServiceAppCalendarReminderReceiver;
+import pl.mobilemanagement.izarzadca.common.notification.WhatsAppInviteCampaign;
 import pl.mobilemanagement.izarzadca.common.invite.contact.InviteType;
 import pl.mobilemanagement.izarzadca.common.di.DaggerViewModelFactory;
 import pl.mobilemanagement.izarzadca.common.notification.api.NotificationRegisterService;
@@ -187,6 +188,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             return;
         }
         notificationRegisterService.register(true, null);
+        WhatsAppInviteCampaign.onSessionStart(this);
         addNavigationItemClickLister();
         instance = this;
 
@@ -266,6 +268,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
     private void clearNotificationSessionState() {
         ServiceAppCalendarReminderReceiver.clearAll(this);
+        WhatsAppInviteCampaign.cancelForLogout(this);
         MyFirebaseMessagingService.clearSessionNotificationState(this);
     }
 
@@ -980,15 +983,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void showWhatsAppInviteNotificationDialog() {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.notif_whatsapp_title)
-                .setMessage(R.string.notif_whatsapp_prompt_body)
-                .setPositiveButton(R.string.notif_whatsapp_invite_action, (dialog, which) -> {
-                    InviteFriendActivity.start(this, InviteType.PHONE);
-                    dialog.dismiss();
-                })
-                .setNegativeButton(R.string.notif_prompt_later, (dialog, which) -> dialog.dismiss())
-                .show();
+        WhatsAppInviteCampaign.showPrompt(this);
     }
 
     public void setToolbarVisibility(boolean visibility) {
