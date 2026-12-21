@@ -514,4 +514,8 @@
 
     <string name="notif_choose_service_area">Wybierz obszar usług</string>
     <string name="notif_service_area_updated">Zaktualizowano obszar usług: %1$s</string>
+    <string name="call_by_whatsapp">WhatsApp</string>
+    <string name="call_by_phone">Zadzwoń</string>
+    <string name="show_route">Pokaż trasę</string>
+    <string name="order_action_unavailable">Ta czynność nie jest dostępna na tym urządzeniu.</string>
 </resources>
