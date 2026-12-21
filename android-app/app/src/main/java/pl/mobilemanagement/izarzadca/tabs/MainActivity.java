@@ -93,6 +93,7 @@ import pl.mobilemanagement.izarzadca.tabs.orderservice.OrderServiceTabFragment;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.DifferentAddressActivity;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.model.AddressPlace;
 import pl.mobilemanagement.izarzadca.tabs.profile.ProfileTabFragment;
+import pl.mobilemanagement.izarzadca.tabs.profile.promote.PromotionWizardActivity;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.Bills;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.FailureReport;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.Messages;
@@ -237,6 +238,10 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         }
 
         observe(savedInstanceState);
+        if (getIntent().getBooleanExtra("open_service_area_picker", false)) {
+            getIntent().removeExtra("open_service_area_picker");
+            bottom.post(this::showServiceAreaPicker);
+        }
 
         viewModel.loginIntercom();
         Intercom.client().setLauncherVisibility(Intercom.Visibility.GONE);
@@ -925,10 +930,10 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 break;
             case "promotionreminder":
             case "promotion_reminder":
-                // The old payment Activity is disabled; route safely to the provider's services
-                // instead of opening a non-functional payment screen.
-                bottom.setSelectedItemId(R.id.my_services);
-                showPromotionReminderDialog();
+                if (accountTypeDataSource.getAccountType() != null
+                        && accountTypeDataSource.getAccountType().isProvider()) {
+                    startActivity(new Intent(this, PromotionWizardActivity.class));
+                }
                 break;
             case "servicepromotion":
             case "service_promotion":
