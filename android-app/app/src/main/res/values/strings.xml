@@ -529,4 +529,8 @@
 
     <string name="whatsapp_invite_message">Join me on ServiceApp! Find and request trusted local services: https://serviceapp.mobi/#/</string>
     <string name="whatsapp_invite_unavailable">WhatsApp and the sharing options are unavailable on this device.</string>
+
+    <string name="whatsapp_invite_title">Invite your friends to ServiceApp</string>
+    <string name="whatsapp_invite_body">Share ServiceApp with people you know and help them find trusted local services.</string>
+    <string name="notif_arrival_wakeup_body">Open ServiceApp to resume arrival reminders for your visit.</string>
 </resources>
