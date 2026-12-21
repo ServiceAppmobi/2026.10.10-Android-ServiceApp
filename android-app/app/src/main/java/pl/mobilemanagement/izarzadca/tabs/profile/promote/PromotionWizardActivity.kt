@@ -322,9 +322,10 @@ class PromotionWizardActivity : AppCompatActivity() {
     private fun verifyPix(){
         if(campaignId.isBlank())return
         scope?.launch{try{
-            val j=withContext(Dispatchers.IO){api.verify(campaignId).toBlocking().first()}
+            val response=withContext(Dispatchers.IO){api.verify(campaignId).toBlocking().first()}
+            val j=response.body()
             val s=str(j,"status")?.lowercase(Locale.ROOT).orEmpty()
-            if(bool(j,"paid")==true || s in setOf("paid","succeeded","active","completed")){pixPoll?.let(handler::removeCallbacks);verifyAndFinish()}
+            if(response.isSuccessful && (j==null || bool(j,"paid")==true || s in setOf("paid","succeeded","active","completed"))){pixPoll?.let(handler::removeCallbacks);verifyAndFinish()}
         }catch(_:Exception){}}
     }
     private fun onPaymentSheetResult(result:PaymentSheetResult){
@@ -333,7 +334,10 @@ class PromotionWizardActivity : AppCompatActivity() {
     }
     private fun verifyAndFinish(){
         scope?.launch{try{
-            if(campaignId.isNotBlank())withContext(Dispatchers.IO){api.verify(campaignId).toBlocking().first()}
+            if(campaignId.isNotBlank()) {
+                val verified=withContext(Dispatchers.IO){api.verify(campaignId).toBlocking().first()}
+                if(!verified.isSuccessful) throw IllegalStateException("Serwer nie potwierdził kampanii (HTTP "+verified.code()+").")
+            }
             pixPoll?.let(handler::removeCallbacks)
             Toast.makeText(this@PromotionWizardActivity,"Promocja została potwierdzona.",Toast.LENGTH_LONG).show();finish()
         }catch(e:Exception){error(e.message ?: "Nie udało się potwierdzić promocji.")}}
