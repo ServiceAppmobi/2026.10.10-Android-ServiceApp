@@ -22,6 +22,13 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -40,6 +47,9 @@ public final class ArrivalGeofenceManager {
     private static final String TAG = "ServiceAppArrival";
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build();
+    private static final ScheduledExecutorService RECONCILER = Executors.newSingleThreadScheduledExecutor();
+    private static ScheduledFuture<?> reconcileTask;
+    private static final AtomicBoolean SYNC_IN_FLIGHT = new AtomicBoolean(false);
 
     private ArrivalGeofenceManager() {}
 
@@ -75,15 +85,21 @@ public final class ArrivalGeofenceManager {
             stop(context);
             return;
         }
+        startPeriodicReconciliation(context.getApplicationContext());
+        if (!SYNC_IN_FLIGHT.compareAndSet(false, true)) return;
         String token = token(context);
         Request request = new Request.Builder().url(BuildConfig.BASE_URL + "Provider/Arrival/Orders")
                 .header("Authorization", token).get().build();
         HTTP.newCall(request).enqueue(new Callback() {
-            @Override public void onFailure(Call call, IOException e) { android.util.Log.w(TAG, "Arrival orders sync failed", e); }
+            @Override public void onFailure(Call call, IOException e) {
+                SYNC_IN_FLIGHT.set(false);
+                android.util.Log.w(TAG, "Arrival orders sync failed", e);
+            }
             @Override public void onResponse(Call call, Response response) throws IOException {
                 if (!response.isSuccessful() || response.body() == null) {
                     android.util.Log.w(TAG, "Arrival orders API returned HTTP " + response.code());
                     response.close();
+                    SYNC_IN_FLIGHT.set(false);
                     return;
                 }
                 try {
@@ -100,6 +116,10 @@ public final class ArrivalGeofenceManager {
                         double lat = number(order, "latitude", "Latitude", "lat", "Lat");
                         double lng = number(order, "longitude", "Longitude", "lng", "Lng");
                         if (id.isEmpty() || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat == 0 && lng == 0)) continue;
+                        long now = System.currentTimeMillis();
+                        long dayStart = timestamp(order, "dayStartUtc", "DayStartUtc", now);
+                        long dayEnd = timestamp(order, "dayEndUtc", "DayEndUtc", now + TimeUnit.DAYS.toMillis(1));
+                        if (now < dayStart || now > dayEnd) continue;
                         addFence(fences, id, lat, lng, 2000f);
                         addFence(fences, id, lat, lng, 200f);
                         if (fences.size() >= 10) break; // Five orders, two rings each.
@@ -107,9 +127,39 @@ public final class ArrivalGeofenceManager {
                     register(context, fences);
                 } catch (Exception e) {
                     android.util.Log.e(TAG, "Invalid arrival orders response", e);
-                } finally { response.close(); }
+                } finally {
+                    response.close();
+                    SYNC_IN_FLIGHT.set(false);
+                }
             }
         });
+    }
+
+    private static void startPeriodicReconciliation(Context context) {
+        synchronized (ArrivalGeofenceManager.class) {
+            if (reconcileTask != null && !reconcileTask.isCancelled()) return;
+            reconcileTask = RECONCILER.scheduleWithFixedDelay(() -> {
+                if (hasCurrentConsent(context) && hasLocationPermissions(context)) start(context);
+                else stopPeriodicReconciliation();
+            }, 60, 60, TimeUnit.SECONDS);
+        }
+    }
+
+    private static void stopPeriodicReconciliation() {
+        synchronized (ArrivalGeofenceManager.class) {
+            if (reconcileTask != null) reconcileTask.cancel(false);
+            reconcileTask = null;
+        }
+    }
+
+    private static long timestamp(JSONObject order, String key1, String key2, long fallback) {
+        String raw = first(order, key1, key2);
+        if (raw.isEmpty()) return fallback;
+        try { return OffsetDateTime.parse(raw).toInstant().toEpochMilli(); }
+        catch (DateTimeParseException ignored) {
+            try { return Instant.parse(raw).toEpochMilli(); }
+            catch (DateTimeParseException ignoredAgain) { return fallback; }
+        }
     }
 
     private static void addFence(List<Geofence> list, String id, double lat, double lng, float radius) {
@@ -141,6 +191,8 @@ public final class ArrivalGeofenceManager {
     }
 
     public static void stop(Context context) {
+        stopPeriodicReconciliation();
+        SYNC_IN_FLIGHT.set(false);
         LocationServices.getGeofencingClient(context).removeGeofences(pendingIntent(context));
     }
 
