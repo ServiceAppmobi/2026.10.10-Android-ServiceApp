@@ -34,6 +34,7 @@ class PromotionWizardActivity : AppCompatActivity() {
     @Inject lateinit var userService: UserService
     private lateinit var paymentSheet: PaymentSheet
     private lateinit var root: LinearLayout
+    private lateinit var stickyFooter: LinearLayout
     private var scope: CoroutineScope? = null
     private var profile: UserProfile? = null
     private var services: List<ServiceModel> = emptyList()
@@ -70,8 +71,11 @@ class PromotionWizardActivity : AppCompatActivity() {
         App.component.inject(this)
         paymentSheet = PaymentSheet(this, ::onPaymentSheetResult)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-        root = LinearLayout(this).apply { orientation=1; setPadding(dp(16),dp(16),dp(16),dp(24)); setBackgroundColor(pale) }
-        setContentView(ScrollView(this).apply { addView(root) })
+        root = LinearLayout(this).apply { orientation=1; setPadding(dp(16),dp(12),dp(16),dp(8)); setBackgroundColor(pale) }
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
+        stickyFooter = LinearLayout(this).apply { orientation=1; setPadding(dp(16),dp(10),dp(16),dp(12)); setBackgroundColor(Color.WHITE); elevation=dp(12).toFloat() }
+        val screen = LinearLayout(this).apply { orientation=1; setBackgroundColor(pale); addView(scroll,LinearLayout.LayoutParams(-1,0,1f)); addView(stickyFooter,LinearLayout.LayoutParams(-1,-2)) }
+        setContentView(screen)
         loading("Ładowanie promocji…")
         scope?.launch {
             try {
@@ -122,6 +126,7 @@ class PromotionWizardActivity : AppCompatActivity() {
 
     private fun render() {
         root.removeAllViews()
+        stickyFooter.removeAllViews()
         root.addView(card {
             background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(navy,blue)).apply{cornerRadius=dp(20).toFloat()}
             addView(label("Promuj swoje usługi",20,true,Color.WHITE))
@@ -145,7 +150,7 @@ class PromotionWizardActivity : AppCompatActivity() {
                     addView(spinner)
                     addView(label("Promocja użyje obszaru usług zapisanego w profilu.",12,false,muted))
                 })
-                root.addView(primary("Przejdź do kroku 2"){step=2;render()})
+                stickyFooter.addView(primary("Przejdź do kroku 2"){step=2;render()})
             }
             2 -> {
                 root.addView(card {
@@ -166,11 +171,11 @@ class PromotionWizardActivity : AppCompatActivity() {
                         scope?.launch{try{loading("Sprawdzanie…");loadPolicyAudience();render()}catch(e:Exception){error(e.message ?: "Błąd pobierania odbiorców")}}
                     })
                 })
-                root.addView(primary("Dalej",audienceCount>=effectiveMin){
+                stickyFooter.addView(primary("Dalej",audienceCount>=effectiveMin){
                     if(audienceCount<effectiveMin) error("Potrzebujesz co najmniej " + effectiveMin + " odbiorców.")
                     else{step=3;quoteValid=false;render();loadQuote()}
                 })
-                root.addView(outline("Wstecz"){step=1;render()})
+                stickyFooter.addView(outline("Wstecz"){step=1;render()})
             }
             3 -> {
                 root.addView(card {
@@ -191,8 +196,8 @@ class PromotionWizardActivity : AppCompatActivity() {
                     addView(label(if(quoteValid)"Wycena serwera: "+money(totalMinor)+" "+currency else "Wymagana wycena serwera",14,true,navy))
                     if(!quoteValid)addView(outline("Przelicz cenę"){loadQuote()})
                 })
-                root.addView(primary("Przejdź do płatności",audienceCount>=effectiveMin){if(audienceCount<effectiveMin)error("Za mało odbiorców.")else{step=4;render();loadQuote()}})
-                root.addView(outline("Wstecz"){step=2;render()})
+                stickyFooter.addView(primary("Przejdź do płatności",audienceCount>=effectiveMin){if(audienceCount<effectiveMin)error("Za mało odbiorców.")else{step=4;render();loadQuote()}})
+                stickyFooter.addView(outline("Wstecz"){step=2;render()})
             }
             else -> {
                 root.addView(card {
@@ -203,11 +208,11 @@ class PromotionWizardActivity : AppCompatActivity() {
                     addView(label(if(paymentRequired)money(totalMinor)+" "+currency else "Bezpłatna promocja",25,true,navy))
                     if(!paymentAvailable && paymentRequired)addView(label("Płatności są chwilowo niedostępne.",13,true,Color.RED))
                 })
-                root.addView(primary(if(paymentRequired)"Zapłać i wyślij" else "Wyślij bezpłatną promocję",paymentAvailable || !paymentRequired){checkout()})
-                root.addView(outline("Wstecz"){step=3;render()})
+                stickyFooter.addView(primary(if(paymentRequired)"Zapłać i wyślij" else "Wyślij bezpłatną promocję",paymentAvailable || !paymentRequired){checkout()})
+                stickyFooter.addView(outline("Wstecz"){step=3;render()})
             }
         }
-        root.addView(outline("Anuluj"){confirmCancelPromotion()})
+        stickyFooter.addView(outline("Anuluj"){confirmCancelPromotion()})
     }
 
     private fun loadQuote(){
@@ -405,7 +410,7 @@ class PromotionWizardActivity : AppCompatActivity() {
         scope?.launch{try{withContext(Dispatchers.IO){api.cancel(campaignId).toBlocking().first()}}catch(_:Exception){};finish()}
     }
 
-    private fun loading(message:String){root.removeAllViews();root.addView(label(message,15,true,navy).apply{setPadding(dp(16),dp(28),dp(16),dp(28))})}
+    private fun loading(message:String){root.removeAllViews();stickyFooter.removeAllViews();root.addView(label(message,15,true,navy).apply{setPadding(dp(16),dp(28),dp(16),dp(28))})}
     private fun error(message:String){AlertDialog.Builder(this).setTitle(R.string.error_title).setMessage(message).setPositiveButton(android.R.string.ok,null).show();if(root.childCount==0)render()}
     private fun money(amount:Long)=String.format(Locale.getDefault(),"%.2f",amount/Math.pow(10.0,decimals.toDouble()))
     private fun dp(v:Int)=(v*resources.displayMetrics.density+0.5f).toInt()
