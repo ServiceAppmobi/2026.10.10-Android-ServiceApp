@@ -504,4 +504,7 @@
     <string name="notif_saved_search_order_action">Zamów usługę</string>
     <string name="notif_calendar_one_hour_default">Wizyta za 1 godzinę</string>
     <string name="notif_calendar_one_hour_body">%1$s — %2$s</string>
+
+    <string name="whatsapp_invite_message">Dołącz do ServiceApp! Znajdź i zamów sprawdzone usługi w swojej okolicy: https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_unavailable">Nie można otworzyć WhatsApp ani udostępniania wiadomości.</string>
 </resources>
