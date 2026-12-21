@@ -7,7 +7,7 @@ public class DuringOrderDetailsApiModel {
     public final String number;
     public final String name;
     public final String lastname;
-    public final String emial;
+    public final String email;
     public final String phone;
     public final String issueDescription;
     public final Date startDateTime;
@@ -15,6 +15,9 @@ public class DuringOrderDetailsApiModel {
     public final String street;
     public final String postalCode;
     public final String city;
+    public final String country;
+    public double lat;
+    public double lng;
     public final String serviceName;
     public final List<String> photos;
 
@@ -22,7 +25,7 @@ public class DuringOrderDetailsApiModel {
         this.number = number;
         this.name = name;
         this.lastname = lastname;
-        this.emial = emial;
+        this.email = emial;
         this.phone = phone;
         this.issueDescription = issueDescription;
         this.startDateTime = startDateTime;
@@ -30,19 +33,28 @@ public class DuringOrderDetailsApiModel {
         this.street = street;
         this.postalCode = postalCode;
         this.city = city;
+        this.country = country;
         this.serviceName = serviceName;
         this.photos = photos;
     }
 
     public String getFullName() {
-        return name + " " + lastname;
+        String first = name == null ? "" : name.trim();
+        String last = lastname == null ? "" : lastname.trim();
+        return (first + " " + last).trim();
     }
 
     public String getAddress() {
-        String address = street;
-        if (number != null) {
-            address += " " + number;
-        }
-        return address + " " + city;
+        String streetLine = joinNonEmpty(street, number, " ");
+        String cityLine = joinNonEmpty(postalCode, city, " ");
+        return joinNonEmpty(streetLine, joinNonEmpty(cityLine, country, ", "), ", ");
+    }
+
+    private static String joinNonEmpty(String first, String second, String separator) {
+        String a = first == null ? "" : first.trim();
+        String b = second == null ? "" : second.trim();
+        if (a.isEmpty()) return b;
+        if (b.isEmpty()) return a;
+        return a + separator + b;
     }
 }
