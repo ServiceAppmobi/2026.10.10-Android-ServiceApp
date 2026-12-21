@@ -134,7 +134,7 @@ public class OrderDetailsActivity extends AppCompatActivity implements View.OnCl
         binding.btnCallToCustomer.setOnClickListener(v -> callToCustomer(order.phone));
         binding.btnSaveInCalendar.setOnClickListener(v -> saveOrderInCalendar(order));
 
-        boolean hasCoordinates = order.getLatitude() != 0d && order.getLongitude() != 0d;
+        boolean hasCoordinates = order.getLatitude() != 0d || order.getLongitude() != 0d;
         binding.btnShowRoute.setVisibility(hasCoordinates || !isEmpty(address) ? View.VISIBLE : View.GONE);
         binding.btnShowRoute.setOnClickListener(v -> showRoute(order));
     }
@@ -179,6 +179,7 @@ public class OrderDetailsActivity extends AppCompatActivity implements View.OnCl
     private void openWhatsApp(String phone) {
         if (isEmpty(phone)) return;
         String digits = phone.replaceAll("[^0-9]", "");
+        if (digits.startsWith("00")) digits = digits.substring(2);
         if (digits.isEmpty()) return;
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + digits)));
