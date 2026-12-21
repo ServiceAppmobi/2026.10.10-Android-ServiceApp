@@ -1,7 +1,7 @@
 name: Build Android ServiceApp
 on:
   push:
-    branches: [ main, feat/ai-receptionist-gemini-live ]
+    branches: [ main, feat/ai-receptionist-gemini-live, feature/presupuesto-sharepoint-documents ]
   workflow_dispatch:
 
 jobs:
