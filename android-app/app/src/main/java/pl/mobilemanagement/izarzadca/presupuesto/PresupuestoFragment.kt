@@ -900,6 +900,8 @@ class PresupuestoFragment : Fragment() {
             transaction = ""
             pendingPaymentIntentId = null
             paidPrice = null
+            storedDocuments = emptyList()
+            documentsLoaded = false
             go(1)
         })
     }
