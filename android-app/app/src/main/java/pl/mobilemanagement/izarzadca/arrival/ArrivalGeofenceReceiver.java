@@ -53,14 +53,14 @@ public class ArrivalGeofenceReceiver extends BroadcastReceiver {
                 .addOnSuccessListener(location -> {
                     if (location != null && Math.abs(System.currentTimeMillis() - location.getTime()) <= 45000
                             && location.hasAccuracy() && location.getAccuracy() <= 100f) {
-                        upload(context, orderId, location);
+                        upload(context, orderId, requestId, location);
                     }
                     pending.finish();
                 })
                 .addOnFailureListener(e -> pending.finish());
     }
 
-    private void upload(Context context, String orderId, Location location) {
+    private void upload(Context context, String orderId, String requestId, Location location) {
         String token = ArrivalGeofenceManager.token(context);
         if (token == null || token.isEmpty() || !ArrivalGeofenceManager.hasCurrentConsent(context)) return;
         try {
@@ -77,8 +77,24 @@ public class ArrivalGeofenceReceiver extends BroadcastReceiver {
             HTTP.newCall(request).enqueue(new Callback() {
                 @Override public void onFailure(Call call, IOException e) { android.util.Log.w("ServiceAppArrival", "Arrival location upload failed", e); }
                 @Override public void onResponse(Call call, Response response) {
-                    if (!response.isSuccessful()) android.util.Log.w("ServiceAppArrival", "Arrival upload HTTP " + response.code());
-                    response.close();
+                    try {
+                        if (!response.isSuccessful()) {
+                            android.util.Log.w("ServiceAppArrival", "Arrival upload HTTP " + response.code());
+                            return;
+                        }
+                        if (response.body() == null) return;
+                        String raw = response.body().string();
+                        JSONObject result = new JSONObject(raw);
+                        boolean shouldStop = result.optBoolean("stop", result.optBoolean("Stop", false));
+                        String status = result.optString("status", result.optString("Status", "")).toLowerCase(Locale.ROOT);
+                        if (shouldStop || "arrived".equals(status) || "completed".equals(status)
+                                || "canceled".equals(status) || "cancelled".equals(status)) {
+                            com.google.android.gms.location.LocationServices.getGeofencingClient(context)
+                                    .removeGeofences(java.util.Collections.singletonList(requestId));
+                        }
+                    } catch (Exception e) {
+                        android.util.Log.w("ServiceAppArrival", "Could not process arrival response", e);
+                    } finally { response.close(); }
                 }
             });
         } catch (Exception e) { android.util.Log.e("ServiceAppArrival", "Could not create arrival payload", e); }
