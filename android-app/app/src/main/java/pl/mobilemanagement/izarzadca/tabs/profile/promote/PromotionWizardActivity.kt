@@ -193,7 +193,7 @@ class PromotionWizardActivity : AppCompatActivity() {
                     addView(label(if(paymentRequired)money(totalMinor)+" "+currency else "Bezpłatna promocja",25,true,navy))
                     if(!paymentAvailable && paymentRequired)addView(label("Płatności są chwilowo niedostępne.",13,true,Color.RED))
                 })
-                root.addView(primary(if(paymentRequired)"Zapłać i wyślij" else "Wyślij bezpłatną promocję"){checkout()},paymentAvailable || !paymentRequired)
+                root.addView(primary(if(paymentRequired)"Zapłać i wyślij" else "Wyślij bezpłatną promocję",paymentAvailable || !paymentRequired){checkout()})
                 root.addView(outline("Wstecz"){step=3;render()})
             }
         }
