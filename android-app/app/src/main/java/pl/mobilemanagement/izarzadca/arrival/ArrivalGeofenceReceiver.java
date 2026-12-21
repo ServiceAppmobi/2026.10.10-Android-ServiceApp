@@ -53,16 +53,20 @@ public class ArrivalGeofenceReceiver extends BroadcastReceiver {
                 .addOnSuccessListener(location -> {
                     if (location != null && Math.abs(System.currentTimeMillis() - location.getTime()) <= 45000
                             && location.hasAccuracy() && location.getAccuracy() <= 100f) {
-                        upload(context, orderId, requestId, location);
+                        upload(context, orderId, requestId, location, pending);
+                    } else {
+                        pending.finish();
                     }
-                    pending.finish();
                 })
                 .addOnFailureListener(e -> pending.finish());
     }
 
-    private void upload(Context context, String orderId, String requestId, Location location) {
+    private void upload(Context context, String orderId, String requestId, Location location, PendingResult pending) {
         String token = ArrivalGeofenceManager.token(context);
-        if (token == null || token.isEmpty() || !ArrivalGeofenceManager.hasCurrentConsent(context)) return;
+        if (token == null || token.isEmpty() || !ArrivalGeofenceManager.hasCurrentConsent(context)) {
+            pending.finish();
+            return;
+        }
         try {
             JSONObject body = new JSONObject();
             body.put("latitude", location.getLatitude());
@@ -75,7 +79,10 @@ public class ArrivalGeofenceReceiver extends BroadcastReceiver {
             Request request = new Request.Builder().url(BASE_URL + "Provider/Arrival/" + java.net.URLEncoder.encode(orderId, "UTF-8") + "/Location")
                     .header("Authorization", token).post(RequestBody.create(JSON, body.toString())).build();
             HTTP.newCall(request).enqueue(new Callback() {
-                @Override public void onFailure(Call call, IOException e) { android.util.Log.w("ServiceAppArrival", "Arrival location upload failed", e); }
+                @Override public void onFailure(Call call, IOException e) {
+                    android.util.Log.w("ServiceAppArrival", "Arrival location upload failed", e);
+                    pending.finish();
+                }
                 @Override public void onResponse(Call call, Response response) {
                     try {
                         if (!response.isSuccessful()) {
@@ -94,9 +101,15 @@ public class ArrivalGeofenceReceiver extends BroadcastReceiver {
                         }
                     } catch (Exception e) {
                         android.util.Log.w("ServiceAppArrival", "Could not process arrival response", e);
-                    } finally { response.close(); }
+                    } finally {
+                        response.close();
+                        pending.finish();
+                    }
                 }
             });
-        } catch (Exception e) { android.util.Log.e("ServiceAppArrival", "Could not create arrival payload", e); }
+        } catch (Exception e) {
+            android.util.Log.e("ServiceAppArrival", "Could not create arrival payload", e);
+            pending.finish();
+        }
     }
 }
