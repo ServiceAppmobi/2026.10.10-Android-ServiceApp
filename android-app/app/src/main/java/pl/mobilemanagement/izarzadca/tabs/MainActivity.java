@@ -335,6 +335,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         selectedTabId = restoreSelectedTabAndReturnPos(savedInstanceState);
         addTabSelectedListener(customerTabs);
         setupTabLayout(selectedTabId, userType);
+        // Handle notification taps that cold-start MainActivity after the tab UI is ready.
+        routeNotificationIntent(getIntent());
     }
 
     private List<TabFragment> createTabs() {
