@@ -38,7 +38,7 @@ public final class ArrivalWakeupReceiver extends BroadcastReceiver {
             NotificationCompat.Builder notification = new NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.mipmap.ic_launcher)
                     .setContentTitle(context.getString(R.string.app_name))
-                    .setContentText("Open ServiceApp to resume arrival notifications for your visit.")
+                    .setContentText(context.getString(R.string.notif_arrival_wakeup_body))
                     .setContentIntent(tap)
                     .setAutoCancel(true)
                     .setPriority(NotificationCompat.PRIORITY_DEFAULT);
@@ -54,8 +54,8 @@ public final class ArrivalWakeupReceiver extends BroadcastReceiver {
     private static void createChannel(Context context) {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID, "Arrival reminders", NotificationManager.IMPORTANCE_DEFAULT);
-            channel.setDescription("Reminds providers to resume arrival tracking on visit day.");
+                    CHANNEL_ID, context.getString(R.string.notif_channel_arrival), NotificationManager.IMPORTANCE_DEFAULT);
+            channel.setDescription(context.getString(R.string.notif_arrival_wakeup_body));
             NotificationManager manager = context.getSystemService(NotificationManager.class);
             if (manager != null) manager.createNotificationChannel(channel);
         }
