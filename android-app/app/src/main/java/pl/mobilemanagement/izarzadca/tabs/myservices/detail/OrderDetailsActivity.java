@@ -134,7 +134,7 @@ public class OrderDetailsActivity extends AppCompatActivity implements View.OnCl
         binding.btnCallToCustomer.setOnClickListener(v -> callToCustomer(order.phone));
         binding.btnSaveInCalendar.setOnClickListener(v -> saveOrderInCalendar(order));
 
-        boolean hasCoordinates = order.lat != 0d || order.lng != 0d;
+        boolean hasCoordinates = order.lat != 0d && order.lng != 0d;
         binding.btnShowRoute.setVisibility(hasCoordinates || !isEmpty(address) ? View.VISIBLE : View.GONE);
         binding.btnShowRoute.setOnClickListener(v -> showRoute(order));
     }
@@ -161,7 +161,7 @@ public class OrderDetailsActivity extends AppCompatActivity implements View.OnCl
     }
 
     private void showRoute(DuringOrderDetailsApiModel order) {
-        Uri destination = (order.lat != 0d || order.lng != 0d)
+        Uri destination = (order.lat != 0d && order.lng != 0d)
                 ? Uri.parse("google.navigation:q=" + order.lat + "," + order.lng)
                 : Uri.parse("geo:0,0?q=" + Uri.encode(order.getAddress()));
         try {
@@ -190,7 +190,7 @@ public class OrderDetailsActivity extends AppCompatActivity implements View.OnCl
     private void callToCustomer(String phone) {
         if (isEmpty(phone)) return;
         try {
-            startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(phone))));
+            startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(phone, "+"))));
         } catch (Exception ignored) {
             Toast.makeText(this, R.string.order_action_unavailable, Toast.LENGTH_SHORT).show();
         }
