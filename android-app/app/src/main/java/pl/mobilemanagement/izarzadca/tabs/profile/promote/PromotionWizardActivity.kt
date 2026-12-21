@@ -156,10 +156,10 @@ class PromotionWizardActivity : AppCompatActivity() {
                         scope?.launch{try{loading("Sprawdzanie…");loadPolicyAudience();render()}catch(e:Exception){error(e.message ?: "Błąd pobierania odbiorców")}}
                     })
                 })
-                root.addView(primary("Dalej"){
+                root.addView(primary("Dalej",audienceCount>=effectiveMin){
                     if(audienceCount<effectiveMin) error("Potrzebujesz co najmniej " + effectiveMin + " odbiorców.")
                     else{step=3;quoteValid=false;render();loadQuote()}
-                },audienceCount>=effectiveMin)
+                })
                 root.addView(outline("Wstecz"){step=1;render()})
             }
             3 -> {
