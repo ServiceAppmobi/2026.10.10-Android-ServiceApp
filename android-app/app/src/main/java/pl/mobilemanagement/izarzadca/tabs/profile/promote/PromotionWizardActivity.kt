@@ -251,7 +251,7 @@ class PromotionWizardActivity : AppCompatActivity() {
             campaignId=str(result,"campaignId","promotionCampaignId","id") ?: ""
             checkoutSecret=str(result,"clientSecret","paymentIntentClientSecret") ?: ""
             val status=str(result,"status")?.lowercase(Locale.ROOT).orEmpty()
-            if(bool(result,"paymentRequired")==false || status in setOf("paid","succeeded","active","completed")){verifyAndFinish();return@launch}
+            if(bool(result,"paymentRequired")==false || bool(result,"feeWaived")==true || status in setOf("paid","succeeded","active","completed")){verifyAndFinish();return@launch}
             if(campaignId.isBlank())throw IllegalStateException("Serwer nie zwrócił identyfikatora kampanii.")
             if(currency=="BRL")AlertDialog.Builder(this@PromotionWizardActivity).setTitle("Metoda płatności").setMessage("Wybierz PIX lub kartę.")
                 .setPositiveButton("PIX"){_,_->pixForm()}.setNegativeButton("Karta"){_,_->stripe(result)}
@@ -316,7 +316,7 @@ class PromotionWizardActivity : AppCompatActivity() {
         val d=AlertDialog.Builder(this).setTitle("Dane płatnika PIX").setView(box).setPositiveButton("Utwórz PIX",null).setNegativeButton("Anuluj"){_,_->cancelCampaign()}.create()
         d.setOnShowListener{d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
             val n=name.text.toString().trim();val e=email.text.toString().trim();val t=tax.text.toString().filter(Char::isDigit)
-            if(n.isBlank() || !e.contains("@") || t.length !in listOf(11,14)){Toast.makeText(this,"Sprawdź dane płatnika i CPF/CNPJ.",Toast.LENGTH_LONG).show();return@setOnClickListener}
+            if(n.isBlank() || !e.contains("@") || !validBrazilianTaxId(t)){Toast.makeText(this,"Sprawdź dane płatnika i poprawność CPF/CNPJ.",Toast.LENGTH_LONG).show();return@setOnClickListener}
             d.dismiss();createPix(n,e,t)
         }}
         d.show()
@@ -331,6 +331,30 @@ class PromotionWizardActivity : AppCompatActivity() {
             val code=str(j,"pixCode") ?: throw IllegalStateException(str(j,"message","Message") ?: "Brak kodu PIX.")
             showPixCode(code)
         }catch(e:Exception){error(e.message ?: "Nie udało się utworzyć PIX")}}
+    }
+
+    private fun validBrazilianTaxId(value: String): Boolean {
+        if (value.length == 11) {
+            if (value.all { it == value.first() }) return false
+            fun digit(length: Int): Int {
+                val sum = (0 until length).sumOf { i -> (value[i] - '0') * (length + 1 - i) }
+                val result = (sum * 10) % 11
+                return if (result == 10) 0 else result
+            }
+            return digit(9) == value[9] - '0' && digit(10) == value[10] - '0'
+        }
+        if (value.length == 14) {
+            if (value.all { it == value.first() }) return false
+            fun checkDigit(length: Int): Int {
+                val weights = if (length == 12) intArrayOf(5,4,3,2,9,8,7,6,5,4,3,2)
+                    else intArrayOf(6,5,4,3,2,9,8,7,6,5,4,3,2)
+                val sum = (0 until length).sumOf { i -> (value[i] - '0') * weights[i] }
+                val remainder = sum % 11
+                return if (remainder < 2) 0 else 11 - remainder
+            }
+            return checkDigit(12) == value[12] - '0' && checkDigit(13) == value[13] - '0'
+        }
+        return false
     }
 
     private fun showPixCode(code:String){
