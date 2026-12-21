@@ -319,7 +319,7 @@ class PromotionWizardActivity : AppCompatActivity() {
                 val current = withContext(Dispatchers.IO) { userService.getProfileFromApi().toBlocking().first() }
                 if (areas.isNullOrEmpty()) throw IllegalStateException("Brak dostępnych obszarów usług.")
                 val labels = areas.map { it.value ?: it.id.toString() }.toTypedArray()
-                val selected = areas.indexOfFirst { it.id.toLong() == current.companyBusinessAreaId }
+                val selected = areas.indexOfFirst { it.id == current.companyBusinessAreaId.toLong() }
                 AlertDialog.Builder(this@PromotionWizardActivity)
                     .setTitle("Wybierz obszar usług")
                     .setSingleChoiceItems(labels, selected) { dialog, which ->
