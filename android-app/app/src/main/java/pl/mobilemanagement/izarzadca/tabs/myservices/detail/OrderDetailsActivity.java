@@ -129,6 +129,7 @@ public class OrderDetailsActivity extends AppCompatActivity implements View.OnCl
         binding.tvCustomerEmail.setVisibility(isEmpty(order.getEmail()) ? View.GONE : View.VISIBLE);
 
         boolean hasPhone = !isEmpty(order.phone);
+        binding.tvCustomerPhone.setVisibility(hasPhone ? View.VISIBLE : View.GONE);
         binding.contactActionsRow.setVisibility(hasPhone ? View.VISIBLE : View.GONE);
         binding.btnWhatsApp.setOnClickListener(v -> openWhatsApp(order.phone));
         binding.btnCallToCustomer.setOnClickListener(v -> callToCustomer(order.phone));
