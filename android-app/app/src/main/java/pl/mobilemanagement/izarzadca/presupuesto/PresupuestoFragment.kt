@@ -1,6 +1,7 @@
 package pl.mobilemanagement.izarzadca.presupuesto
 
 import android.content.Intent
+import android.content.ClipData
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.Paint
@@ -22,6 +23,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.core.content.FileProvider
 import com.stripe.android.PaymentConfiguration
 import com.stripe.android.paymentsheet.PaymentSheet
 import com.stripe.android.paymentsheet.PaymentSheetResult
@@ -32,6 +34,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.text.NumberFormat
 import java.util.Locale
@@ -834,7 +838,7 @@ class PresupuestoFragment : Fragment() {
             12f, true, gravity = Gravity.CENTER
         ))
         paid.addView(label(
-            "El documento se generó y se envió por e-mail a $emailCompany y $emailClient.",
+            "El PDF de Presupuesto está guardado en la carpeta CRM/SharePoint de tu contacto.",
             12f, color = MUTED, gravity = Gravity.CENTER
         ))
         container.addView(paid)
@@ -868,6 +872,27 @@ class PresupuestoFragment : Fragment() {
         })
         container.addView(send)
 
+        container.addView(primaryButton(
+            if (loadingDocuments) "Cargando documentos..." else "Ver todos los documentos de Presupuesto",
+            enabled = !loadingDocuments
+        ) { loadStoredDocuments() })
+        if (documentsLoaded) {
+            val documentsCard = card()
+            documentsCard.addView(label("Documentos guardados en Presupuesto", 15f, true))
+            if (storedDocuments.isEmpty()) {
+                documentsCard.addView(label("No hay documentos guardados.", 12f, color = MUTED))
+            } else {
+                storedDocuments.forEach { item ->
+                    documentsCard.addView(label(
+                        item.fileName ?: "Documento PDF",
+                        13f, color = INK
+                    ))
+                    item.createdUtc?.let { documentsCard.addView(label(it, 10f, color = MUTED)) }
+                }
+            }
+            container.addView(documentsCard)
+        }
+
         container.addView(outlineButton("Nuevo documento") {
             selected.clear()
             chosenPackage = null
@@ -879,19 +904,47 @@ class PresupuestoFragment : Fragment() {
         })
     }
 
-    private fun share(channel: String) {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Presupuesto + Garantía + Manual de Uso")
-            putExtra(Intent.EXTRA_TEXT, message(channel))
-            if (channel == "E-mail") {
-                putExtra(Intent.EXTRA_EMAIL, arrayOf(emailClient))
+    private fun loadStoredDocuments() {
+        loadingDocuments = true
+        rebuild()
+        scope?.launch {
+            try {
+                storedDocuments = PresupuestoApi.fetchDocuments(requireContext())
+                documentsLoaded = true
+            } catch (e: Exception) {
+                Timber.w(e, "Could not load stored Presupuesto documents")
+                toast(e.message ?: "No se pudieron cargar los documentos.")
+            } finally {
+                loadingDocuments = false
+                rebuild()
             }
         }
-        startActivity(Intent.createChooser(intent, "Enviar por $channel"))
-        if (!sentChannels.contains(channel)) sentChannels.add(channel)
-        rebuild()
-        toast("Enviado por $channel")
+    }
+
+    private fun share(channel: String) {
+        try {
+            val pdf = generatePresupuestoPdf()
+            val file = File(requireContext().cacheDir, "Presupuesto-$docNumber.pdf")
+            FileOutputStream(file).use { it.write(pdf) }
+            val uri = FileProvider.getUriForFile(
+                requireContext(), requireContext().packageName + ".provider", file
+            )
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_SUBJECT, "Presupuesto + Garantía + Manual de Uso")
+                putExtra(Intent.EXTRA_TEXT, message(channel))
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newUri(requireContext().contentResolver, file.name, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (channel == "E-mail") putExtra(Intent.EXTRA_EMAIL, arrayOf(emailClient))
+            }
+            startActivity(Intent.createChooser(intent, "Enviar por $channel"))
+            if (!sentChannels.contains(channel)) sentChannels.add(channel)
+            rebuild()
+        } catch (e: Exception) {
+            Timber.e(e, "Could not prepare Presupuesto PDF for sharing")
+            toast("No se pudo preparar el PDF para compartir.")
+        }
     }
 
     companion object {
