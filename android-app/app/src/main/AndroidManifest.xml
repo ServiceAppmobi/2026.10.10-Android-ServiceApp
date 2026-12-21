@@ -238,6 +238,15 @@
         </service>
 
         <receiver
+            android:name=".arrival.ArrivalWakeupReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="pl.serviceapp.ARRIVAL_WAKEUP" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".common.notification.ServiceAppCalendarReminderReceiver"
             android:enabled="true"
             android:exported="false">
