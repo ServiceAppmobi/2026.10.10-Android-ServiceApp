@@ -34,7 +34,7 @@ import okhttp3.Response;
 /** Receives an entry transition and reports a fresh-enough device fix to the existing API. */
 public class ArrivalGeofenceReceiver extends BroadcastReceiver {
     private static final String BASE_URL = BuildConfig.BASE_URL;
-    private static final OkHttpClient HTTP = new OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build();
+    private static final OkHttpClient HTTP = new OkHttpClient.Builder().callTimeout(8, TimeUnit.SECONDS).build();
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
 
     @Override public void onReceive(Context context, Intent intent) {
