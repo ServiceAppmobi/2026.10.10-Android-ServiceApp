@@ -63,6 +63,19 @@ import pl.mobilemanagement.izarzadca.common.BackHandlerInterface;
 import pl.mobilemanagement.izarzadca.common.invite.InviteFriendActivity;
 import pl.mobilemanagement.izarzadca.common.notification.ServiceAppCalendarReminderReceiver;
 import pl.mobilemanagement.izarzadca.common.notification.WhatsAppInviteCampaign;
+import pl.mobilemanagement.izarzadca.common.di.api.UnauthorizedApi;
+import pl.mobilemanagement.izarzadca.common.model.api.DistanceArea;
+import pl.mobilemanagement.izarzadca.common.model.api.SimpleServiceModel;
+import pl.mobilemanagement.izarzadca.common.user.profile.UserProfile;
+import pl.mobilemanagement.izarzadca.common.user.profile.UserService;
+import pl.mobilemanagement.izarzadca.tabs.profile.api.ProfileApi;
+import pl.mobilemanagement.izarzadca.tabs.profile.api.ServiceAreaUpdateRequest;
+import pl.mobilemanagement.izarzadca.tabs.profile.edit.model.UpdateProviderApiModel;
+import pl.mobilemanagement.izarzadca.tabs.profile.edit.model.UpdateUserApiModel;
+import retrofit2.adapter.rxjava.HttpException;
+import rx.Observable;
+import rx.Subscription;
+
 import pl.mobilemanagement.izarzadca.common.invite.contact.InviteType;
 import pl.mobilemanagement.izarzadca.common.di.DaggerViewModelFactory;
 import pl.mobilemanagement.izarzadca.common.notification.api.NotificationRegisterService;
@@ -127,6 +140,13 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
     @Inject
     AccountTypeDataSource accountTypeDataSource;
+
+    @Inject UnauthorizedApi unauthorizedApi;
+    @Inject ProfileApi profileApi;
+    @Inject UserService userService;
+    private Subscription serviceAreaSubscription;
+    private Subscription serviceAreaProfileSubscription;
+
 
     @Inject
     DaggerViewModelFactory viewModelFactory;
@@ -900,6 +920,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             case "geofence_demand":
             case "demand":
                 bottom.setSelectedItemId(R.id.my_services);
+                showServiceAreaPicker();
                 break;
             case "promotionreminder":
             case "promotion_reminder":
@@ -952,6 +973,91 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             }
         }
         return fallback;
+    }
+
+    /**
+     * Provider-only service-area picker matching iOS AndroidServiceAreaDialog:
+     * loads the canonical dictionary, refreshes the profile, saves via the
+     * dedicated PUT endpoint, and falls back to the existing full provider
+     * profile update only when the endpoint is unavailable.
+     */
+    private void showServiceAreaPicker() {
+        if (serviceAreaSubscription != null && !serviceAreaSubscription.isUnsubscribed()) serviceAreaSubscription.unsubscribe();
+        if (serviceAreaProfileSubscription != null && !serviceAreaProfileSubscription.isUnsubscribed()) serviceAreaProfileSubscription.unsubscribe();
+        serviceAreaSubscription = unauthorizedApi.getDistanceArea()
+                .compose(Rx.applySchedulers())
+                .subscribe(areas -> {
+                    if (areas == null || areas.isEmpty()) {
+                        ApiErrorDialogHelper.show(this, new IllegalStateException(getString(R.string.default_error)));
+                        return;
+                    }
+                    serviceAreaProfileSubscription = userService.getProfileFromApi()
+                            .compose(Rx.applySchedulers())
+                            .subscribe(profile -> presentServiceAreaChoices(areas, profile),
+                                    error -> ApiErrorDialogHelper.show(this, error));
+                }, error -> ApiErrorDialogHelper.show(this, error));
+    }
+
+    private void presentServiceAreaChoices(List<DistanceArea> areas, UserProfile profile) {
+        if (isFinishing() || isDestroyed() || profile == null || !profile.isProvider()) return;
+        String[] labels = new String[areas.size()];
+        int selected = -1;
+        for (int i = 0; i < areas.size(); i++) {
+            DistanceArea area = areas.get(i);
+            labels[i] = area.value == null ? String.valueOf(area.id) : area.value;
+            if (area.id == profile.companyBusinessAreaId) selected = i;
+        }
+        final int currentIndex = selected;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.notif_choose_service_area)
+                .setSingleChoiceItems(labels, currentIndex, (dialog, which) -> {
+                    DistanceArea chosen = areas.get(which);
+                    dialog.dismiss();
+                    saveServiceArea(profile, chosen);
+                })
+                .setNegativeButton(R.string.cancel, (dialog, which) -> dialog.dismiss())
+                .show();
+    }
+
+    private void saveServiceArea(UserProfile profile, DistanceArea chosen) {
+        if (chosen == null || chosen.id <= 0 || chosen.value == null || chosen.value.trim().isEmpty()) return;
+        profileApi.updateServiceArea(new ServiceAreaUpdateRequest(chosen.id, chosen.value))
+                .onErrorResumeNext(error -> {
+                    if (error instanceof HttpException && ((HttpException) error).code() == 401) {
+                        return Observable.error(error);
+                    }
+                    UpdateUserApiModel base = new UpdateUserApiModel(
+                            profile.name, profile.lastName, profile.email, profile.street,
+                            profile.number, profile.postalCode, profile.city, profile.countryId, profile.phone);
+                    java.util.LinkedHashMap<String, SimpleServiceModel> unique = new java.util.LinkedHashMap<>();
+                    if (profile.providedServices != null) {
+                        for (pl.mobilemanagement.izarzadca.tabs.orderservice.pages.service.model.ServiceModel service : profile.providedServices) {
+                            if (service != null && service.serviceId != null && !service.serviceId.trim().isEmpty()) {
+                                unique.put(service.serviceId.trim(), new SimpleServiceModel(service.serviceId.trim()));
+                            }
+                        }
+                    }
+                    UpdateProviderApiModel legacy = new UpdateProviderApiModel(
+                            base, profile.companyName, profile.nip, profile.companyDescription,
+                            chosen.id, new java.util.ArrayList<>(unique.values()));
+                    return profileApi.updateProviderUserData(legacy);
+                })
+                .compose(Rx.applySchedulers())
+                .subscribe(ignored -> {
+                    serviceAreaProfileSubscription = userService.getProfileFromApi()
+                            .compose(Rx.applySchedulers())
+                            .subscribe(updated -> {
+                                ServiceAreaNotificationHelper.showUpdated(this, chosen.value);
+                                pl.mobilemanagement.izarzadca.arrival.ArrivalGeofenceManager.start(getApplicationContext());
+                            }, error -> ApiErrorDialogHelper.show(this, error));
+                }, error -> ApiErrorDialogHelper.show(this, error));
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (serviceAreaSubscription != null) serviceAreaSubscription.unsubscribe();
+        if (serviceAreaProfileSubscription != null) serviceAreaProfileSubscription.unsubscribe();
+        super.onDestroy();
     }
 
     private void showPromotionReminderDialog() {
