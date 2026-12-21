@@ -3,6 +3,8 @@ package pl.mobilemanagement.izarzadca.tabs.profile.promote
 import android.content.*
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
+import android.location.Geocoder
+import android.widget.FrameLayout
 import android.os.*
 import android.view.Gravity
 import android.widget.*
@@ -11,6 +13,8 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.gson.JsonObject
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import com.google.android.gms.maps.*
+import com.google.android.gms.maps.model.*
 import com.stripe.android.PaymentConfiguration
 import com.stripe.android.paymentsheet.PaymentSheet
 import com.stripe.android.paymentsheet.PaymentSheetResult
@@ -35,6 +39,10 @@ class PromotionWizardActivity : AppCompatActivity() {
     private lateinit var paymentSheet: PaymentSheet
     private lateinit var root: LinearLayout
     private lateinit var stickyFooter: LinearLayout
+    private lateinit var mapView: MapView
+    private var googleMap: GoogleMap? = null
+    private var providerLatLng: LatLng? = null
+    private var audienceRadiusKm = 10.0
     private var scope: CoroutineScope? = null
     private var profile: UserProfile? = null
     private var services: List<ServiceModel> = emptyList()
@@ -76,11 +84,26 @@ class PromotionWizardActivity : AppCompatActivity() {
         stickyFooter = LinearLayout(this).apply { orientation=1; setPadding(dp(16),dp(10),dp(16),dp(12)); setBackgroundColor(Color.WHITE); elevation=dp(12).toFloat() }
         val screen = LinearLayout(this).apply { orientation=1; setBackgroundColor(pale); addView(scroll,LinearLayout.LayoutParams(-1,0,1f)); addView(stickyFooter,LinearLayout.LayoutParams(-1,-2)) }
         setContentView(screen)
+        mapView = MapView(this)
+        mapView.onCreate(savedInstanceState)
+        mapView.getMapAsync { map ->
+            googleMap = map
+            map.uiSettings.isMapToolbarEnabled = false
+            map.uiSettings.isRotateGesturesEnabled = false
+            map.uiSettings.isTiltGesturesEnabled = false
+            map.mapType = GoogleMap.MAP_TYPE_NORMAL
+            refreshMapOverlay()
+        }
         loading("Ładowanie promocji…")
         scope?.launch {
             try {
                 profile = withContext(Dispatchers.IO) { userService.getProfileFromApi().toBlocking().first() }
                 services = profile?.providedServices.orEmpty().filter { !it.serviceId.isNullOrBlank() }
+                profile?.let { p ->
+                    if (p.lat.isFinite() && p.lng.isFinite() && (kotlin.math.abs(p.lat) > 0.0001 || kotlin.math.abs(p.lng) > 0.0001)) {
+                        providerLatLng = LatLng(p.lat, p.lng)
+                    } else resolveProviderLocation(p)
+                }
                 if (services.isEmpty()) { error("Dodaj co najmniej jedną usługę w profilu."); return@launch }
                 loadPolicyAudience()
                 render()
@@ -88,7 +111,15 @@ class PromotionWizardActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() { super.onResume(); if (::mapView.isInitialized) mapView.onResume() }
+    override fun onStart() { super.onStart(); if (::mapView.isInitialized) mapView.onStart() }
+    override fun onPause() { if (::mapView.isInitialized) mapView.onPause(); super.onPause() }
+    override fun onStop() { if (::mapView.isInitialized) mapView.onStop(); super.onStop() }
+    override fun onLowMemory() { super.onLowMemory(); if (::mapView.isInitialized) mapView.onLowMemory() }
+    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); if (::mapView.isInitialized) mapView.onSaveInstanceState(outState) }
+
     override fun onDestroy() {
+        if (::mapView.isInitialized) mapView.onDestroy()
         pixPoll?.let(handler::removeCallbacks)
         scope?.cancel()
         super.onDestroy()
@@ -106,6 +137,10 @@ class PromotionWizardActivity : AppCompatActivity() {
         val a=api.getAudience().toBlocking().first()
         audienceCount=max(0,int(a,"recipientCount","eligibleCustomers","eligibleCount","potentialCustomers","potentialCustomerCount","customerCount","count","total") ?: 0)
         policyMin=max(policyMin,int(a,"minRecipients","minimumRecipients") ?: 10)
+        audienceRadiusKm = num(a,"radiusKm","distanceKm","areaKm","rangeKm")?.takeIf { it > 0 } ?: profile?.companyBusinessArea?.filter(Char::isDigit)?.toDoubleOrNull() ?: audienceRadiusKm
+        val lat = num(a,"latitude","lat","providerLatitude")
+        val lng = num(a,"longitude","lng","providerLongitude")
+        if (lat != null && lng != null && (kotlin.math.abs(lat) > 0.0001 || kotlin.math.abs(lng) > 0.0001)) providerLatLng = LatLng(lat,lng)
         selectedRecipients=max(effectiveMin,minOf(max(effectiveMin,audienceCount),1000))
     }
 
@@ -213,6 +248,70 @@ class PromotionWizardActivity : AppCompatActivity() {
             }
         }
         stickyFooter.addView(outline("Anuluj"){confirmCancelPromotion()})
+    }
+
+
+    private fun buildMapCard(): View {
+        val frame = FrameLayout(this).apply {
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(18).toFloat(); setStroke(dp(1), line) }
+            clipToOutline = true
+            layoutParams = LinearLayout.LayoutParams(-1, dp(148)).apply { bottomMargin = dp(12) }
+        }
+        (mapView.parent as? android.view.ViewGroup)?.removeView(mapView)
+        frame.addView(mapView, FrameLayout.LayoutParams(-1, -1))
+        val area = TextView(this).apply {
+            text = "Obszar usług · " + (profile?.companyBusinessArea?.takeIf { it.isNotBlank() } ?: (audienceRadiusKm.toInt().toString() + " km"))
+            textSize = 12f
+            setTextColor(navy)
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(16).toFloat(); setStroke(dp(1), line) }
+            elevation = dp(4).toFloat()
+            setOnClickListener { openServiceAreaPicker() }
+        }
+        frame.addView(area, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { leftMargin=dp(10); bottomMargin=dp(10) })
+        refreshMapOverlay()
+        return frame
+    }
+
+    private fun refreshMapOverlay() {
+        val map = googleMap ?: return
+        val center = providerLatLng ?: return
+        map.clear()
+        map.addMarker(MarkerOptions().position(center).title("Twoja lokalizacja"))
+        map.addCircle(CircleOptions().center(center).radius(audienceRadiusKm.coerceAtLeast(1.0) * 1000.0)
+            .strokeColor(Color.rgb(38,112,220)).strokeWidth(dp(2).toFloat())
+            .fillColor(Color.argb(48,63,156,255)))
+        val zoom = when {
+            audienceRadiusKm <= 5 -> 12f
+            audienceRadiusKm <= 15 -> 11f
+            audienceRadiusKm <= 30 -> 10f
+            else -> 9f
+        }
+        map.moveCamera(CameraUpdateFactory.newLatLngZoom(center, zoom))
+    }
+
+    private fun resolveProviderLocation(p: UserProfile) {
+        val address = listOf(p.street,p.number,p.postalCode,p.city,p.country).filter { !it.isNullOrBlank() }.joinToString(", ")
+        if (address.isBlank() || !Geocoder.isPresent()) return
+        scope?.launch {
+            try {
+                @Suppress("DEPRECATION")
+                val point = withContext(Dispatchers.IO) {
+                    Geocoder(this@PromotionWizardActivity,Locale.getDefault()).getFromLocationName(address,1)?.firstOrNull()
+                }
+                if (point != null) {
+                    providerLatLng = LatLng(point.latitude,point.longitude)
+                    refreshMapOverlay()
+                }
+            } catch (_:Exception) { }
+        }
+    }
+
+    private fun openServiceAreaPicker() {
+        startActivity(Intent(this,pl.mobilemanagement.izarzadca.tabs.MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra("open_service_area_picker",true))
+        finish()
     }
 
     private fun loadQuote(){
