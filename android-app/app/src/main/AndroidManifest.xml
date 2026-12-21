@@ -227,6 +227,11 @@
             android:initOrder="200" />
 
         <receiver
+            android:name=".arrival.ArrivalWakeupReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <receiver
             android:name=".arrival.ArrivalGeofenceReceiver"
             android:enabled="true"
             android:exported="false" />
