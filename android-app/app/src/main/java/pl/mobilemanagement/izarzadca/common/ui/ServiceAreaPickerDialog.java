@@ -46,9 +46,21 @@ public final class ServiceAreaPickerDialog {
                             @NonNull List<DistanceArea> areas,
                             long selectedId,
                             @NonNull OnAreaSelected onSelected) {
+        show(activity, areas, selectedId, onSelected, () -> { });
+    }
+
+    public static void show(@NonNull Activity activity,
+                            @NonNull List<DistanceArea> areas,
+                            long selectedId,
+                            @NonNull OnAreaSelected onSelected,
+                            @NonNull Runnable onCancelled) {
         if (activity.isFinishing() || activity.isDestroyed() || areas.isEmpty()) return;
 
+        final boolean[] selectionMade = {false};
         Dialog dialog = new Dialog(activity);
+        dialog.setOnDismissListener(ignored -> {
+            if (!selectionMade[0]) onCancelled.run();
+        });
         LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(rounded(Color.WHITE, dp(activity, 16), Color.TRANSPARENT, 0));
@@ -124,6 +136,7 @@ public final class ServiceAreaPickerDialog {
             }
 
             row.setOnClickListener(v -> {
+                selectionMade[0] = true;
                 dialog.dismiss();
                 onSelected.onSelected(area);
             });
