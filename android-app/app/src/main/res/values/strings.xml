@@ -536,4 +536,8 @@
 
     <string name="notif_choose_service_area">Choose service area</string>
     <string name="notif_service_area_updated">Service area updated: %1$s</string>
+    <string name="call_by_whatsapp">WhatsApp</string>
+    <string name="call_by_phone">Call</string>
+    <string name="show_route">Show route</string>
+    <string name="order_action_unavailable">This action is unavailable on this device.</string>
 </resources>
