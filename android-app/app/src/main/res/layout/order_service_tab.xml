@@ -64,7 +64,7 @@
             android:max="100"
             android:progress="20"
             android:progressBackgroundTint="#4DFFFFFF"
-            android:progressTint="#59C9F7" />
+            android:progressTint="#66C8FA" />
     </LinearLayout>
 
     <TextView
