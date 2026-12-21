@@ -7,6 +7,7 @@ import android.location.Geocoder
 import android.widget.FrameLayout
 import android.os.*
 import android.view.Gravity
+import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -112,9 +113,7 @@ class PromotionWizardActivity : AppCompatActivity() {
     }
 
     override fun onResume() { super.onResume(); if (::mapView.isInitialized) mapView.onResume() }
-    override fun onStart() { super.onStart(); if (::mapView.isInitialized) mapView.onStart() }
     override fun onPause() { if (::mapView.isInitialized) mapView.onPause(); super.onPause() }
-    override fun onStop() { if (::mapView.isInitialized) mapView.onStop(); super.onStop() }
     override fun onLowMemory() { super.onLowMemory(); if (::mapView.isInitialized) mapView.onLowMemory() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); if (::mapView.isInitialized) mapView.onSaveInstanceState(outState) }
 
@@ -162,6 +161,7 @@ class PromotionWizardActivity : AppCompatActivity() {
     private fun render() {
         root.removeAllViews()
         stickyFooter.removeAllViews()
+        root.addView(buildMapCard())
         root.addView(card {
             background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(navy,blue)).apply{cornerRadius=dp(20).toFloat()}
             addView(label("Promuj swoje usługi",20,true,Color.WHITE))
