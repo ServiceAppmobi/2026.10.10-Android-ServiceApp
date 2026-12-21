@@ -63,6 +63,7 @@ import pl.mobilemanagement.izarzadca.common.BackHandlerInterface;
 import pl.mobilemanagement.izarzadca.common.invite.InviteFriendActivity;
 import pl.mobilemanagement.izarzadca.common.notification.ServiceAppCalendarReminderReceiver;
 import pl.mobilemanagement.izarzadca.common.notification.ServiceAreaNotificationHelper;
+import pl.mobilemanagement.izarzadca.common.ui.ServiceAreaPickerDialog;
 import pl.mobilemanagement.izarzadca.common.notification.WhatsAppInviteCampaign;
 import pl.mobilemanagement.izarzadca.common.di.api.UnauthorizedApi;
 import pl.mobilemanagement.izarzadca.common.model.api.DistanceArea;
@@ -1006,23 +1007,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
     private void presentServiceAreaChoices(List<DistanceArea> areas, UserProfile profile) {
         if (isFinishing() || isDestroyed() || profile == null || !profile.isProvider()) return;
-        String[] labels = new String[areas.size()];
-        int selected = -1;
-        for (int i = 0; i < areas.size(); i++) {
-            DistanceArea area = areas.get(i);
-            labels[i] = area.value == null ? String.valueOf(area.id) : area.value;
-            if (area.id == profile.companyBusinessAreaId) selected = i;
-        }
-        final int currentIndex = selected;
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.notif_choose_service_area)
-                .setSingleChoiceItems(labels, currentIndex, (dialog, which) -> {
-                    DistanceArea chosen = areas.get(which);
-                    dialog.dismiss();
-                    saveServiceArea(profile, chosen);
-                })
-                .setNegativeButton(R.string.send_cancel, (dialog, which) -> dialog.dismiss())
-                .show();
+        ServiceAreaPickerDialog.show(this, areas, profile.companyBusinessAreaId,
+                chosen -> saveServiceArea(profile, chosen));
     }
 
     private void saveServiceArea(UserProfile profile, DistanceArea chosen) {
