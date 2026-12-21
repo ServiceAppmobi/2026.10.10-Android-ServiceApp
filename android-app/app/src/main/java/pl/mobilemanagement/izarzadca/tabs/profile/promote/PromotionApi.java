@@ -8,6 +8,7 @@ import retrofit2.http.Body;
 import retrofit2.http.GET;
 import retrofit2.http.POST;
 import retrofit2.http.Path;
+import retrofit2.Response;
 import rx.Observable;
 
 public interface PromotionApi {
@@ -24,10 +25,10 @@ public interface PromotionApi {
     Observable<JsonObject> checkout(@Body Map<String, Object> body);
 
     @POST("Payment/promotion-campaign/{id}/verify")
-    Observable<JsonObject> verify(@Path("id") String campaignId);
+    Observable<Response<JsonObject>> verify(@Path("id") String campaignId);
 
     @POST("Payment/promotion-campaign/{id}/cancel")
-    Observable<JsonObject> cancel(@Path("id") String campaignId);
+    Observable<Response<JsonObject>> cancel(@Path("id") String campaignId);
 
     @POST("PixPayment/PromotionPix")
     Observable<JsonObject> createPix(@Body Map<String, Object> body);
