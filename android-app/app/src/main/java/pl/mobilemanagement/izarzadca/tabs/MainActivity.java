@@ -1,6 +1,7 @@
 package pl.mobilemanagement.izarzadca.tabs;
 
 import pl.mobilemanagement.izarzadca.presupuesto.PresupuestoFragment;
+import pl.mobilemanagement.izarzadca.arrival.ArrivalTrackingConsentActivity;
 import pl.mobilemanagement.izarzadca.receptionist.ReceptionistTabFragment;
 import android.Manifest;
 import android.content.Context;
@@ -188,6 +189,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
         pendingNotificationIntent = hasNotificationPayload(getIntent()) ? getIntent() : null;
         observe(savedInstanceState);
+        ArrivalTrackingConsentActivity.maybePrompt(this, accountTypeDataSource.getAccountType() != null && accountTypeDataSource.getAccountType().isProvider());
 
         viewModel.loginIntercom();
         Intercom.client().setLauncherVisibility(Intercom.Visibility.GONE);
@@ -351,9 +353,20 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         transaction.commit();
     }
 
+    private static final int ARRIVAL_TRACKING_MENU_ID = 74120;
+
     private void addNavigationItemClickLister() {
         notificationRegisterService.communityMemberCheck();
+        if (accountTypeDataSource.getAccountType() != null && accountTypeDataSource.getAccountType().isProvider()) {
+            navigationView.getMenu().add(Menu.NONE, ARRIVAL_TRACKING_MENU_ID, Menu.NONE, "Śledzenie przyjazdu")
+                    .setIcon(android.R.drawable.ic_menu_mylocation);
+        }
         navigationView.setNavigationItemSelectedListener(item -> {
+            if (item.getItemId() == ARRIVAL_TRACKING_MENU_ID) {
+                drawerLayout.closeDrawer(GravityCompat.END);
+                ArrivalTrackingConsentActivity.openSettings(this);
+                return true;
+            }
             openItemInDrawer(item.getAlphabeticShortcut(), false);
             return true;
         });
@@ -680,6 +693,15 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 "ProviderServiceRating", "ServicePromotion"
         };
         for (String key : actionKeys) intent.removeExtra(key);
+    }
+
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == ArrivalTrackingConsentActivity.REQUEST_FOREGROUND || requestCode == ArrivalTrackingConsentActivity.REQUEST_BACKGROUND) {
+            ArrivalTrackingConsentActivity.handlePermissionResult(this, requestCode, grantResults);
+        }
     }
 
     @Override
