@@ -338,21 +338,60 @@ class PromotionWizardActivity : AppCompatActivity() {
         }catch(e:Exception){quoteValid=false;error(e.message ?: "Nie udało się pobrać wyceny")}}
     }
 
+    private suspend fun submitCheckout(allowConflictRetry: Boolean): JsonObject {
+        val body = linkedMapOf<String,Any>(
+            "serviceId" to services[selectedService].serviceId,
+            "recipientCount" to selectedRecipients,
+            "expectedTotalAmountMinor" to totalMinor,
+            "expectedCurrency" to currency.lowercase(Locale.ROOT),
+            "expectedPaymentRequired" to paymentRequired,
+            "idempotencyKey" to checkoutKey)
+        if (priceId.isNotBlank()) body["expectedPriceId"] = priceId
+        try {
+            return withContext(Dispatchers.IO) { api.checkout(body).toBlocking().first() }
+        } catch (e: HttpException) {
+            if (e.code() != 409 || !allowConflictRetry) throw e
+            val raw = e.response()?.errorBody()?.string().orEmpty()
+            val conflict = try { com.google.gson.JsonParser.parseString(raw).asJsonObject } catch (_: Exception) { null }
+            val conflictId = str(conflict,"campaignId","pendingCampaignId","activeCampaignId","promotionCampaignId")
+            if (!conflictId.isNullOrBlank()) {
+                withContext(Dispatchers.IO) { api.cancel(conflictId).toBlocking().first() }
+            }
+            val q = withContext(Dispatchers.IO) {
+                api.getQuote(mapOf("recipientCount" to max(effectiveMin,selectedRecipients))).toBlocking().first()
+            }
+            totalMinor = long(q,"totalAmountMinor","amountMinor","amountCents","amount") ?: totalMinor
+            currency = str(q,"currency")?.uppercase(Locale.ROOT) ?: currency
+            decimals = max(0,int(q,"currencyDecimals","decimals") ?: decimals)
+            priceId = str(q,"priceId","stripePriceId") ?: priceId
+            paymentRequired = bool(q,"paymentRequired") ?: (totalMinor > 0)
+            paymentAvailable = bool(q,"paymentAvailable") ?: paymentAvailable
+            minTotalMinor = long(q,"minimumTotalAmountMinor","minTotalAmountMinor") ?: minTotalMinor
+            unitAmountMinor = long(q,"unitAmountMinor","pricePerRecipientMinor") ?: unitAmountMinor
+            quoteMin = max(10,int(q,"minRecipients","minimumRecipients") ?: quoteMin)
+            if (selectedRecipients < effectiveMin && audienceCount >= effectiveMin) {
+                selectedRecipients = effectiveMin
+                val refreshed = withContext(Dispatchers.IO) {
+                    api.getQuote(mapOf("recipientCount" to selectedRecipients)).toBlocking().first()
+                }
+                totalMinor = long(refreshed,"totalAmountMinor","amountMinor","amountCents","amount") ?: totalMinor
+                currency = str(refreshed,"currency")?.uppercase(Locale.ROOT) ?: currency
+                priceId = str(refreshed,"priceId","stripePriceId") ?: priceId
+            }
+            quoteValid = true
+            checkoutKey = UUID.randomUUID().toString()
+            Toast.makeText(this@PromotionWizardActivity,"Wycena została odświeżona. Ponawiam przygotowanie kampanii…",Toast.LENGTH_LONG).show()
+            return submitCheckout(false)
+        }
+    }
+
     private fun checkout(){
         if(!quoteValid){loadQuote();return}
         if(audienceCount<effectiveMin || selectedRecipients<effectiveMin){error("Liczba odbiorców jest poniżej minimum.");return}
         scope?.launch{try{
             loading("Przygotowywanie kampanii…")
             checkoutKey=UUID.randomUUID().toString()
-            val body=linkedMapOf<String,Any>(
-                "serviceId" to services[selectedService].serviceId,
-                "recipientCount" to selectedRecipients,
-                "expectedTotalAmountMinor" to totalMinor,
-                "expectedCurrency" to currency.lowercase(Locale.ROOT),
-                "expectedPaymentRequired" to paymentRequired,
-                "idempotencyKey" to checkoutKey)
-            if(priceId.isNotBlank())body["expectedPriceId"]=priceId
-            val result=withContext(Dispatchers.IO){api.checkout(body).toBlocking().first()}
+            val result=submitCheckout(true)
             campaignId=str(result,"campaignId","promotionCampaignId","id") ?: ""
             checkoutSecret=str(result,"clientSecret","paymentIntentClientSecret") ?: ""
             val status=str(result,"status")?.lowercase(Locale.ROOT).orEmpty()
@@ -362,26 +401,8 @@ class PromotionWizardActivity : AppCompatActivity() {
                 .setPositiveButton("PIX"){_,_->pixForm()}.setNegativeButton("Karta"){_,_->stripe(result)}
                 .setNeutralButton("Anuluj"){_,_->cancelCampaign()}.show()
             else stripe(result)
-        }catch(e:Exception){
-            if (e is HttpException && e.code() == 409) {
-                try {
-                    val raw = e.response()?.errorBody()?.string().orEmpty()
-                    val conflict = try { com.google.gson.JsonParser.parseString(raw).asJsonObject } catch (_:Exception) { null }
-                    val conflictId = str(conflict,"campaignId","pendingCampaignId","activeCampaignId","promotionCampaignId")
-                    if (!conflictId.isNullOrBlank()) {
-                        withContext(Dispatchers.IO) { api.cancel(conflictId).toBlocking().first() }
-                    }
-                    checkoutKey = UUID.randomUUID().toString()
-                    quoteValid = false
-                    Toast.makeText(this@PromotionWizardActivity,"Odświeżam wycenę po konflikcie kampanii. Sprawdź ją i ponów płatność.",Toast.LENGTH_LONG).show()
-                    loadQuote()
-                } catch (refreshError:Exception) {
-                    error(refreshError.message ?: "Nie udało się odświeżyć wyceny kampanii.")
-                }
-            } else error(e.message ?: getString(R.string.unknown_error))
-        }}
+        }catch(e:Exception){error(e.message ?: getString(R.string.unknown_error))}}
     }
-
     private fun confirmCancelPromotion() {
         if (campaignId.isBlank()) { finish(); return }
         AlertDialog.Builder(this)
