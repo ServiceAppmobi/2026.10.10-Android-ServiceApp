@@ -429,4 +429,8 @@
     <string name="notif_saved_search_order_action">Solicitar servicio</string>
     <string name="notif_calendar_one_hour_default">Visita en 1 hora</string>
     <string name="notif_calendar_one_hour_body">%1$s — %2$s</string>
+    <string name="call_by_whatsapp">WhatsApp</string>
+    <string name="call_by_phone">Llamar</string>
+    <string name="show_route">Mostrar ruta</string>
+    <string name="order_action_unavailable">Esta acción no está disponible en este dispositivo.</string>
 </resources>
