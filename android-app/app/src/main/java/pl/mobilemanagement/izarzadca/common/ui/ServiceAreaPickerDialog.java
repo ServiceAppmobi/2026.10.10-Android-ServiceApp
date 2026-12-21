@@ -18,7 +18,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
+import androidx.core.content.res.ResourcesCompat;
 
 import java.util.List;
 
@@ -187,7 +187,10 @@ public final class ServiceAreaPickerDialog {
     }
 
     private static Typeface font(Context context, boolean bold) {
-        return ContextCompat.getFont(context, bold ? R.font.poppins_bold : R.font.poppins_regular);
+        Typeface typeface = ResourcesCompat.getFont(
+                context, bold ? R.font.poppins_bold : R.font.poppins_regular);
+        return typeface != null ? typeface : Typeface.create(
+                "sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);
     }
 
     private static int dp(Context context, int value) {
