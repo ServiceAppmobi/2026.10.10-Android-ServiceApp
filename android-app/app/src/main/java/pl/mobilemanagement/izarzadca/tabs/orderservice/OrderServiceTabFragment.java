@@ -154,7 +154,7 @@ public class OrderServiceTabFragment extends TabFragment implements PageViewList
         binding.orderViewPager.setAdapter(adapter);
         setHasOptionsMenu(true);
         setActionBarVisibility(currentPosition > 0);
-        binding.titleOrder.setText(getString(R.string.step_x_of_y, 1, adapter.getCount()));
+        updateProgressHeader(0);
 
         binding.orderViewPager.addOnPageChangeListener(this);
         binding.next.setOnClickListener(this);
@@ -213,7 +213,7 @@ public class OrderServiceTabFragment extends TabFragment implements PageViewList
             orderSubmittedPendingClear = false;
             orderBuilder = new OrderBuilder();
             binding.orderViewPager.setCurrentItem(0, false);
-            binding.titleOrder.setText(getString(R.string.step_x_of_y, 1, adapter.getCount()));
+            updateProgressHeader(0);
             if (adapter.getCurrentPage() != null) {
                 binding.subtitleOrder.setText(adapter.getCurrentPage().getTitle());
             }
@@ -254,7 +254,19 @@ public class OrderServiceTabFragment extends TabFragment implements PageViewList
         final int currentItemPos = binding.orderViewPager.getCurrentItem();
         currentPosition = currentItemPos + 1;
         binding.orderViewPager.setCurrentItem(currentPosition, false);
-        binding.titleOrder.setText(getString(R.string.step_x_of_y, currentPosition + 1, adapter.getCount()));
+        updateProgressHeader(currentPosition);
+    }
+
+
+    private void updateProgressHeader(int position) {
+        if (binding == null || adapter == null) return;
+        final int total = adapter.getCount();
+        final int step = Math.max(1, Math.min(total, position + 1));
+        final int percent = Math.round(step * 100f / total);
+        binding.titleOrder.setText(getString(R.string.step_x_of_y, step, total));
+        binding.orderProgressPercent.setText(percent + "%");
+        binding.orderProgressBar.setMax(100);
+        binding.orderProgressBar.setProgress(percent);
     }
 
     private void setActionBarVisibility(boolean visible) {
@@ -283,7 +295,7 @@ public class OrderServiceTabFragment extends TabFragment implements PageViewList
             return false;
         } else {
             binding.orderViewPager.setCurrentItem(currentItemPos - 1, false);
-            binding.titleOrder.setText(getString(R.string.step_x_of_y, binding.orderViewPager.getCurrentItem() + 1, adapter.getCount()));
+            updateProgressHeader(binding.orderViewPager.getCurrentItem());
             return true;
         }
     }
@@ -323,6 +335,7 @@ public class OrderServiceTabFragment extends TabFragment implements PageViewList
 
     @Override
     public void onPageSelected(int position) {
+        updateProgressHeader(position);
         if (adapter.getCurrentPage() instanceof ChoiceCompanyView)
             binding.next.setText(R.string.order_service_choose_companies);
         else

@@ -1,6 +1,7 @@
 package pl.mobilemanagement.izarzadca.tabs.profile.api;
 
 import pl.mobilemanagement.izarzadca.common.user.profile.OrderAcceptCost;
+import pl.mobilemanagement.izarzadca.tabs.profile.api.ServiceAreaUpdateRequest;
 import pl.mobilemanagement.izarzadca.tabs.profile.creditcard.create.model.CreditCardApiModel;
 import pl.mobilemanagement.izarzadca.tabs.profile.edit.model.UpdateProviderApiModel;
 import pl.mobilemanagement.izarzadca.tabs.profile.edit.model.UpdateUserApiModel;
@@ -13,6 +14,9 @@ import retrofit2.http.PUT;
 import rx.Observable;
 
 public interface ProfileApi {
+
+    @PUT("Account/service-area")
+    Observable<Void> updateServiceArea(@Body ServiceAreaUpdateRequest request);
 
     @GET("Account/GetUserData")
     Observable<UserDataApiModel> getUserData();

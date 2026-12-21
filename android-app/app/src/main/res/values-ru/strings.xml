@@ -395,4 +395,37 @@
     <string name="service_summary">Сводка по сервису</string>
 
     <string name="principal">Главный</string>
+    <string name="notif_channel_arrival">Уведомления о прибытии</string>
+    <string name="notif_channel_demand">Новые заявки поблизости</string>
+    <string name="notif_channel_orders">Заказы и заявки</string>
+    <string name="notif_channel_promotions">Акции</string>
+    <string name="notif_channel_saved_search">Сохраненные поиски</string>
+    <string name="notif_channel_calendar">Напоминания о визитах</string>
+    <string name="notif_channel_social">Приглашения</string>
+    <string name="notif_arrival_200_title">Исполнитель уже у вашей двери.</string>
+    <string name="notif_arrival_200_body">Не нужно ждать. Исполнитель уже здесь!</string>
+    <string name="notif_arrival_2000_title">Исполнитель уже в пути</string>
+    <string name="notif_arrival_2000_body">Исполнитель будет примерно через 5 минут. Подготовьтесь к визиту.</string>
+    <string name="notif_demand_title">Требуются исполнители</string>
+    <string name="notif_demand_body">В вашем районе %1$s открытых заявок. Расширьте зону обслуживания, чтобы получать больше заказов.</string>
+    <string name="notif_promo_title">Исполнитель поблизости</string>
+    <string name="notif_promo_reminder_title">Повысьте свою заметность!</string>
+    <string name="notif_promo_reminder_body">Продвигайте свои услуги и находите больше клиентов поблизости.</string>
+    <string name="notif_saved_search_title">Доступна подходящая услуга</string>
+    <string name="notif_saved_search_body">Услуга «%1$s» теперь доступна в вашем районе!</string>
+    <string name="notif_new_enquiry_title">Новая заявка на услугу</string>
+    <string name="notif_order_accepted_title">Ваша заявка принята</string>
+    <string name="notif_order_completed_title">Услуга выполнена</string>
+    <string name="notif_order_expired_title">Срок заявки истек</string>
+    <string name="notif_calendar_title">Напоминание о визите</string>
+    <string name="notif_whatsapp_title">Пригласите друзей в ServiceApp</string>
+    <string name="notif_now_label">Сейчас</string>
+    <string name="notif_prompt_body">Включите уведомления ServiceApp о новых заявках, прибытии исполнителя и обновлениях заказов.</string>
+    <string name="notif_prompt_allow">Включить уведомления</string>
+    <string name="notif_prompt_later">Позже</string>
+    <string name="notif_whatsapp_prompt_body">Пригласите друзей в ServiceApp и поделитесь приложением со знакомыми.</string>
+    <string name="notif_whatsapp_invite_action">Пригласить друзей</string>
+    <string name="notif_saved_search_order_action">Заказать услугу</string>
+    <string name="notif_calendar_one_hour_default">Визит через 1 час</string>
+    <string name="notif_calendar_one_hour_body">%1$s — %2$s</string>
 </resources>

@@ -11,6 +11,7 @@ import pl.mobilemanagement.izarzadca.common.user.profile.UserService;
 import pl.mobilemanagement.izarzadca.common.user.token.AccountTypeDataSource;
 import pl.mobilemanagement.izarzadca.common.user.token.TokenDataSource;
 import pl.mobilemanagement.izarzadca.tabs.profile.api.ProfileApi;
+import pl.mobilemanagement.izarzadca.tabs.profile.promote.PromotionApi;
 import retrofit2.Retrofit;
 
 @Module
@@ -19,6 +20,12 @@ public class AuthTokenModule {
     @Provides
     public ProfileApi providesProfileApi(@Auth Retrofit retrofit) {
         return retrofit.create(ProfileApi.class);
+    }
+
+    @Provides
+    @NonNull
+    PromotionApi providesPromotionApi(@Auth Retrofit retrofit) {
+        return retrofit.create(PromotionApi.class);
     }
 
     @Provides

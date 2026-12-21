@@ -467,4 +467,55 @@
     <string name="meters_reading_too_low">Stan nie może być niższy niż poprzedni odczyt</string>
     <string name="meters_saved">Odczyt zapisany</string>
     <string name="meters_updated">Odczyt zaktualizowany</string>
+
+    <!-- ServiceApp Premium Blue notification categories -->
+    <string name="notif_channel_arrival">Powiadomienia o dojeździe</string>
+    <string name="notif_channel_demand">Nowe zapytania w okolicy</string>
+    <string name="notif_channel_orders">Zamówienia i zapytania</string>
+    <string name="notif_channel_promotions">Promocje</string>
+    <string name="notif_channel_saved_search">Zapisane wyszukiwania</string>
+    <string name="notif_channel_calendar">Przypomnienia o wizytach</string>
+    <string name="notif_channel_social">Zaproszenia</string>
+    <string name="notif_arrival_title">Wykonawca jest blisko</string>
+    <string name="notif_arrival_body">Twój wykonawca zbliża się do miejsca realizacji usługi.</string>
+    <string name="notif_demand_title">Brakuje usługodawców</string>
+    <string name="notif_demand_body">W Twojej okolicy brakuje usługodawców, jest %1$s otwartych zapytań. Zwiększ swój obszar świadczenia usług i zgarnij zlecenia</string>
+    <string name="notif_promo_title">Usługodawca w pobliżu</string>
+    <string name="notif_promo_reminder_title">Zwiększ swoją widoczność!</string>
+    <string name="notif_promo_reminder_body">Promuj swoje usługi i zdobywaj więcej klientów w swojej okolicy.</string>
+    <string name="notif_saved_search_title">Dostępna usługa z zapisanego wyszukiwania</string>
+    <string name="notif_saved_search_body">Już jest oferowana usługa "%1$s" w Twojej okolicy!</string>
+    <string name="notif_new_enquiry_title">Nowe zapytanie o usługę</string>
+    <string name="notif_order_accepted_title">Twoje zapytanie zostało zaakceptowane</string>
+    <string name="notif_order_completed_title">Usługa została zakończona</string>
+    <string name="notif_order_expired_title">Zapytanie o usługę wygasło</string>
+    <string name="notif_calendar_title">Przypomnienie o wizycie</string>
+    <string name="notif_whatsapp_title">Zaproś znajomych do ServiceApp</string>
+    <string name="notif_arrival_200_title">Usługodawca już pod Twoimi drzwiami.</string>
+    <string name="notif_arrival_200_body">Zero czekania. Już jest!</string>
+    <string name="notif_arrival_2000_title">Twój usługodawca już jedzie</string>
+    <string name="notif_arrival_2000_body">Za 5 minut będzie u Ciebie, przyszykuj się na wizytę</string>
+    <string name="notif_now_label">Teraz</string>
+    <string name="notif_prompt_body">Włącz powiadomienia ServiceApp, aby otrzymywać nowe zlecenia, alerty przyjazdu i aktualizacje.</string>
+    <string name="notif_prompt_allow">Włącz powiadomienia</string>
+    <string name="notif_prompt_later">Może później</string>
+    <string name="notif_whatsapp_prompt_body">Zaproś znajomych do ServiceApp i poleć im nasze usługi.</string>
+    <string name="notif_whatsapp_invite_action">Zaproś znajomych</string>
+    <string name="notif_saved_search_order_action">Zamów usługę</string>
+    <string name="notif_calendar_one_hour_default">Wizyta za 1 godzinę</string>
+    <string name="notif_calendar_one_hour_body">%1$s — %2$s</string>
+
+    <string name="whatsapp_invite_message">Dołącz do ServiceApp! Znajdź i zamów sprawdzone usługi w swojej okolicy: https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_unavailable">Nie można otworzyć WhatsApp ani udostępniania wiadomości.</string>
+
+    <string name="whatsapp_invite_title">Zaproś znajomych do ServiceApp</string>
+    <string name="whatsapp_invite_body">Podziel się ServiceApp ze znajomymi i pomóż im znaleźć sprawdzonych lokalnych usługodawców.</string>
+    <string name="notif_arrival_wakeup_body">Otwórz ServiceApp, aby wznowić przypomnienia o zbliżającej się wizycie.</string>
+
+    <string name="notif_choose_service_area">Wybierz obszar usług</string>
+    <string name="notif_service_area_updated">Zaktualizowano obszar usług: %1$s</string>
+    <string name="call_by_whatsapp">WhatsApp</string>
+    <string name="call_by_phone">Zadzwoń</string>
+    <string name="show_route">Pokaż trasę</string>
+    <string name="order_action_unavailable">Ta czynność nie jest dostępna na tym urządzeniu.</string>
 </resources>

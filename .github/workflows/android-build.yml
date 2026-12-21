@@ -1,8 +1,12 @@
 name: Build Android ServiceApp
 on:
   push:
-    branches: [ main, feat/ai-receptionist-gemini-live ]
+    branches: [ main, feat/ai-receptionist-gemini-live, feature/android-notification-parity-20261221 ]
   workflow_dispatch:
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:

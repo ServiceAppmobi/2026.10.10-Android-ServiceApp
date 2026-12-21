@@ -489,4 +489,55 @@
     <string name="meters_saved">Reading saved</string>
     <string name="meters_updated">Reading updated</string>
     <string name="presupuesto_title">Presupuesto</string>
+
+    <!-- ServiceApp Premium Blue notification categories -->
+    <string name="notif_channel_arrival">Arrival updates</string>
+    <string name="notif_channel_demand">New service demand</string>
+    <string name="notif_channel_orders">Orders and requests</string>
+    <string name="notif_channel_promotions">Promotions</string>
+    <string name="notif_channel_saved_search">Saved searches</string>
+    <string name="notif_channel_calendar">Calendar reminders</string>
+    <string name="notif_channel_social">Invitations</string>
+    <string name="notif_arrival_title">Service provider nearby</string>
+    <string name="notif_arrival_body">Your service provider is approaching.</string>
+    <string name="notif_demand_title">Service providers needed</string>
+    <string name="notif_demand_body">There are %1$s open requests in your area. Expand your service area to win more orders!</string>
+    <string name="notif_promo_title">Service provider nearby</string>
+    <string name="notif_promo_reminder_title">Increase your visibility!</string>
+    <string name="notif_promo_reminder_body">Promote your services and get more customers in your area.</string>
+    <string name="notif_saved_search_title">Saved service available</string>
+    <string name="notif_saved_search_body">The service "%1$s" is now being offered in your area!</string>
+    <string name="notif_new_enquiry_title">New service enquiry</string>
+    <string name="notif_order_accepted_title">Your request was accepted</string>
+    <string name="notif_order_completed_title">Service completed</string>
+    <string name="notif_order_expired_title">Service request expired</string>
+    <string name="notif_calendar_title">Service visit reminder</string>
+    <string name="notif_whatsapp_title">Invite your friends to ServiceApp</string>
+    <string name="notif_arrival_200_title">Your service provider is at your door.</string>
+    <string name="notif_arrival_200_body">No waiting. Your provider is here!</string>
+    <string name="notif_arrival_2000_title">Your service provider is on the way</string>
+    <string name="notif_arrival_2000_body">Arriving in about 5 minutes, get ready for the visit</string>
+    <string name="notif_now_label">Now</string>
+    <string name="notif_prompt_body">Turn on ServiceApp notifications for new requests, arrival alerts, and order updates.</string>
+    <string name="notif_prompt_allow">Enable notifications</string>
+    <string name="notif_prompt_later">Maybe later</string>
+    <string name="notif_whatsapp_prompt_body">Invite friends to ServiceApp and share the app with people you know.</string>
+    <string name="notif_whatsapp_invite_action">Invite friends</string>
+    <string name="notif_saved_search_order_action">Order service</string>
+    <string name="notif_calendar_one_hour_default">Visit in 1 hour</string>
+    <string name="notif_calendar_one_hour_body">%1$s — %2$s</string>
+
+    <string name="whatsapp_invite_message">Join me on ServiceApp! Find and request trusted local services: https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_unavailable">WhatsApp and the sharing options are unavailable on this device.</string>
+
+    <string name="whatsapp_invite_title">Invite your friends to ServiceApp</string>
+    <string name="whatsapp_invite_body">Share ServiceApp with people you know and help them find trusted local services.</string>
+    <string name="notif_arrival_wakeup_body">Open ServiceApp to resume arrival reminders for your visit.</string>
+
+    <string name="notif_choose_service_area">Choose service area</string>
+    <string name="notif_service_area_updated">Service area updated: %1$s</string>
+    <string name="call_by_whatsapp">WhatsApp</string>
+    <string name="call_by_phone">Call</string>
+    <string name="show_route">Show route</string>
+    <string name="order_action_unavailable">This action is unavailable on this device.</string>
 </resources>

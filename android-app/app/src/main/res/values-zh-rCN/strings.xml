@@ -395,4 +395,37 @@
     <string name="service_summary">服务概要</string>
 
     <string name="principal">主要的</string>
+    <string name="notif_channel_arrival">到达通知</string>
+    <string name="notif_channel_demand">附近的新服务请求</string>
+    <string name="notif_channel_orders">订单和请求</string>
+    <string name="notif_channel_promotions">推广</string>
+    <string name="notif_channel_saved_search">已保存的搜索</string>
+    <string name="notif_channel_calendar">日程提醒</string>
+    <string name="notif_channel_social">邀请</string>
+    <string name="notif_arrival_200_title">服务人员已到门口。</string>
+    <string name="notif_arrival_200_body">无需等待，服务人员已到！</string>
+    <string name="notif_arrival_2000_title">服务人员正在路上</string>
+    <string name="notif_arrival_2000_body">预计约 5 分钟后到达，请做好准备。</string>
+    <string name="notif_demand_title">需要更多服务人员</string>
+    <string name="notif_demand_body">您所在区域有 %1$s 个待处理请求。扩大服务范围，获取更多订单。</string>
+    <string name="notif_promo_title">附近的服务人员</string>
+    <string name="notif_promo_reminder_title">提升您的曝光度！</string>
+    <string name="notif_promo_reminder_body">推广您的服务，吸引附近更多客户。</string>
+    <string name="notif_saved_search_title">有符合条件的服务</string>
+    <string name="notif_saved_search_body">您所在区域现已提供“%1$s”服务！</string>
+    <string name="notif_new_enquiry_title">新的服务请求</string>
+    <string name="notif_order_accepted_title">您的请求已被接受</string>
+    <string name="notif_order_completed_title">服务已完成</string>
+    <string name="notif_order_expired_title">服务请求已过期</string>
+    <string name="notif_calendar_title">预约提醒</string>
+    <string name="notif_whatsapp_title">邀请朋友使用 ServiceApp</string>
+    <string name="notif_now_label">现在</string>
+    <string name="notif_prompt_body">开启 ServiceApp 通知，以接收新请求、到达提醒和订单更新。</string>
+    <string name="notif_prompt_allow">开启通知</string>
+    <string name="notif_prompt_later">稍后再说</string>
+    <string name="notif_whatsapp_prompt_body">邀请朋友加入 ServiceApp，并与熟人分享应用。</string>
+    <string name="notif_whatsapp_invite_action">邀请朋友</string>
+    <string name="notif_saved_search_order_action">请求服务</string>
+    <string name="notif_calendar_one_hour_default">1 小时后预约</string>
+    <string name="notif_calendar_one_hour_body">%1$s — %2$s</string>
 </resources>

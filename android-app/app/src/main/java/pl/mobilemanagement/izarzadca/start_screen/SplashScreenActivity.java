@@ -21,6 +21,10 @@ public class SplashScreenActivity extends Activity {
         final Intent intent;
         if (isUserLogin) {
             intent = new Intent(this, MainActivity.class);
+            // Preserve FCM notification tap payload while passing through the launcher splash.
+            if (getIntent() != null && getIntent().getExtras() != null) {
+                intent.putExtras(getIntent().getExtras());
+            }
         } else {
             intent = new Intent(this, LoginOrRegisterActivity.class);
         }

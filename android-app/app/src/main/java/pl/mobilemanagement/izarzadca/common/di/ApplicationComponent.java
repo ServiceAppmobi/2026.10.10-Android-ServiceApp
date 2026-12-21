@@ -107,6 +107,7 @@ public interface ApplicationComponent {
     void inject(SplashScreenActivity splashScreenActivity);
 
     void inject(MainActivity mainActivity);
+    void inject(pl.mobilemanagement.izarzadca.MyFirebaseMessagingService messagingService);
 
     void inject(MyServicesTabFragment myServicesTabFragment);
 
@@ -117,6 +118,8 @@ public interface ApplicationComponent {
     void inject(Documents documents);
 
     void inject(InviteFriendActivity inviteFriendActivity);
+
+    void inject(pl.mobilemanagement.izarzadca.tabs.profile.promote.PromotionWizardActivity activity);
 
 //    void inject(PromoteServiceActivity promoteServiceActivity);
 

@@ -396,4 +396,37 @@
     <string name="service_summary">Résumé des services</string>
 
     <string name="principal">Principal</string>
+    <string name="notif_channel_arrival">Alertes d’arrivée</string>
+    <string name="notif_channel_demand">Nouvelles demandes à proximité</string>
+    <string name="notif_channel_orders">Commandes et demandes</string>
+    <string name="notif_channel_promotions">Promotions</string>
+    <string name="notif_channel_saved_search">Recherches enregistrées</string>
+    <string name="notif_channel_calendar">Rappels de rendez-vous</string>
+    <string name="notif_channel_social">Invitations</string>
+    <string name="notif_arrival_200_title">Votre prestataire est devant votre porte.</string>
+    <string name="notif_arrival_200_body">Plus besoin d’attendre. Il est arrivé !</string>
+    <string name="notif_arrival_2000_title">Votre prestataire est en route</string>
+    <string name="notif_arrival_2000_body">Il arrivera dans environ 5 minutes. Préparez-vous au rendez-vous.</string>
+    <string name="notif_demand_title">Prestataires recherchés</string>
+    <string name="notif_demand_body">Il y a %1$s demandes ouvertes près de chez vous. Élargissez votre zone d’intervention pour obtenir plus de missions.</string>
+    <string name="notif_promo_title">Prestataire à proximité</string>
+    <string name="notif_promo_reminder_title">Augmentez votre visibilité !</string>
+    <string name="notif_promo_reminder_body">Faites la promotion de vos services et trouvez plus de clients près de chez vous.</string>
+    <string name="notif_saved_search_title">Service disponible</string>
+    <string name="notif_saved_search_body">Le service « %1$s » est maintenant proposé près de chez vous !</string>
+    <string name="notif_new_enquiry_title">Nouvelle demande de service</string>
+    <string name="notif_order_accepted_title">Votre demande a été acceptée</string>
+    <string name="notif_order_completed_title">Prestation terminée</string>
+    <string name="notif_order_expired_title">Demande de service expirée</string>
+    <string name="notif_calendar_title">Rappel de rendez-vous</string>
+    <string name="notif_whatsapp_title">Invitez vos amis sur ServiceApp</string>
+    <string name="notif_now_label">Maintenant</string>
+    <string name="notif_prompt_body">Activez les notifications ServiceApp pour recevoir les nouvelles demandes, alertes d’arrivée et mises à jour.</string>
+    <string name="notif_prompt_allow">Activer les notifications</string>
+    <string name="notif_prompt_later">Plus tard</string>
+    <string name="notif_whatsapp_prompt_body">Invitez vos amis sur ServiceApp et partagez l’application avec vos proches.</string>
+    <string name="notif_whatsapp_invite_action">Inviter des amis</string>
+    <string name="notif_saved_search_order_action">Demander le service</string>
+    <string name="notif_calendar_one_hour_default">Rendez-vous dans 1 heure</string>
+    <string name="notif_calendar_one_hour_body">%1$s — %2$s</string>
 </resources>
