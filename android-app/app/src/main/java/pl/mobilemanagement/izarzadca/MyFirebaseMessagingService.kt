@@ -207,6 +207,8 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         "geofence_demand", "demand" -> CHANNEL_DEMAND
         "servicepromotion", "service_promotion", "partner_proximity", "partner_nearby", "promotionreminder", "promotion_reminder" -> CHANNEL_PROMOTIONS
         "savedsearchavailable", "saved_search_available" -> CHANNEL_SAVED_SEARCH
+        "newenquiry", "new_enquiry", "orderaccepted", "order_accepted",
+        "ordercompleted", "order_completed", "orderexpired", "order_expired" -> CHANNEL_ORDERS
         "servicecalendarreminder", "calendar_reminder" -> CHANNEL_CALENDAR
         "whatsappinvite", "whatsapp_invite" -> CHANNEL_SOCIAL
         else -> DEFAULT_CHANNEL_ID
