@@ -181,7 +181,7 @@ class PromotionWizardActivity : AppCompatActivity() {
                     addView(label(if(quoteValid)"Wycena serwera: "+money(totalMinor)+" "+currency else "Wymagana wycena serwera",14,true,navy))
                     if(!quoteValid)addView(outline("Przelicz cenę"){loadQuote()})
                 })
-                root.addView(primary("Przejdź do płatności"){if(audienceCount<effectiveMin)error("Za mało odbiorców.")else{step=4;render();loadQuote()}},audienceCount>=effectiveMin)
+                root.addView(primary("Przejdź do płatności",audienceCount>=effectiveMin){if(audienceCount<effectiveMin)error("Za mało odbiorców.")else{step=4;render();loadQuote()}})
                 root.addView(outline("Wstecz"){step=2;render()})
             }
             else -> {
