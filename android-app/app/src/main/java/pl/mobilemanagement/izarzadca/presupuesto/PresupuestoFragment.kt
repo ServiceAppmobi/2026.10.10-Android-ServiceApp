@@ -3,6 +3,8 @@ package pl.mobilemanagement.izarzadca.presupuesto
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
@@ -29,6 +31,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
@@ -86,6 +90,9 @@ class PresupuestoFragment : Fragment() {
     private var pendingPaymentIntentId: String? = null // sheet completed, confirm pending/failed
     private var createdPaymentIntentId: String? = null // intent behind the open sheet
     private var paidPrice: PresupuestoApi.PriceInfo? = null
+    private var storedDocuments: List<PresupuestoApi.StoredDocument> = emptyList()
+    private var documentsLoaded = false
+    private var loadingDocuments = false
 
     private lateinit var paymentSheet: PaymentSheet
     private lateinit var scroll: ScrollView
@@ -697,11 +704,24 @@ class PresupuestoFragment : Fragment() {
                 )
                 isPaying = false
                 if (result.paid) {
-                    pendingPaymentIntentId = null
-                    createdPaymentIntentId = null
                     transaction = result.transactionId ?: paymentIntentId
-                    go(4)
-                    toast("Pago confirmado")
+                    try {
+                        val pdfBytes = generatePresupuestoPdf()
+                        val uploaded = PresupuestoApi.uploadDocument(
+                            requireContext(), paymentIntentId, "Presupuesto-$docNumber.pdf", pdfBytes
+                        )
+                        if (!uploaded) throw IOException("El servidor no confirmó el almacenamiento del documento.")
+                        pendingPaymentIntentId = null
+                        createdPaymentIntentId = null
+                        documentsLoaded = false
+                        go(4)
+                        toast("Pago confirmado y documento guardado en CRM/SharePoint")
+                    } catch (uploadError: Exception) {
+                        pendingPaymentIntentId = paymentIntentId
+                        Timber.w(uploadError, "Presupuesto SharePoint upload failed after paid confirmation")
+                        rebuild()
+                        toast("El pago está confirmado, pero no se pudo guardar el PDF. Pulsa «Confirmar pago» para reintentar sin volver a pagar.")
+                    }
                 } else {
                     rebuild()
                     toast(result.message ?: "El pago aún no está confirmado. Inténtalo de nuevo.")
@@ -716,6 +736,69 @@ class PresupuestoFragment : Fragment() {
                         "Toca «Confirmar pago» para reintentarlo sin volver a pagar."
                 )
             }
+        }
+    }
+
+    private fun generatePresupuestoPdf(): ByteArray {
+        val document = PdfDocument()
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(20, 34, 51); textSize = 20f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(35, 45, 58); textSize = 11f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        }
+        val lines = mutableListOf(
+            "Empresa: $company",
+            "Identificación fiscal: $taxId",
+            "WhatsApp: $whatsapp",
+            "Cliente: $client",
+            "Correo cliente: $emailClient",
+            "Dirección: $address",
+            "País: ${country.name}",
+            "Oficio: $trade",
+            "Documento: $docNumber",
+            "Fecha: $date",
+            "Fecha de instalación: $installDate",
+            "",
+            "DETALLE DE SERVICIOS"
+        )
+        selected.forEach { lines.add("${it.name}: ${money(it.price)}") }
+        lines.add("Mano de obra: ${money(number(labor))}")
+        lines.add("Materiales: ${money(number(materials))}")
+        lines.add("Descuento: ${money(number(discount))}")
+        lines.add("TOTAL: ${money(total)}")
+        lines.add("Forma de pago indicada: $paymentMethod")
+        lines.add("")
+        lines.add("MARCO NORMATIVO")
+        lines.add(country.law)
+        lines.add(country.desc)
+        lines.add("")
+        lines.add("Documento generado en ServiceApp a partir de los datos introducidos por el proveedor.")
+        lines.add("La referencia normativa se muestra como información del país seleccionado.")
+        var pageNumber = 1
+        var page = document.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+        var y = 58f
+        page.canvas.drawText("PRESUPUESTO", 42f, y, titlePaint)
+        y += 34f
+        fun nextPage() {
+            document.finishPage(page)
+            pageNumber++
+            page = document.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+            y = 54f
+        }
+        for (line in lines) {
+            val chunks = if (line.length <= 88) listOf(line) else line.chunked(88)
+            for (chunk in chunks) {
+                if (y > 790f) nextPage()
+                page.canvas.drawText(chunk, 42f, y, bodyPaint)
+                y += 18f
+            }
+        }
+        document.finishPage(page)
+        return ByteArrayOutputStream().use { output ->
+            document.writeTo(output)
+            document.close()
+            output.toByteArray()
         }
     }
 
