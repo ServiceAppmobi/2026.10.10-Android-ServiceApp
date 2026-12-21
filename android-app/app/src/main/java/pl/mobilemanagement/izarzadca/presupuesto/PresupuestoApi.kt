@@ -1,6 +1,7 @@
 package pl.mobilemanagement.izarzadca.presupuesto
 
 import android.content.Context
+import android.util.Base64
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -161,6 +162,44 @@ object PresupuestoApi {
     }
 
 
+    data class StoredDocument(
+        val fileName: String?,
+        val driveId: String?,
+        val itemId: String?,
+        val webUrl: String?,
+        val size: Long?,
+        val createdUtc: String?
+    )
+
+    suspend fun uploadDocument(
+        context: Context, paymentIntentId: String, fileName: String, pdfBytes: ByteArray
+    ): Boolean = withContext(Dispatchers.IO) {
+        val json = post(context, "Presupuesto/UploadDocument", mapOf(
+            "paymentIntentId" to paymentIntentId,
+            "fileName" to fileName,
+            "contentBase64" to Base64.encodeToString(pdfBytes, Base64.NO_WRAP)
+        ))
+        json.str("status").equals("stored", ignoreCase = true)
+    }
+
+    suspend fun fetchDocuments(context: Context): List<StoredDocument> =
+        withContext(Dispatchers.IO) {
+            val json = get(context, "Presupuesto/Documents")
+            val items = json.getAsJsonArray("documents") ?: return@withContext emptyList()
+            items.mapNotNull { element ->
+                if (!element.isJsonObject) return@mapNotNull null
+                val item = element.asJsonObject
+                StoredDocument(
+                    fileName = item.str("fileName"),
+                    driveId = item.str("driveId"),
+                    itemId = item.str("itemId"),
+                    webUrl = item.str("webUrl"),
+                    size = item.long("size"),
+                    createdUtc = item.str("createdUtc")
+                )
+            }
+        }
+
     /**
      * Request body with every alias the backend accepts (plan/tier/package,
      * companyEmail/emailCompany, ...), so Android, iOS and the backend
@@ -225,6 +264,28 @@ object PresupuestoApi {
             priceId = json.str("priceId"),
             displayAmount = json.str("displayAmount") ?: json.str("display")
         )
+    }
+
+    private fun get(context: Context, path: String): JsonObject {
+        val base = BuildConfig.BASE_URL.trimEnd('/') + "/"
+        val builder = Request.Builder()
+            .url(base + path)
+            .get()
+            .header("Accept", "application/json")
+        loginToken(context)?.let { builder.header("Authorization", "Bearer $it") }
+        httpClient.newCall(builder.build()).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            val json = try {
+                if (text.isBlank()) JsonObject() else JsonParser.parseString(text).asJsonObject
+            } catch (_: Exception) {
+                JsonObject()
+            }
+            if (!response.isSuccessful) {
+                val serverMessage = json.str("message") ?: json.str("error")
+                throw HttpException(response.code, serverMessage ?: "No se pudieron cargar los documentos.")
+            }
+            return json.obj("data") ?: json
+        }
     }
 
     private fun post(context: Context, path: String, body: Map<String, Any?>): JsonObject {
