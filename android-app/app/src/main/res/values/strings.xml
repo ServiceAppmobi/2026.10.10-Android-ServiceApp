@@ -526,4 +526,7 @@
     <string name="notif_saved_search_order_action">Order service</string>
     <string name="notif_calendar_one_hour_default">Visit in 1 hour</string>
     <string name="notif_calendar_one_hour_body">%1$s — %2$s</string>
+
+    <string name="whatsapp_invite_message">Join me on ServiceApp! Find and request trusted local services: https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_unavailable">WhatsApp and the sharing options are unavailable on this device.</string>
 </resources>
