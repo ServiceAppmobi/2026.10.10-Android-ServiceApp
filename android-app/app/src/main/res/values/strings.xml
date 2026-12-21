@@ -533,4 +533,7 @@
     <string name="whatsapp_invite_title">Invite your friends to ServiceApp</string>
     <string name="whatsapp_invite_body">Share ServiceApp with people you know and help them find trusted local services.</string>
     <string name="notif_arrival_wakeup_body">Open ServiceApp to resume arrival reminders for your visit.</string>
+
+    <string name="notif_choose_service_area">Choose service area</string>
+    <string name="notif_service_area_updated">Service area updated: %1$s</string>
 </resources>
