@@ -215,7 +215,10 @@ public final class ArrivalGeofenceManager {
         };
         try {
             fusedLocationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
-                    .addOnFailureListener(e -> android.util.Log.w(TAG, "Could not start arrival location updates", e));
+                    .addOnFailureListener(e -> {
+                        android.util.Log.w(TAG, "Could not start arrival location updates", e);
+                        locationCallback = null;
+                    });
         } catch (SecurityException e) {
             android.util.Log.w(TAG, "Location permission was revoked", e);
         }
