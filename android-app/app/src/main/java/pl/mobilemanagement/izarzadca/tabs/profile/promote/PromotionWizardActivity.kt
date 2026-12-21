@@ -104,9 +104,18 @@ class PromotionWizardActivity : AppCompatActivity() {
         selectedRecipients=max(effectiveMin,minOf(max(effectiveMin,audienceCount),1000))
     }
 
+    private val effectiveMinimumTotalMinor: Long
+        get() = if (minTotalMinor > 0L) minTotalMinor else when (currency.uppercase(Locale.ROOT)) {
+            "EUR", "USD", "CAD", "GBP" -> 250L
+            "PLN" -> 1000L
+            "MXN" -> 5000L
+            else -> 0L // BRL must use the server-provided minimum; never guess it.
+        }
+
     private val effectiveMin:Int get() {
         var n=max(10,max(policyMin,quoteMin))
-        if(paymentRequired && unitAmountMinor>0 && minTotalMinor>0) n=max(n,ceil(minTotalMinor.toDouble()/unitAmountMinor).toInt())
+        val floor = effectiveMinimumTotalMinor
+        if(paymentRequired && unitAmountMinor>0 && floor>0) n=max(n,ceil(floor.toDouble()/unitAmountMinor).toInt())
         return n
     }
 
@@ -211,8 +220,15 @@ class PromotionWizardActivity : AppCompatActivity() {
             paymentRequired=bool(q,"paymentRequired") ?: (totalMinor>0)
             paymentAvailable=bool(q,"paymentAvailable") ?: true
             minTotalMinor=long(q,"minimumTotalAmountMinor","minTotalAmountMinor") ?: minTotalMinor
-            unitAmountMinor=long(q,"unitAmountMinor","pricePerRecipientMinor") ?: unitAmountMinor
+            unitAmountMinor=long(q,"unitAmountMinor","pricePerRecipientMinor")
+                ?: if(totalMinor>0L && selectedRecipients>0) max(1L,totalMinor/selectedRecipients) else unitAmountMinor
             quoteMin=max(10,int(q,"minRecipients","minimumRecipients") ?: 10)
+            if (selectedRecipients < effectiveMin && audienceCount >= effectiveMin) {
+                selectedRecipients = effectiveMin
+                quoteValid = false
+                loadQuote()
+                return@launch
+            }
             quoteValid=true;render()
         }catch(e:Exception){quoteValid=false;error(e.message ?: "Nie udało się pobrać wyceny")}}
     }
