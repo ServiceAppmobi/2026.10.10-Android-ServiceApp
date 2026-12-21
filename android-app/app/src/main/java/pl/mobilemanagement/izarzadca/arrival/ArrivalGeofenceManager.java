@@ -2,6 +2,7 @@ package pl.mobilemanagement.izarzadca.arrival;
 
 import android.Manifest;
 import android.app.PendingIntent;
+import android.app.AlarmManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -131,6 +132,8 @@ public final class ArrivalGeofenceManager {
                     if (orders == null) return;
                     List<Geofence> fences = new ArrayList<>();
                     ACTIVE_ORDER_IDS.clear();
+                    long nextFutureStart = Long.MAX_VALUE;
+                    String nextFutureOrderId = "";
                     for (int i = 0; i < orders.length(); i++) {
                         JSONObject order = orders.optJSONObject(i);
                         if (order == null || !order.optBoolean("active", order.optBoolean("Active", true))) continue;
@@ -141,12 +144,17 @@ public final class ArrivalGeofenceManager {
                         long now = System.currentTimeMillis();
                         long dayStart = timestamp(order, "dayStartUtc", "DayStartUtc", now);
                         long dayEnd = timestamp(order, "dayEndUtc", "DayEndUtc", now + TimeUnit.DAYS.toMillis(1));
-                        if (now < dayStart || now > dayEnd) continue;
+                        if (now < dayStart) {
+                            if (dayStart < nextFutureStart) { nextFutureStart = dayStart; nextFutureOrderId = id; }
+                            continue;
+                        }
+                        if (now > dayEnd) continue;
                         ACTIVE_ORDER_IDS.add(id);
                         addFence(fences, id, lat, lng, 2000f);
                         addFence(fences, id, lat, lng, 200f);
                         if (fences.size() >= 10) break; // Five orders, two rings each.
                     }
+                    scheduleFutureWakeup(context.getApplicationContext(), nextFutureStart, nextFutureOrderId);
                     register(context, fences);
                     if (!ACTIVE_ORDER_IDS.isEmpty()) startLocationUpdates(context.getApplicationContext());
                     else stopLocationUpdates(context.getApplicationContext());
@@ -158,6 +166,25 @@ public final class ArrivalGeofenceManager {
                 }
             }
         });
+    }
+
+    private static void scheduleFutureWakeup(Context context, long triggerAtMillis, String orderId) {
+        Intent intent = new Intent(context, ArrivalWakeupReceiver.class).setAction("pl.serviceapp.ARRIVAL_WAKEUP");
+        PendingIntent alarmIntent = PendingIntent.getBroadcast(context, 7403, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarms == null) return;
+        if (triggerAtMillis == Long.MAX_VALUE || orderId == null || orderId.isEmpty()) {
+            alarms.cancel(alarmIntent);
+            return;
+        }
+        intent.putExtra("orderId", orderId);
+        // Recreate PendingIntent after adding extras so the alarm carries the next visit id.
+        alarmIntent = PendingIntent.getBroadcast(context, 7403, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+        long trigger = Math.max(System.currentTimeMillis() + 60_000L, triggerAtMillis);
+        if (Build.VERSION.SDK_INT >= 23) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, alarmIntent);
+        else alarms.set(AlarmManager.RTC_WAKEUP, trigger, alarmIntent);
     }
 
     private static void startLocationUpdates(Context context) {
