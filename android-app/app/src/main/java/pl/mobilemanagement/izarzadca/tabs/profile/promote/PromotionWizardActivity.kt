@@ -15,6 +15,7 @@ import com.stripe.android.PaymentConfiguration
 import com.stripe.android.paymentsheet.PaymentSheet
 import com.stripe.android.paymentsheet.PaymentSheetResult
 import kotlinx.coroutines.*
+import retrofit2.adapter.rxjava.HttpException
 import pl.mobilemanagement.izarzadca.App
 import pl.mobilemanagement.izarzadca.BuildConfig
 import pl.mobilemanagement.izarzadca.R
