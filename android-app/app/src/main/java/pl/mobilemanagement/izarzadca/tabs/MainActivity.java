@@ -876,6 +876,12 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             case "geofence_arrival":
             case "arrival":
             case "arrival_wakeup":
+            case "arrival_resume":
+                // Day-of-visit alarm opens the app so the existing consent-bound
+                // arrival manager can reconcile today's active orders.
+                pl.mobilemanagement.izarzadca.arrival.ArrivalGeofenceManager.start(getApplicationContext());
+                bottom.setSelectedItemId(R.id.orders);
+                break;
             case "orderaccepted":
             case "order_accepted":
             case "ordercompleted":
