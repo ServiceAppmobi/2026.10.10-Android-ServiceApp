@@ -25,6 +25,7 @@ import pl.mobilemanagement.izarzadca.App
 import pl.mobilemanagement.izarzadca.BuildConfig
 import pl.mobilemanagement.izarzadca.R
 import pl.mobilemanagement.izarzadca.common.user.profile.UserProfile
+import pl.mobilemanagement.izarzadca.common.ui.ServiceAreaPickerDialog
 import pl.mobilemanagement.izarzadca.common.di.api.UnauthorizedApi
 import pl.mobilemanagement.izarzadca.common.model.api.DistanceArea
 import pl.mobilemanagement.izarzadca.common.model.api.SimpleServiceModel
@@ -318,13 +319,11 @@ class PromotionWizardActivity : AppCompatActivity() {
                 val areas = withContext(Dispatchers.IO) { unauthorizedApi.getDistanceArea().toBlocking().first() }
                 val current = withContext(Dispatchers.IO) { userService.getProfileFromApi().toBlocking().first() }
                 if (areas.isNullOrEmpty()) throw IllegalStateException("Brak dostępnych obszarów usług.")
-                val labels = areas.map { it.value ?: it.id.toString() }.toTypedArray()
-                val selected = areas.indexOfFirst { it.id == current.companyBusinessAreaId.toLong() }
-                AlertDialog.Builder(this@PromotionWizardActivity)
-                    .setTitle("Wybierz obszar usług")
-                    .setSingleChoiceItems(labels, selected) { dialog, which ->
-                        dialog.dismiss()
-                        val chosen = areas[which]
+                ServiceAreaPickerDialog.show(
+                    this@PromotionWizardActivity,
+                    areas,
+                    current.companyBusinessAreaId.toLong(),
+                    { chosen ->
                         scope?.launch {
                             try {
                                 loading("Zapisywanie obszaru usług…")
@@ -354,9 +353,9 @@ class PromotionWizardActivity : AppCompatActivity() {
                                 error(e.message ?: "Nie udało się zapisać obszaru usług.")
                             }
                         }
-                    }
-                    .setNegativeButton(android.R.string.cancel) { dialog, _ -> dialog.dismiss(); render() }
-                    .show()
+                    },
+                    { render() }
+                )
             } catch (e: Exception) {
                 error(e.message ?: "Nie udało się pobrać obszarów usług.")
             }
