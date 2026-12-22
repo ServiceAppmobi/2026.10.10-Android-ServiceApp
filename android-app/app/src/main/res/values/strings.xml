@@ -489,4 +489,7 @@
     <string name="meters_saved">Reading saved</string>
     <string name="meters_updated">Reading updated</string>
     <string name="presupuesto_title">Presupuesto</string>
+    <string name="credit_card_secure_description">Your card details are entered securely through Stripe. ServiceApp does not receive or store your card number or security code.</string>
+    <string name="credit_card_secure_button">Add card securely</string>
+    <string name="credit_card_added_successfully">Card added successfully</string>
 </resources>
