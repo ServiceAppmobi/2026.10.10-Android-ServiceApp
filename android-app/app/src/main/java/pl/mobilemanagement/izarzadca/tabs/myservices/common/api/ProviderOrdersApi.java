@@ -55,7 +55,7 @@ public interface ProviderOrdersApi {
     Observable<StripePaymentInformationModel> getPaymentInfo();
 
     @POST("Payment/use-payment-intent/{paymentIntentId}")
-    Observable<StripePaymentAnswer> payUsingPaymentMethod(@Path("paymentIntentId") String paymentIntentId);
+    Observable<StripePaymentAnswer> payUsingPaymentMethod(@Path("paymentIntentId") String paymentIntentId, @Query("orderId") String orderId);
 
     @POST("Payment/create-payment-intent")
     Observable<StripePaymentModel> getStripePaymentInformation(@Body BeginPaymentRequest request);
