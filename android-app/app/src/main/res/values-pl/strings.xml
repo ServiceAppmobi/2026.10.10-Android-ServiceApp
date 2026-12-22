@@ -467,4 +467,7 @@
     <string name="meters_reading_too_low">Stan nie może być niższy niż poprzedni odczyt</string>
     <string name="meters_saved">Odczyt zapisany</string>
     <string name="meters_updated">Odczyt zaktualizowany</string>
+    <string name="credit_card_secure_description">Dane karty wprowadzasz bezpiecznie przez Stripe. ServiceApp nie otrzymuje ani nie przechowuje numeru karty ani kodu zabezpieczającego.</string>
+    <string name="credit_card_secure_button">Dodaj kartę bezpiecznie</string>
+    <string name="credit_card_added_successfully">Karta została dodana</string>
 </resources>
