@@ -316,4 +316,7 @@
     <string name="remove_account_text">Are you sure you want to remove your account from ServiceApp System?</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
+    <string name="credit_card_secure_description">Your card details are entered securely through Stripe. ServiceApp does not receive or store your card number or security code.</string>
+    <string name="credit_card_secure_button">Add card securely</string>
+    <string name="credit_card_added_successfully">Card added successfully</string>
 </resources>
