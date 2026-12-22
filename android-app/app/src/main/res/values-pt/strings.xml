@@ -395,4 +395,7 @@
     <string name="service_summary">Resumo do serviço</string>
 
     <string name="principal">Diretor</string>
+    <string name="credit_card_secure_description">Os dados do cartão são inseridos com segurança através do Stripe. A ServiceApp não recebe nem armazena o número do cartão ou o código de segurança.</string>
+    <string name="credit_card_secure_button">Adicionar cartão com segurança</string>
+    <string name="credit_card_added_successfully">Cartão adicionado com sucesso</string>
 </resources>
