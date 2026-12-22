@@ -1,7 +1,7 @@
 package pl.mobilemanagement.izarzadca.tabs.profile.api;
 
 import pl.mobilemanagement.izarzadca.common.user.profile.OrderAcceptCost;
-import pl.mobilemanagement.izarzadca.tabs.profile.creditcard.create.model.CreditCardApiModel;
+import pl.mobilemanagement.izarzadca.tabs.profile.creditcard.create.model.StripeSetupIntentModel;
 import pl.mobilemanagement.izarzadca.tabs.profile.edit.model.UpdateProviderApiModel;
 import pl.mobilemanagement.izarzadca.tabs.profile.edit.model.UpdateUserApiModel;
 import retrofit2.http.Body;
@@ -41,8 +41,8 @@ public interface ProfileApi {
     @DELETE("Account/CreditCard")
     Observable<Void> removeCreditCard();
 
-    @POST("Account/CreditCard")
-    Observable<Void> registerCreditCard(@Body CreditCardApiModel creditCardToCreate);
+    @POST("Payment/create-setup-intent")
+    Observable<StripeSetupIntentModel> createSetupIntent();
 
     @GET("Account/contact/serviceEnabled")
     Observable<OrderAcceptCost> getOrderAcceptCost();
