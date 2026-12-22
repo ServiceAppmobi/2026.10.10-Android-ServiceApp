@@ -16,6 +16,12 @@ import pl.mobilemanagement.izarzadca.tabs.MainActivity
 
 class MyFirebaseMessagingService : FirebaseMessagingService() {
 
+    private fun notificationTextWithoutBrand(value: String?): String {
+        return (value ?: "")
+            .replace(Regex("(?i)\\bServiceApp\\b"), "")
+            .trim { it.isWhitespace() || it in "•·—–:-|" }
+    }
+
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
 
@@ -35,8 +41,8 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         message.notification?.let {
             val notification = NotificationCompat.Builder(this, DEFAULT_CHANNEL_ID)
                     .setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle(it.title)
-                    .setContentText(it.body)
+                    .setContentTitle(notificationTextWithoutBrand(it.title).ifBlank { null })
+                    .setContentText(notificationTextWithoutBrand(it.body).ifBlank { null })
                     .setPriority(Notification.PRIORITY_HIGH)
                     .setContentIntent(pendingIntent)
                     .setAutoCancel(true)
