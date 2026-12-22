@@ -41,8 +41,8 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         message.notification?.let {
             val notification = NotificationCompat.Builder(this, DEFAULT_CHANNEL_ID)
                     .setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle(notificationTextWithoutBrand(it.title).ifBlank { null })
-                    .setContentText(notificationTextWithoutBrand(it.body).ifBlank { null })
+                    .setContentTitle(notificationTextWithoutBrand(it.title))
+                    .setContentText(notificationTextWithoutBrand(it.body))
                     .setPriority(Notification.PRIORITY_HIGH)
                     .setContentIntent(pendingIntent)
                     .setAutoCancel(true)
