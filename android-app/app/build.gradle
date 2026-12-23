@@ -46,10 +46,10 @@ android {
         versionName versions.name
         multiDexEnabled true
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        // Shared ServiceApp production WebService (EU Elastic Beanstalk).
-        // https://api-mobile-eu.propertiesplatform.com/api/
+        // Shared .NET 10 ServiceApp WebService on AWS ECS (eu-west-2).
+        // https://api.serviceapp.mobi/api/
         // http://localhost:58291/api/
-        buildConfigField "String", "BASE_URL", "\"https://api-mobile-eu.propertiesplatform.com/api/\""
+        buildConfigField "String", "BASE_URL", "\"https://api.serviceapp.mobi/api/\""
     }
 
     buildTypes {
@@ -71,7 +71,7 @@ android {
         }
 
         production {
-            buildConfigField 'String', 'BASE_URL', "\"https://api-mobile-eu.propertiesplatform.com/api/\""
+            buildConfigField 'String', 'BASE_URL', "\"https://api.serviceapp.mobi/api/\""
             buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_live_51RaEuhJfsGTuLiItehzBCpSwFQdwaoWEFfOnGPk3CpTU6kHYWvqjLy9e2K3rkqTYAroKWsQJ7dIwn2OfeAcZWdN800B3Lk9vDF\""
         }
     }
