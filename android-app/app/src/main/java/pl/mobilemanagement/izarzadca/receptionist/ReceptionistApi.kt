@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Unified Android client for the ServiceApp AI Receptionist backend hosted inside the
- * existing Elastic Beanstalk WebService (1:1 parity with iOS ReceptionistAPI.swift).
+ * shared .NET 10 ECS WebService (1:1 parity with iOS ReceptionistAPI.swift).
  */
 object ReceptionistApi {
 
@@ -56,7 +56,7 @@ object ReceptionistApi {
     private const val KEY_FCM_REGISTERED_TOKEN_PREFIX = "fcm_registered_token_"
     private const val KEY_SESSION_GENERATION = "auth_session_generation"
 
-    const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
+    const val PRODUCTION_BASE_URL = "https://api.serviceapp.mobi"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
 
     private val gson = Gson()
@@ -109,13 +109,16 @@ object ReceptionistApi {
      */
     internal fun normalizeLoginToken(raw: String?): String? {
         var token = raw?.trim()?.trim('"')?.trim() ?: return null
-        while (token.startsWith("Bearer", ignoreCase = true)) {
-            // Reject a bare "Bearer" or "Bearer " instead of accidentally
-            // treating the scheme itself as the access token.
-            if (token.length == 6) return null
-            if (!token.regionMatches(0, "Bearer ", 0, 7, ignoreCase = true)) break
-            token = token.substring(7).trim().trim('"').trim()
-            if (token.isBlank()) return null
+        // A stored value containing only the scheme is not a usable token.
+        // Check the exact scheme too because trim() removes its trailing space.
+        while (token.equals("Bearer", ignoreCase = true) ||
+            token.startsWith("Bearer ", ignoreCase = true)
+        ) {
+            token = if (token.equals("Bearer", ignoreCase = true)) {
+                ""
+            } else {
+                token.substring(7).trim().trim('"').trim()
+            }
         }
         return token.takeIf { it.isNotBlank() }
     }
