@@ -5,6 +5,9 @@ import android.content.Intent;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.content.Intent;
 import android.view.MenuItem;
 import android.widget.ArrayAdapter;
 import android.widget.TextView;
@@ -50,6 +53,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private Subscription quoteSubscription;
     private Subscription checkoutSubscription;
     private Subscription verifySubscription;
+    private Subscription cancelSubscription;
+    private final Handler verifyHandler = new Handler(Looper.getMainLooper());
 
     private final List<ServiceModel> services = new ArrayList<>();
     private UserProfile profile;
@@ -126,27 +131,51 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void loadPromotionRules() {
-        // The deployed WebService has no policy/quote routes. Its legacy payment
-        // endpoint returns the authoritative Stripe amount when checkout starts.
-        minimumRecipients = 10;
-        maximumRecipients = 1000;
-        paymentRequired = true;
-        paymentAvailable = true;
-        refreshRecipientOptions();
+        paymentAvailable = false;
+        policySubscription = promotionApi.getPromotionPolicy()
+                .compose(Rx.applySchedulers())
+                .subscribe(policy -> {
+                    minimumRecipients = Math.max(10, intValue(policy, "minRecipients", "10"));
+                    maximumRecipients = Math.max(minimumRecipients,
+                            intValue(policy, "maxRecipients", "1000"));
+                    minimumTotalMinor = longValue(policy, "minimumTotalAmountMinor",
+                            "minimumTotalAmountMinor", "minimumTotal", "0");
+                    unitAmountMinor = longValue(policy, "unitAmountMinor", "unitAmountMinor",
+                            "pricePerRecipientMinor", "0");
+                    quoteCurrency = stringValue(policy, "currency");
+                    if (quoteCurrency == null || quoteCurrency.isEmpty()) quoteCurrency = "brl";
+                    quoteCurrency = quoteCurrency.toLowerCase(Locale.ROOT);
+                    currencyDecimals = Math.max(0, Math.min(3,
+                            intValue(policy, "currencyDecimals", "2")));
+                    paymentRequired = boolValue(policy, "paymentRequired", true);
+                    paymentAvailable = boolValue(policy, "paymentAvailable", true);
+                    refreshRecipientOptions();
+                    refreshQuote();
+                }, error -> {
+                    paymentAvailable = false;
+                    quoteValid = false;
+                    updatePayButton();
+                    showMessage(getString(R.string.promotion_error_generic));
+                });
     }
 
     private void loadAudience() {
-        audienceSubscription = promotionApi.getPromotionRecipients(promotionRadiusKm(), maximumRecipients)
+        audienceSubscription = promotionApi.getPromotionAudience(promotionRadiusKm())
                 .compose(Rx.applySchedulers())
-                .subscribe(recipients -> {
-                    audienceCount = recipients == null ? 0 : recipients.size();
+                .subscribe(audience -> {
+                    audienceCount = Math.max(0, intValue(audience,
+                            "recipientCount", "eligibleCustomers", "eligibleCount",
+                            "potentialCustomers", "potentialCustomerCount",
+                            "customerCount", "count", "total", "recipients", "0"));
                     binding.countOfPotentialCustomers.setText(String.valueOf(audienceCount));
-                    selectedRecipients = Math.min(audienceCount, Math.max(minimumRecipients, selectedRecipients));
+                    selectedRecipients = Math.min(audienceCount,
+                            Math.max(effectiveMinimumRecipients(), selectedRecipients));
                     refreshRecipientOptions();
                     refreshQuote();
                 }, error -> {
                     audienceCount = 0;
                     binding.countOfPotentialCustomers.setText("0");
+                    quoteValid = false;
                     updatePayButton();
                     showMessage(getString(R.string.promotion_error_generic));
                 });
@@ -181,65 +210,104 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void refreshQuote() {
-        // No quote endpoint exists in the deployed WebService. Never invent a price.
-        quoteValid = services.size() > 0 && audienceCount >= minimumRecipients
-                && selectedRecipients >= minimumRecipients && selectedRecipients <= audienceCount;
-        quoteTotalMinor = 0L;
-        binding.totalPriceText.setText("Kwota zostanie wyliczona przez Stripe");
+        int minimum = effectiveMinimumRecipients();
+        quoteValid = paymentAvailable && !services.isEmpty()
+                && audienceCount >= minimum
+                && selectedRecipients >= minimum
+                && selectedRecipients <= audienceCount;
+        quoteTotalMinor = unitAmountMinor > 0
+                ? unitAmountMinor * (long) selectedRecipients : 0L;
+        if (!paymentAvailable) {
+            binding.totalPriceText.setText(getString(R.string.promotion_error_generic));
+        } else if (!paymentRequired) {
+            binding.totalPriceText.setText("Gratis");
+        } else if (quoteTotalMinor > 0) {
+            binding.totalPriceText.setText(formatAmount(quoteTotalMinor, quoteCurrency));
+        } else {
+            binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+        }
         updatePayButton();
     }
 
     private void startCheckout() {
-        if (services.isEmpty() || selectedRecipients < minimumRecipients
+        if (!paymentAvailable || services.isEmpty() || selectedRecipients < effectiveMinimumRecipients()
                 || selectedRecipients > audienceCount) {
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
         ServiceModel selected = null;
         String selectedName = binding.serviceTypeSpinner.getText().toString();
-        for (ServiceModel service : services) if (service.name.equals(selectedName)) selected = service;
+        for (ServiceModel service : services) {
+            if (service.name.equals(selectedName)) selected = service;
+        }
         if (selected == null || selected.serviceId == null || selected.serviceId.isEmpty()) {
             showMessage(getString(R.string.choose_service_type));
             return;
         }
-        String description = profile == null || profile.companyDescription == null
+        String message = profile == null || profile.companyDescription == null
                 ? "" : profile.companyDescription.trim();
-        if (description.isEmpty()) {
-            showMessage("Uzupełnij opis firmy w profilu, aby promować usługę.");
-            return;
-        }
 
+        // Exact .NET 10 request DTO: ServiceTypeId, RadiusKm, MaxRecipients, Message.
         JsonObject request = new JsonObject();
-        request.addProperty("serviceId", selected.serviceId);
-        request.addProperty("description", description);
-        request.addProperty("radiusKilometers", promotionRadiusKm());
+        request.addProperty("serviceTypeId", selected.serviceId);
+        request.addProperty("radiusKm", promotionRadiusKm());
         request.addProperty("maxRecipients", selectedRecipients);
+        request.addProperty("message", message);
 
         binding.payNowButton.setEnabled(false);
         checkoutSubscription = promotionApi.createPromotionPaymentIntent(request)
                 .compose(Rx.applySchedulers())
-                .subscribe(json -> handleCheckout(json), error -> {
+                .subscribe(this::handleCheckout, error -> {
                     updatePayButton();
                     showMessage(getString(R.string.promotion_error_generic));
                 });
     }
 
     private void handleCheckout(JsonObject root) {
-        JsonObject payment = root.has("response") && root.get("response").isJsonObject()
-                ? root.getAsJsonObject("response") : root;
-        paymentIntentClientSecret = stringValue(payment, "clientSecret", "ClientSecret");
+        campaignId = stringValue(root, "campaignId", "id");
+        paymentIntentClientSecret = stringValue(root, "clientSecret", "paymentIntentClientSecret");
+        if (campaignId == null || campaignId.isEmpty()) {
+            updatePayButton();
+            showMessage(getString(R.string.promotion_error_generic));
+            return;
+        }
+
+        String currency = stringValue(root, "currency");
+        if (currency != null && !currency.isEmpty()) quoteCurrency = currency.toLowerCase(Locale.ROOT);
+        long amount = longValue(root, "totalAmountMinor", "amountMinor", "amount", "0");
+        if (amount > 0) {
+            quoteTotalMinor = amount;
+            binding.totalPriceText.setText(formatAmount(amount, quoteCurrency));
+        }
+        paymentRequired = boolValue(root, "paymentRequired", true);
+        if (!paymentRequired) {
+            verifyPromotionPayment(0);
+            return;
+        }
+
         if (paymentIntentClientSecret == null || paymentIntentClientSecret.isEmpty()) {
             updatePayButton();
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
-        long amount = longValue(payment, "amount", "Amount", "0");
-        String currency = stringValue(payment, "currency", "Currency");
-        if (currency != null && !currency.isEmpty()) {
-            quoteCurrency = currency.toLowerCase(Locale.ROOT);
-            binding.totalPriceText.setText(formatAmount(amount, quoteCurrency));
+
+        if ("brl".equalsIgnoreCase(quoteCurrency)) {
+            showPixOrCardChoice(root);
+        } else {
+            presentCardPayment(root);
         }
-        presentCardPayment(payment);
+    }
+
+    private void showPixOrCardChoice(JsonObject checkout) {
+        String amountText = quoteTotalMinor > 0 ? formatAmount(quoteTotalMinor, quoteCurrency) : "";
+        new AlertDialog.Builder(this)
+                .setTitle("Wybierz metodę płatności")
+                .setMessage(amountText.isEmpty() ? "PIX lub karta Stripe" : amountText + "\nPIX lub karta Stripe")
+                .setPositiveButton("PIX", (dialog, which) ->
+                        PromotionPixActivity.startForResult(this, campaignId))
+                .setNeutralButton("Karta", (dialog, which) -> presentCardPayment(checkout))
+                .setNegativeButton("Anuluj", (dialog, which) -> cancelPromotionPayment())
+                .show();
     }
 
     private void presentCardPayment(JsonObject json) {
@@ -248,7 +316,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
-        String publishableKey = BuildConfig.STRIPE_PUBLISHABLE_KEY;
+        String publishableKey = stringValue(json, "publishableKey");
+        if (publishableKey == null || publishableKey.isEmpty()) publishableKey = BuildConfig.STRIPE_PUBLISHABLE_KEY;
         if (publishableKey == null || publishableKey.isEmpty()) {
             showMessage(getString(R.string.promotion_error_generic));
             updatePayButton();
@@ -257,8 +326,12 @@ public class PromoteServiceActivity extends AppCompatActivity {
         com.stripe.android.PaymentConfiguration.init(getApplicationContext(), publishableKey);
         PaymentSheet.Configuration.Builder config = new PaymentSheet.Configuration.Builder("ServiceApp")
                 .allowsDelayedPaymentMethods(true);
-        String customerId = stringValue(json, "customerId", "CustomerId");
-        String ephemeralKey = stringValue(json, "ephemeralKey", "EphemeralKey");
+        JsonObject customer = json.has("customer") && json.get("customer").isJsonObject()
+                ? json.getAsJsonObject("customer") : new JsonObject();
+        String customerId = stringValue(customer, "id");
+        String ephemeralKey = stringValue(customer, "ephemeralKeySecret");
+        if (customerId == null || customerId.isEmpty()) customerId = stringValue(json, "customerId");
+        if (ephemeralKey == null || ephemeralKey.isEmpty()) ephemeralKey = stringValue(json, "ephemeralKeySecret", "ephemeralKey");
         if (customerId != null && !customerId.isEmpty() && ephemeralKey != null && !ephemeralKey.isEmpty()) {
             config.customer(new PaymentSheet.CustomerConfiguration(customerId, ephemeralKey));
         }
@@ -267,13 +340,76 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
     private void onPaymentSheetResult(PaymentSheetResult result) {
         if (result instanceof PaymentSheetResult.Completed) {
-            showMessage("Płatność zakończona. Stripe wyśle promocję po potwierdzeniu płatności.");
-            finish();
+            verifyPromotionPayment(0);
         } else if (result instanceof PaymentSheetResult.Failed) {
             showMessage(getString(R.string.promotion_error_generic));
-            updatePayButton();
+            cancelPromotionPayment();
         } else {
+            cancelPromotionPayment();
             updatePayButton();
+        }
+    }
+
+    private void verifyPromotionPayment(int attempt) {
+        if (campaignId == null || campaignId.isEmpty()) {
+            showMessage(getString(R.string.promotion_error_generic));
+            return;
+        }
+        verifySubscription = promotionApi.verifyPromotionCampaign(campaignId)
+                .compose(Rx.applySchedulers())
+                .subscribe(result -> {
+                    boolean paid = boolValue(result, "paid", false);
+                    String status = stringValue(result, "status");
+                    if (paid || "paid".equalsIgnoreCase(status)) {
+                        int sent = intValue(result, "notificationsSent", "0");
+                        showMessage(sent > 0
+                                ? "Płatność potwierdzona. Promocja wysłana do " + sent + " odbiorców."
+                                : "Płatność potwierdzona. Promocja została przekazana do wysyłki.");
+                        finish();
+                    } else if (attempt < 5) {
+                        verifyHandler.postDelayed(() -> verifyPromotionPayment(attempt + 1), 3000L);
+                    } else {
+                        showMessage("Płatność nie została jeszcze potwierdzona. Nie płać ponownie; spróbuj ponownie za chwilę.");
+                        updatePayButton();
+                    }
+                }, error -> {
+                    if (attempt < 5) {
+                        verifyHandler.postDelayed(() -> verifyPromotionPayment(attempt + 1), 3000L);
+                    } else {
+                        showMessage("Płatność może być w toku. Nie płać ponownie; ponów weryfikację za chwilę.");
+                        updatePayButton();
+                    }
+                });
+    }
+
+    private void cancelPromotionPayment() {
+        verifyHandler.removeCallbacksAndMessages(null);
+        if (campaignId == null || campaignId.isEmpty()) {
+            updatePayButton();
+            return;
+        }
+        cancelSubscription = promotionApi.cancelPromotionCampaign(campaignId)
+                .compose(Rx.applySchedulers())
+                .subscribe(result -> {
+                    campaignId = null;
+                    paymentIntentClientSecret = null;
+                    updatePayButton();
+                }, error -> {
+                    // A paid campaign must never be treated as cancelled.
+                    updatePayButton();
+                });
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PromotionPixActivity.REQUEST_CODE) {
+            if (resultCode == Activity.RESULT_OK) {
+                showMessage("Płatność PIX potwierdzona. Promocja została przekazana do wysyłki.");
+                finish();
+            } else {
+                cancelPromotionPayment();
+            }
         }
     }
 
@@ -354,7 +490,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         Rx.safeUnsubscribe(profileSubscription, policySubscription, audienceSubscription,
-                quoteSubscription, checkoutSubscription, verifySubscription);
+                quoteSubscription, checkoutSubscription, verifySubscription, cancelSubscription);
+        verifyHandler.removeCallbacksAndMessages(null);
     }
 
     public static void start(Context context) {
