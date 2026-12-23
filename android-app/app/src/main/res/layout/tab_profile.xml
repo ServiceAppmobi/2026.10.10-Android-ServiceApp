@@ -304,6 +304,20 @@
 
         </com.google.android.material.card.MaterialCardView>
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/promoteMyServiceButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="24dp"
+            android:layout_marginTop="14dp"
+            android:backgroundTint="@color/blue_bg"
+            android:fontFamily="@font/poppins_medium"
+            android:text="@string/promote_my_service"
+            android:textAllCaps="false"
+            android:textColor="@color/main"
+            android:visibility="gone"
+            app:cornerRadius="10dp" />
+
         <TextView
             android:id="@+id/editProfileButton"
             android:layout_width="wrap_content"

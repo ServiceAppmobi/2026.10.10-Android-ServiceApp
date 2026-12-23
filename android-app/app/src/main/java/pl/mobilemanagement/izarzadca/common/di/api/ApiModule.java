@@ -15,6 +15,7 @@ import pl.mobilemanagement.izarzadca.common.notification.api.NotificationApi;
 import pl.mobilemanagement.izarzadca.common.user.token.AccountTypeDataSource;
 import pl.mobilemanagement.izarzadca.start_screen.login_or_register.SocialApiService;
 import pl.mobilemanagement.izarzadca.tabs.file_manager.FileManagerApi;
+import pl.mobilemanagement.izarzadca.tabs.profile.promote.api.PromotionApi;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.tabs.home.HomeApi;
 import retrofit2.Retrofit;
 import retrofit2.adapter.rxjava.RxJavaCallAdapterFactory;
@@ -93,6 +94,12 @@ public class ApiModule {
     @NonNull
     FileManagerApi provideFileManagerApi(@NonNull @Auth Retrofit retrofit) {
         return retrofit.create(FileManagerApi.class);
+    }
+
+    @Provides
+    @NonNull
+    PromotionApi providePromotionApi(@NonNull @Auth Retrofit retrofit) {
+        return retrofit.create(PromotionApi.class);
     }
 
 }

@@ -23,6 +23,7 @@ import com.facebook.HttpMethod;
 import com.facebook.login.LoginManager;
 import com.google.android.gms.auth.api.signin.GoogleSignInClient;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.button.MaterialButton;
 
 import java.io.IOException;
 import java.util.List;
@@ -45,6 +46,8 @@ import pl.mobilemanagement.izarzadca.tabs.ConfirmRemoveAccountDialog;
 import pl.mobilemanagement.izarzadca.tabs.TabFragment;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.service.model.ServiceModel;
 import pl.mobilemanagement.izarzadca.tabs.profile.api.UploadUserPhoto;
+import pl.mobilemanagement.izarzadca.tabs.profile.api.ProfileApi;
+import pl.mobilemanagement.izarzadca.tabs.profile.promote.PromoteServiceActivity;
 import pl.mobilemanagement.izarzadca.tabs.profile.di.DaggerProfileComponent;
 import pl.mobilemanagement.izarzadca.tabs.profile.edit.EditProfileActivity;
 import pl.mobilemanagement.izarzadca.tabs.profile.password.ChangePasswordActivity;
@@ -62,6 +65,9 @@ public class ProfileTabFragment extends TabFragment {
 
     @Inject
     UserService userService;
+
+    @Inject
+    ProfileApi profileApi;
 
     @Inject
     LogoutService logoutService;
@@ -83,6 +89,7 @@ public class ProfileTabFragment extends TabFragment {
     TextView profileAccountServices;
     MaterialCardView userInfo;
     TextView editProfileButton;
+    MaterialButton promoteMyServiceButton;
     Group companyGroup;
 
     private Subscription profileSubscription;
@@ -90,6 +97,8 @@ public class ProfileTabFragment extends TabFragment {
     private Subscription logoutSubscription;
 
     private Subscription deleteAccountSubscription;
+
+    private Subscription promotionAvailabilitySubscription;
 
     private UserProfile userProfile;
 
@@ -143,6 +152,9 @@ public class ProfileTabFragment extends TabFragment {
         profileAccountServices = binding.profileAccountServices;
         userInfo = binding.userInfo;
         editProfileButton = binding.editProfileButton;
+        promoteMyServiceButton = binding.promoteMyServiceButton;
+        promoteMyServiceButton.setVisibility(View.GONE);
+        promoteMyServiceButton.setOnClickListener(v -> PromoteServiceActivity.start(requireContext()));
         companyGroup = binding.companyGroup;
 
         binding.removeAccount.setOnClickListener(v -> onDeleteAccountClick());
@@ -170,7 +182,7 @@ public class ProfileTabFragment extends TabFragment {
     @Override
     public void onPause() {
         super.onPause();
-        Rx.safeUnsubscribe(profileSubscription, logoutSubscription, deleteAccountSubscription);
+        Rx.safeUnsubscribe(profileSubscription, logoutSubscription, deleteAccountSubscription, promotionAvailabilitySubscription);
     }
 
     @Override
@@ -265,6 +277,7 @@ public class ProfileTabFragment extends TabFragment {
 
         if (AccountType.SERVICE_PROVIDER.equals(userProfile.accountType)) {
             showCompanyInfo(userProfile);
+            refreshPromotionAvailability();
             // showCreditCardInfo(userProfile);
         } else {
             hideCompanyInfo();
@@ -279,8 +292,25 @@ public class ProfileTabFragment extends TabFragment {
     }
 
     private void showPromoteMyServiceButton() {
-        /*promoteMyServiceButton.setVisibility(View.VISIBLE);
-        makeMeServiceProviderButton.setVisibility(View.GONE);*/
+        refreshPromotionAvailability();
+    }
+
+    private void refreshPromotionAvailability() {
+        if (promoteMyServiceButton == null) return;
+        promoteMyServiceButton.setVisibility(View.GONE);
+        if (userProfile == null || !AccountType.SERVICE_PROVIDER.equals(userProfile.accountType)) return;
+        Rx.safeUnsubscribe(promotionAvailabilitySubscription);
+        promotionAvailabilitySubscription = profileApi.getAcceptedOrders()
+                .compose(Rx.applySchedulers())
+                .subscribe(orders -> {
+                    boolean hasActiveAcceptedOrders = orders != null && orders.size() > 0;
+                    if (promoteMyServiceButton != null) {
+                        promoteMyServiceButton.setVisibility(hasActiveAcceptedOrders ? View.GONE : View.VISIBLE);
+                    }
+                }, error -> {
+                    // Fail closed: never show promotion while accepted-order state is unknown.
+                    if (promoteMyServiceButton != null) promoteMyServiceButton.setVisibility(View.GONE);
+                });
     }
 
     private void showMakeMeServiceProviderButton() {
@@ -305,6 +335,7 @@ public class ProfileTabFragment extends TabFragment {
 
     private void hideCompanyInfo() {
         companyGroup.setVisibility(View.GONE);
+        if (promoteMyServiceButton != null) promoteMyServiceButton.setVisibility(View.GONE);
     }
 
     private void showCompanyInfo(UserProfile userProfile) {
@@ -317,6 +348,7 @@ public class ProfileTabFragment extends TabFragment {
 
     private String getFormattedServices(List<ServiceModel> providedServices) {
         StringBuilder text = new StringBuilder();
+        if (providedServices == null || providedServices.isEmpty()) return "—";
         int size = providedServices.size();
         for (int i = 0; i < size; i++) {
             ServiceModel providedService = providedServices.get(i);

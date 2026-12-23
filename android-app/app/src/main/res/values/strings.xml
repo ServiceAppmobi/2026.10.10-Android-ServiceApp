@@ -320,7 +320,7 @@
     <string name="total_price_text">Total price</string>
     <string name="pay_now_button">Pay now</string>
     <string name="make_me_service_provider">Make me service provider</string>
-    <string name="promote_my_service">Promote my service</string>
+    <string name="promote_my_service">Promote my services</string>
     <string name="profile_address">Address: </string>
 
     <string name="server_client_id" translatable="false">678055923177-6o49p1disfsmlkhs3hd0bc5uu1dajpat.apps.googleusercontent.com</string>
@@ -492,4 +492,5 @@
     <string name="credit_card_secure_description">Your card details are entered securely through Stripe. ServiceApp does not receive or store your card number or security code.</string>
     <string name="credit_card_secure_button">Add card securely</string>
     <string name="credit_card_added_successfully">Card added successfully</string>
+    <string name="promotion_error_generic">We could not complete this promotion. Please try again.</string>
 </resources>

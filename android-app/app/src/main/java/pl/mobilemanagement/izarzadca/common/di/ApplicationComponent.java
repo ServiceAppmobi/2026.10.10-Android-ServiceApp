@@ -42,6 +42,9 @@ import pl.mobilemanagement.izarzadca.tabs.myservices.MyServicesTabFragment;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.DifferentAddressActivity;
 import pl.mobilemanagement.izarzadca.tabs.profile.ProfileTabFragment;
 import pl.mobilemanagement.izarzadca.tabs.profile.api.ProfileApi;
+import pl.mobilemanagement.izarzadca.tabs.profile.promote.PromoteServiceActivity;
+import pl.mobilemanagement.izarzadca.tabs.profile.promote.PromotionPixActivity;
+import pl.mobilemanagement.izarzadca.tabs.profile.promote.api.PromotionApi;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.Bills;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.Documents;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.FailureReport;
@@ -69,6 +72,8 @@ public interface ApplicationComponent {
     Retrofit provideRetrofit();
 
     ProfileApi provideProfileApi();
+
+    PromotionApi providePromotionApi();
 
     UnauthorizedApi provideUnauthorizedApi();
 
@@ -118,7 +123,9 @@ public interface ApplicationComponent {
 
     void inject(InviteFriendActivity inviteFriendActivity);
 
-//    void inject(PromoteServiceActivity promoteServiceActivity);
+    void inject(PromoteServiceActivity promoteServiceActivity);
+
+    void inject(PromotionPixActivity promotionPixActivity);
 
     void inject(MyOrdersTabFragment myOrdersTabFragment);
 
