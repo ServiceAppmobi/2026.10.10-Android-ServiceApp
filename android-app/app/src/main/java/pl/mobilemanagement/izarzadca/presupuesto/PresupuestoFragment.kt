@@ -1,6 +1,8 @@
 package pl.mobilemanagement.izarzadca.presupuesto
 
 import android.content.Intent
+import androidx.core.content.FileProvider
+import java.io.File
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -56,6 +58,11 @@ class PresupuestoFragment : Fragment() {
     }
 
     // Form state (same sample defaults as iOS / the design prototype).
+    private var showingAllQuotes = false
+    private var quoteSearch = ""
+    private var quoteSort = "newest"
+    private var quoteItems = emptyList<PresupuestoApi.QuoteItem>()
+    private var quotesLoading = false
     private var step = 1
     private var countryIndex = 2 // Bolivia, as in the prototype
     private var trade = "Electricista"
@@ -77,6 +84,7 @@ class PresupuestoFragment : Fragment() {
     private var chosenPackage: Package? = null
     private var sentChannels = mutableListOf<String>()
     private var transaction = ""
+    private var archivedQuoteId: String? = null
 
     // Payment state.
     private var prices: PresupuestoApi.Prices? = null
@@ -274,12 +282,125 @@ class PresupuestoFragment : Fragment() {
         breakdownLabels.clear()
         container.removeAllViews()
         container.addView(headerCard())
+        container.addView(quoteTabs())
+        if (showingAllQuotes) { renderAllQuotes(); return }
         when (step) {
             1 -> dataStep()
             2 -> packageStep()
             3 -> paymentStep()
             else -> sendStep()
         }
+    }
+
+
+    private fun quoteTabs(): View = LinearLayout(requireContext()).apply {
+        orientation = LinearLayout.HORIZONTAL
+        val newQuote = Button(requireContext()).apply {
+            text = "New Quote"; isAllCaps = false
+            setTextColor(if (!showingAllQuotes) Color.WHITE else DEEP_BLUE)
+            background = rounded(if (!showingAllQuotes) DEEP_BLUE else BLUE_SOFT, 12)
+            setOnClickListener { showingAllQuotes = false; rebuild() }
+        }
+        val allQuotes = Button(requireContext()).apply {
+            text = "All Quotes"; isAllCaps = false
+            setTextColor(if (showingAllQuotes) Color.WHITE else DEEP_BLUE)
+            background = rounded(if (showingAllQuotes) DEEP_BLUE else BLUE_SOFT, 12)
+            setOnClickListener { showingAllQuotes = true; loadQuotes() }
+        }
+        addView(newQuote, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(6) })
+        addView(allQuotes, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(6) })
+        layoutParams = LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(12) }
+    }
+
+    private fun loadQuotes() {
+        showingAllQuotes = true
+        quotesLoading = true
+        rebuild()
+        scope?.launch {
+            try {
+                quoteItems = PresupuestoApi.allQuotes(requireContext(), quoteSearch, quoteSort)
+                quotesLoading = false
+                rebuild()
+            } catch (e: Exception) {
+                quotesLoading = false
+                rebuild()
+                toast(e.message ?: "No se pudieron cargar las ofertas.")
+            }
+        }
+    }
+
+    private fun renderAllQuotes() {
+        val search = EditText(requireContext()).apply {
+            hint = "Buscar cliente o servicio"
+            setSingleLine(true)
+            setText(quoteSearch)
+            setTextColor(INK)
+            setHintTextColor(MUTED)
+            background = rounded(Color.WHITE, 12, LINE)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    val value = s?.toString().orEmpty()
+                    if (value != quoteSearch) {
+                        quoteSearch = value
+                        container.postDelayed({ if (showingAllQuotes) loadQuotes() }, 350)
+                    }
+                }
+                override fun afterTextChanged(s: Editable?) = Unit
+            })
+        }
+        container.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+        container.addView(outlineButton(if (quoteSort == "newest") "Orden: más recientes" else "Orden: más antiguos") {
+            quoteSort = if (quoteSort == "newest") "oldest" else "newest"
+            loadQuotes()
+        })
+        if (quotesLoading) {
+            container.addView(label("Cargando ofertas…", 14f, color = MUTED))
+            return
+        }
+        if (quoteItems.isEmpty()) {
+            container.addView(label("Todavía no hay documentos creados en Presupuesto.", 14f, color = MUTED))
+            return
+        }
+        quoteItems.forEach { quote ->
+            val itemCard = card()
+            itemCard.addView(label(quote.customerName, 16f, true))
+            itemCard.addView(label(quote.serviceName + " · " + money(quote.amount) + " " + quote.currency, 13f, color = MUTED))
+            itemCard.addView(label(quote.createdUtc.take(10), 12f, color = MUTED))
+            itemCard.addView(outlineButton("Abrir PDF") { openQuote(quote) })
+            itemCard.addView(outlineButton("Compartir PDF") { shareQuote(quote) })
+            container.addView(itemCard)
+        }
+    }
+
+    private fun quoteFile(item: PresupuestoApi.QuoteItem, onReady: (File) -> Unit) {
+        scope?.launch {
+            try {
+                val (bytes, name) = PresupuestoApi.downloadQuote(requireContext(), item.id)
+                val file = File(requireContext().cacheDir, name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+                file.writeBytes(bytes)
+                onReady(file)
+            } catch (e: Exception) { toast(e.message ?: "No se pudo abrir el documento.") }
+        }
+    }
+
+    private fun openQuote(item: PresupuestoApi.QuoteItem) = quoteFile(item) { file ->
+        val uri = FileProvider.getUriForFile(requireContext(), requireContext().packageName + ".provider", file)
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try { startActivity(intent) } catch (_: Exception) { toast("No hay una aplicación para abrir PDF.") }
+    }
+
+    private fun shareQuote(item: PresupuestoApi.QuoteItem) = quoteFile(item) { file ->
+        val uri = FileProvider.getUriForFile(requireContext(), requireContext().packageName + ".provider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, item.fileName)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(intent, "Compartir Presupuesto"))
     }
 
     private fun headerCard(): View {
@@ -598,7 +719,15 @@ class PresupuestoFragment : Fragment() {
         "address" to address, "date" to date, "installDate" to installDate,
         "labor" to number(labor), "materials" to number(materials),
         "discount" to number(discount), "paymentMethod" to paymentMethod,
-        "country" to country.name, "countryLaw" to country.law,
+        "country" to country.name,
+        "countryCode" to when (country.name.lowercase(Locale.ROOT)) {
+            "argentina" -> "AR"; "brasil", "brazil" -> "BR"; "bolivia" -> "BO"
+            "chile" -> "CL"; "colombia" -> "CO"; "perú", "peru" -> "PE"
+            "ecuador" -> "EC"; "paraguay" -> "PY"; "uruguay" -> "UY"
+            "venezuela" -> "VE"; "guyana" -> "GY"; "suriname" -> "SR"
+            else -> ""
+        },
+        "countryLaw" to country.law, "countryDescription" to country.desc,
         "trade" to trade,
         "services" to selected.map { mapOf("name" to it.name, "price" to it.price) },
         "total" to total
@@ -697,11 +826,27 @@ class PresupuestoFragment : Fragment() {
                 )
                 isPaying = false
                 if (result.paid) {
-                    pendingPaymentIntentId = null
-                    createdPaymentIntentId = null
-                    transaction = result.transactionId ?: paymentIntentId
-                    go(4)
-                    toast("Pago confirmado")
+                    try {
+                        val archived = PresupuestoApi.archiveQuote(
+                            requireContext(), paymentIntentId, documentPayload(), total,
+                            paidPrice?.currency ?: "USD", pkg.key
+                        )
+                        archivedQuoteId = archived.id
+                        pendingPaymentIntentId = null
+                        createdPaymentIntentId = null
+                        transaction = result.transactionId ?: paymentIntentId
+                        go(4)
+                        toast("Pago confirmado y documento guardado")
+                    } catch (archiveError: Exception) {
+                        Timber.e(archiveError, "Presupuesto PDF archive failed after payment")
+                        // Retain the succeeded PaymentIntent so the next confirmation
+                        // retries the archive without charging the customer again.
+                        pendingPaymentIntentId = paymentIntentId
+                        createdPaymentIntentId = paymentIntentId
+                        isPaying = false
+                        rebuild()
+                        toast("Pago confirmado, pero no se pudo guardar el PDF. Pulsa Confirmar pago para reintentar sin volver a pagar.")
+                    }
                 } else {
                     rebuild()
                     toast(result.message ?: "El pago aún no está confirmado. Inténtalo de nuevo.")
@@ -790,6 +935,7 @@ class PresupuestoFragment : Fragment() {
             chosenPackage = null
             sentChannels = mutableListOf()
             transaction = ""
+            archivedQuoteId = null
             pendingPaymentIntentId = null
             paidPrice = null
             go(1)
@@ -797,18 +943,29 @@ class PresupuestoFragment : Fragment() {
     }
 
     private fun share(channel: String) {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Presupuesto + Garantía + Manual de Uso")
-            putExtra(Intent.EXTRA_TEXT, message(channel))
-            if (channel == "E-mail") {
-                putExtra(Intent.EXTRA_EMAIL, arrayOf(emailClient))
+        val quoteId = archivedQuoteId
+        if (quoteId.isNullOrBlank()) {
+            toast("El PDF todavía no está archivado. No se puede compartir.")
+            return
+        }
+        scope?.launch {
+            try {
+                val (bytes, name) = PresupuestoApi.downloadQuote(requireContext(), quoteId)
+                val file = File(requireContext().cacheDir, name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+                file.writeBytes(bytes)
+                val uri = FileProvider.getUriForFile(requireContext(), requireContext().packageName + ".provider", file)
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, "Presupuesto + Garantía + Manual de Uso")
+                    if (channel == "E-mail") putExtra(Intent.EXTRA_EMAIL, arrayOf(emailClient))
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(intent, "Enviar PDF por " + channel))
+            } catch (e: Exception) {
+                toast(e.message ?: "No se pudo compartir el PDF.")
             }
         }
-        startActivity(Intent.createChooser(intent, "Enviar por $channel"))
-        if (!sentChannels.contains(channel)) sentChannels.add(channel)
-        rebuild()
-        toast("Enviado por $channel")
     }
 
     companion object {
