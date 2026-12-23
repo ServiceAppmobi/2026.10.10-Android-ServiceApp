@@ -395,7 +395,11 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     updatePayButton();
                 }, error -> {
                     // A paid campaign must never be treated as cancelled.
-                    updatePayButton();
+                    if (campaignId != null && !campaignId.isEmpty()) {
+                        verifyPromotionPayment(0);
+                    } else {
+                        updatePayButton();
+                    }
                 });
     }
 
