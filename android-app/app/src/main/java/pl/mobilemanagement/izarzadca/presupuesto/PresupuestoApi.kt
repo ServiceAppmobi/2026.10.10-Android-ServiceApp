@@ -26,22 +26,19 @@ import java.util.concurrent.TimeUnit
  * charges through) — the app never hardcodes a price.
  *
  * Contract (base = BuildConfig.BASE_URL, i.e. ".../api/"):
- *  POST Presupuesto/Prices            {country}
- *    -> {inicio:{amountMinor,currency,productId,priceId,displayAmount},
- *        completo:{...}}
  *  POST Presupuesto/CreatePaymentIntent
- *    {package:"inicio"|"completo", country, emailCompany, emailClient,
- *     document:{...}}
+ *    {plan, documentCount, country, countryCode, companyEmail, clientEmail,
+ *     documentNumber, trade, ...document fields}
  *    -> {paymentIntentId, clientSecret, customerId, ephemeralKeySecret,
- *        publishableKey, amountMinor, currency, productId, priceId,
- *        displayAmount}
+ *        publishableKey, amountMinor, currency, productId, priceId}
  *  POST Presupuesto/ConfirmPayment
- *    {paymentIntentId, package, country, emailCompany, emailClient,
- *     document:{...}}
- *    -> {paid, status, transactionId, documentSent, message}
+ *    {paymentIntentId, plan, documentCount, country, countryCode,
+ *     companyEmail, clientEmail, documentNumber, trade}
+ *    -> {paid, status, paymentIntentId, entitlementToken, ...}
  *
- * Field names are read case-insensitively (camelCase and PascalCase, plus
- * ephemeralKey as an alias) so the client tolerates the backend serializer.
+ * The shared WebService does not expose a Presupuesto/Prices endpoint. The
+ * package screen therefore shows "Precio final en Stripe" until the server
+ * returns the authoritative amount with CreatePaymentIntent.
  * The login Bearer token is sent exactly like ReceptionistApi does.
  */
 object PresupuestoApi {
@@ -79,7 +76,9 @@ object PresupuestoApi {
     class HttpException(val code: Int, message: String) : IOException(message)
 
     private val gson = Gson()
-    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+    private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
+
+private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -102,13 +101,15 @@ object PresupuestoApi {
         }
     }
 
+    /**
+     * The shared WebService has no Presupuesto/Prices endpoint. Match iOS:
+     * show the server-confirmed amount after CreatePaymentIntent returns it.
+     * The package screen already falls back to "Precio final en Stripe".
+     */
+    @Suppress("UNUSED_PARAMETER")
     suspend fun fetchPrices(context: Context, country: String): Prices =
         withContext(Dispatchers.IO) {
-            val json = post(context, "Presupuesto/Prices", mapOf("country" to country))
-            Prices(
-                inicio = priceInfo(json.obj("inicio")),
-                completo = priceInfo(json.obj("completo"))
-            )
+            Prices(inicio = null, completo = null)
         }
 
     suspend fun createPaymentIntent(
@@ -233,6 +234,8 @@ object PresupuestoApi {
             .url(base + path)
             .post(gson.toJson(body).toRequestBody(jsonMediaType))
             .header("Accept", "application/json")
+            .header("Api-Key", APP_API_KEY)
+            .header("Api-Key", APP_API_KEY)
         loginToken(context)?.let { builder.header("Authorization", "Bearer $it") }
         httpClient.newCall(builder.build()).execute().use { response ->
             val text = response.body?.string().orEmpty()
