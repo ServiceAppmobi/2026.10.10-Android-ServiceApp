@@ -609,7 +609,7 @@ class PresupuestoFragment : Fragment() {
         "address" to address, "date" to date, "installDate" to installDate,
         "labor" to number(labor), "materials" to number(materials),
         "discount" to number(discount), "paymentMethod" to paymentMethod,
-        "country" to country.name, "countryLaw" to country.law,
+        "country" to country.name, "countryLaw" to country.law, "countryDescription" to country.desc,
         "trade" to trade,
         "services" to selected.map { mapOf("name" to it.name, "price" to it.price) },
         "total" to total
@@ -710,9 +710,9 @@ class PresupuestoFragment : Fragment() {
                 if (result.paid) {
                     transaction = result.transactionId ?: paymentIntentId
                     try {
-                        val pdfBytes = generatePresupuestoPdf()
                         val uploaded = PresupuestoApi.uploadDocument(
-                            requireContext(), paymentIntentId, "Presupuesto-$docNumber.pdf", pdfBytes
+                            requireContext(), paymentIntentId, documentPayload(),
+                            paidPrice?.currency.orEmpty(), pkg.key
                         )
                         if (!uploaded) throw IOException("El servidor no confirmó el almacenamiento del documento.")
                         pendingPaymentIntentId = null
