@@ -187,7 +187,11 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
                 }
                 "geofence_demand", "demand" -> getString(R.string.notif_demand_body, first(data, "openRequestsCount", "count", "requestsCount").ifBlank { "1+" })
                 "promotionreminder", "promotion_reminder" -> getString(R.string.notif_promo_reminder_body)
-                "savedsearchavailable", "saved_search_available" -> getString(R.string.notif_saved_search_body, first(data, "serviceName", "service", "ServiceName").ifBlank { "ServiceApp" })
+                "savedsearchavailable", "saved_search_available" -> {
+                    val serviceName = first(data, "serviceName", "service", "ServiceName")
+                    if (serviceName.isBlank()) getString(R.string.notif_saved_search_title)
+                    else getString(R.string.notif_saved_search_body, serviceName)
+                }
                 else -> ""
             }
         }
