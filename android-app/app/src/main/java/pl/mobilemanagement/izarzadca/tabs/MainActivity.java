@@ -191,7 +191,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         observe(savedInstanceState);
         ArrivalTrackingConsentActivity.maybePrompt(this, accountTypeDataSource.getAccountType() != null && accountTypeDataSource.getAccountType().isProvider());
 
-        viewModel.loginIntercom();
+        viewModel.loginIntercom(getApplicationContext());
         Intercom.client().setLauncherVisibility(Intercom.Visibility.GONE);
 
         drawerLayout.addDrawerListener(new DrawerLayout.DrawerListener() {
@@ -309,7 +309,12 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 bottom.getMenu().getItem(4).setVisible(Boolean.TRUE.equals(enabled));
             }
         });
-        viewModel.getAiReceptionistLoaded().observe(this, loaded -> tryRoutePendingNotification());
+        viewModel.getAiReceptionistLoaded().observe(this, loaded -> {
+            if (Boolean.TRUE.equals(loaded)) {
+                viewModel.provisionReceptionistAfterLogin(getApplicationContext());
+            }
+            tryRoutePendingNotification();
+        });
         viewModel.isProfessional().observe(this, isProfessional -> {
             navigationView.getMenu().findItem(R.id.files).setVisible(isProfessional);
         });

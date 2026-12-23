@@ -1,5 +1,6 @@
 package pl.mobilemanagement.izarzadca.tabs
 
+import android.content.Context
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -15,6 +16,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import pl.mobilemanagement.izarzadca.common.user.token.AccountTypeDataSource
+import pl.mobilemanagement.izarzadca.receptionist.ReceptionistApi
 import pl.mobilemanagement.izarzadca.tabs.profile.community.model.RequestDepositRequest
 import pl.mobilemanagement.izarzadca.tabs.profile.community.tabs.home.HomeApi
 import pl.mobilemanagement.izarzadca.tabs.profile.community.tabs.home.models.Apartment
@@ -61,6 +63,13 @@ class MainActivityViewModel @Inject constructor(
     val aiReceptionist: LiveData<Boolean> = _aiReceptionist
     private val _aiReceptionistLoaded = MutableLiveData<Boolean>(false)
     val aiReceptionistLoaded: LiveData<Boolean> = _aiReceptionistLoaded
+
+    // Provision only after the authenticated profile confirms both provider status
+    // and country eligibility. The server endpoint is idempotent and reuses an
+    // existing tenant; no subscription or phone-number purchase is initiated here.
+    private var providerEligibleForReceptionist = false
+    private var receptionistProvisioningStarted = false
+    private var receptionistAuthenticatedSession: ReceptionistApi.AuthenticatedSession? = null
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -122,13 +131,37 @@ class MainActivityViewModel @Inject constructor(
         }
     }
 
-    fun loginIntercom() {
+    fun loginIntercom(context: Context) {
+        val appContext = context.applicationContext
         viewModelScope.launch(Dispatchers.IO) {
+            providerEligibleForReceptionist = false
+            receptionistProvisioningStarted = false
+            receptionistAuthenticatedSession = null
+            // Clear prior-account UI eligibility before loading the new profile.
+            // If the request fails or the session changes, stale provider/Receptionist
+            // visibility must not leak into the newly authenticated account.
+            _isProfessional.postValue(false)
+            _aiReceptionist.postValue(false)
+            _aiReceptionistLoaded.postValue(false)
             try {
                 Intercom.client().logout()
+                // Bind profile eligibility to the session that initiated this request.
+                // If logout/account-switch happens while the profile is loading, discard it.
+                val profileRequestSession = ReceptionistApi.captureAuthenticatedSession(appContext)
                 val userData = homeApi.getUserData()
+                if (profileRequestSession == null ||
+                    !ReceptionistApi.isAuthenticatedSessionCurrent(appContext, profileRequestSession)) {
+                    _isProfessional.postValue(false)
+                    _aiReceptionist.postValue(false)
+                    _aiReceptionistLoaded.postValue(true)
+                    return@launch
+                }
                 _isProfessional.postValue(userData.isProfessional)
                 _aiReceptionist.postValue(userData.aiReceptionist)
+                providerEligibleForReceptionist = userData.isProfessional && userData.aiReceptionist
+                receptionistAuthenticatedSession = if (providerEligibleForReceptionist) {
+                    profileRequestSession
+                } else null
                 _aiReceptionistLoaded.postValue(true)
                 val registration = Registration.create().withUserId(userData.userId).withUserAttributes(
                         UserAttributes.Builder()
@@ -140,6 +173,26 @@ class MainActivityViewModel @Inject constructor(
             } catch (e: Exception) {
                 // Failed lookup still completes; keep the feature unavailable and use safe fallback routing.
                 _aiReceptionistLoaded.postValue(true)
+            }
+        }
+    }
+
+    /** Start the existing idempotent tenant provision/recovery flow after eligible login. */
+    fun provisionReceptionistAfterLogin(context: Context) {
+        val authenticatedSession = receptionistAuthenticatedSession ?: return
+        if (!providerEligibleForReceptionist || receptionistProvisioningStarted) return
+        receptionistProvisioningStarted = true
+        val appContext = context.applicationContext
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                ReceptionistApi.provisionTenantIfNeeded(
+                    appContext,
+                    expectedAuthenticatedSession = authenticatedSession
+                )
+            } catch (e: Exception) {
+                // Do not block sign-in or surface a provisioning error as a login failure.
+                // Opening the Receptionist tab/settings can retry through the same API.
+                android.util.Log.w("MainActivityViewModel", "Automatic AI Receptionist provisioning deferred", e)
             }
         }
     }

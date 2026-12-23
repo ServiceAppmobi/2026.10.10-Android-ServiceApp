@@ -98,6 +98,38 @@ object ReceptionistApi {
         return normalizeLoginToken(raw)
     }
 
+    /** Immutable proof of the authenticated session that qualified the user for automatic provisioning. */
+    data class AuthenticatedSession internal constructor(
+        internal val token: String,
+        internal val generation: Long
+    )
+
+    /** Capture token and logout generation atomically before background work is queued. */
+    fun captureAuthenticatedSession(context: Context): AuthenticatedSession? =
+        synchronized(sessionLifecycleLock) {
+            val token = loginToken(context) ?: return@synchronized null
+            AuthenticatedSession(token, currentSessionGeneration(context))
+        }
+
+    /** Pure guard used by automatic provisioning and covered by unit tests. */
+    internal fun matchesAuthenticatedSession(
+        expectedToken: String?,
+        actualToken: String?,
+        expectedGeneration: Long,
+        actualGeneration: Long
+    ): Boolean = !expectedToken.isNullOrBlank() &&
+        expectedToken == actualToken &&
+        expectedGeneration == actualGeneration
+
+    /** Verify that a previously captured authenticated session is still current. */
+    fun isAuthenticatedSessionCurrent(context: Context, session: AuthenticatedSession): Boolean =
+        synchronized(sessionLifecycleLock) {
+            matchesAuthenticatedSession(
+                session.token, loginToken(context), session.generation,
+                currentSessionGeneration(context)
+            )
+        }
+
     /** True only when a non-empty normalized account access token exists. */
     fun hasAuthenticatedLogin(context: Context): Boolean = loginToken(context) != null
 
@@ -196,6 +228,42 @@ object ReceptionistApi {
         } catch (_: SocketTimeoutException) {
             httpClient.newCall(req).execute()
         }
+
+    /**
+     * Execute work bound to the session that qualified automatic provisioning.
+     * Authenticated automatic provisioning deliberately does not retry POSTs
+     * after a timeout: the first request may already have reached the server.
+     */
+    private fun executeForSession(
+        req: Request,
+        context: Context,
+        expectedSessionGeneration: Long,
+        expectedLoginToken: String?,
+        requireAuthenticatedSession: Boolean,
+        retryOnTimeout: Boolean
+    ): Response {
+        fun ensureSessionCurrent() {
+            synchronized(sessionLifecycleLock) {
+                val generation = currentSessionGeneration(context)
+                if (generation != expectedSessionGeneration ||
+                    (requireAuthenticatedSession && !matchesAuthenticatedSession(
+                        expectedLoginToken, loginToken(context),
+                        expectedSessionGeneration, generation
+                    ))) {
+                    throw IllegalStateException("Authenticated login changed before Receptionist network request.")
+                }
+            }
+        }
+
+        ensureSessionCurrent()
+        return try {
+            httpClient.newCall(req).execute()
+        } catch (timeout: SocketTimeoutException) {
+            ensureSessionCurrent()
+            if (!retryOnTimeout || requireAuthenticatedSession) throw timeout
+            httpClient.newCall(req).execute()
+        }
+    }
 
     /**
      * Real server error, not a generic offline error. The backend answers
@@ -876,14 +944,33 @@ object ReceptionistApi {
         userId: String? = null,
         businessName: String? = null,
         ownerName: String? = null,
-        phone: String? = null
+        phone: String? = null,
+        expectedAuthenticatedSession: AuthenticatedSession? = null
     ): TenantInfo = withContext(Dispatchers.IO) {
-        val expectedSessionGeneration = currentSessionGeneration(context)
+        val expectedSessionGeneration = expectedAuthenticatedSession?.generation
+            ?: currentSessionGeneration(context)
+        val expectedLoginToken = expectedAuthenticatedSession?.token
+        synchronized(sessionLifecycleLock) {
+            if (currentSessionGeneration(context) != expectedSessionGeneration ||
+                (expectedAuthenticatedSession != null && !matchesAuthenticatedSession(
+                    expectedLoginToken, loginToken(context), expectedSessionGeneration,
+                    currentSessionGeneration(context)
+                ))) {
+                throw IllegalStateException("Login session changed before AI Receptionist provisioning.")
+            }
+        }
+        if (expectedAuthenticatedSession != null && expectedLoginToken.isNullOrBlank()) {
+            throw IllegalStateException("An authenticated login is required for automatic Receptionist provisioning.")
+        }
         if (isLinked(context)) {
             try {
-                val existing = getTenantInfoInternal(context, expectedSessionGeneration)
+                val existing = getTenantInfoInternal(
+                    context, expectedSessionGeneration, expectedLoginToken,
+                    requireAuthenticatedSession = expectedAuthenticatedSession != null
+                )
                 synchronized(sessionLifecycleLock) {
-                    if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                    if (currentSessionGeneration(context) != expectedSessionGeneration ||
+                        (expectedAuthenticatedSession != null && loginToken(context) != expectedLoginToken)) {
                         throw IllegalStateException("Login session ended while loading Receptionist settings.")
                     }
                 }
@@ -901,10 +988,13 @@ object ReceptionistApi {
         }
         val provisioned = provisionInternal(
             context, userId, businessName, ownerName, phone,
-            expectedSessionGeneration = expectedSessionGeneration
+            expectedSessionGeneration = expectedSessionGeneration,
+            expectedLoginToken = expectedLoginToken,
+            requireAuthenticatedSession = expectedAuthenticatedSession != null
         )
         synchronized(sessionLifecycleLock) {
-            if (currentSessionGeneration(context) != expectedSessionGeneration) {
+            if (currentSessionGeneration(context) != expectedSessionGeneration ||
+                (expectedAuthenticatedSession != null && loginToken(context) != expectedLoginToken)) {
                 throw IllegalStateException("Login session ended during tenant provisioning.")
             }
         }
@@ -953,14 +1043,23 @@ object ReceptionistApi {
         businessName: String?,
         ownerName: String?,
         phone: String?,
-        expectedSessionGeneration: Long = currentSessionGeneration(context)
+        expectedSessionGeneration: Long = currentSessionGeneration(context),
+        expectedLoginToken: String? = null,
+        requireAuthenticatedSession: Boolean = false
     ): TenantInfo {
         synchronized(sessionLifecycleLock) {
-            if (currentSessionGeneration(context) != expectedSessionGeneration) {
+            if (currentSessionGeneration(context) != expectedSessionGeneration ||
+                (requireAuthenticatedSession && !matchesAuthenticatedSession(
+                    expectedLoginToken, loginToken(context), expectedSessionGeneration,
+                    currentSessionGeneration(context)
+                ))) {
                 throw IllegalStateException("Login session ended before tenant provisioning.")
             }
         }
         val token = loginToken(context)
+        if (requireAuthenticatedSession && (token.isNullOrBlank() || token != expectedLoginToken)) {
+            throw IllegalStateException("An authenticated login is required for automatic Receptionist provisioning.")
+        }
         val storedTenantId = getTenantId(context)?.takeIf { it.isNotBlank() }
         val storedApiKey = getApiKey(context)?.takeIf { it.isNotBlank() }
         val baseBody = mutableMapOf<String, Any>(
@@ -978,7 +1077,9 @@ object ReceptionistApi {
                 context, body, token = null,
                 includeAppApiKey = true,
                 tenantApiKey = storedApiKey,
-                expectedSessionGeneration = expectedSessionGeneration
+                expectedSessionGeneration = expectedSessionGeneration,
+                expectedLoginToken = expectedLoginToken,
+                requireAuthenticatedSession = requireAuthenticatedSession
             )
         }
         val deviceId = deviceOwnerId(context)
@@ -991,7 +1092,9 @@ object ReceptionistApi {
                 context, body, token,
                 includeAppApiKey = false,
                 tenantApiKey = storedApiKey,
-                expectedSessionGeneration = expectedSessionGeneration
+                expectedSessionGeneration = expectedSessionGeneration,
+                expectedLoginToken = expectedLoginToken,
+                requireAuthenticatedSession = requireAuthenticatedSession
             )
         } catch (e: HttpException) {
             if (e.code != 401 || e.errorCode != "tenant_recovery_requires_login") throw e
@@ -1008,7 +1111,9 @@ object ReceptionistApi {
                     context, retryBody, token,
                     includeAppApiKey = false,
                     tenantApiKey = storedApiKey,
-                    expectedSessionGeneration = expectedSessionGeneration
+                    expectedSessionGeneration = expectedSessionGeneration,
+                    expectedLoginToken = expectedLoginToken,
+                    requireAuthenticatedSession = requireAuthenticatedSession
                 )
             } catch (retryError: HttpException) {
                 if (retryError.code != 400) throw retryError
@@ -1016,7 +1121,9 @@ object ReceptionistApi {
                     context, baseBody, token,
                     includeAppApiKey = false,
                     tenantApiKey = storedApiKey,
-                    expectedSessionGeneration = expectedSessionGeneration
+                    expectedSessionGeneration = expectedSessionGeneration,
+                expectedLoginToken = expectedLoginToken,
+                requireAuthenticatedSession = requireAuthenticatedSession
                 )
             }
         }
@@ -1036,8 +1143,19 @@ object ReceptionistApi {
         token: String?,
         includeAppApiKey: Boolean,
         tenantApiKey: String?,
-        expectedSessionGeneration: Long
+        expectedSessionGeneration: Long,
+        expectedLoginToken: String? = null,
+        requireAuthenticatedSession: Boolean = false
     ): TenantInfo {
+        synchronized(sessionLifecycleLock) {
+            if (currentSessionGeneration(context) != expectedSessionGeneration ||
+                (requireAuthenticatedSession && !matchesAuthenticatedSession(
+                    expectedLoginToken, loginToken(context), expectedSessionGeneration,
+                    currentSessionGeneration(context)
+                ))) {
+                throw IllegalStateException("Authenticated login changed before Receptionist provisioning request.")
+            }
+        }
         val reqBuilder = Request.Builder()
             .url("${getBaseUrl(context)}/api/tenants/provision")
         if (includeAppApiKey) reqBuilder.header("Api-Key", APP_API_KEY)
@@ -1045,12 +1163,16 @@ object ReceptionistApi {
         if (tenantApiKey != null) reqBuilder.header("x-api-key", tenantApiKey)
         val req = reqBuilder.post(jsonBody(gson.toJson(bodyMap))).build()
 
-        executeWithTimeoutRetryOnce(req).use { resp ->
+        executeForSession(
+            req, context, expectedSessionGeneration, expectedLoginToken,
+            requireAuthenticatedSession, retryOnTimeout = !requireAuthenticatedSession
+        ).use { resp ->
             if (!resp.isSuccessful) throw httpError(resp)
             val bodyStr = resp.body?.string() ?: throw IOException("Empty response")
             val info = gson.fromJson(bodyStr, TenantInfo::class.java)
             synchronized(sessionLifecycleLock) {
-                if (currentSessionGeneration(context) != expectedSessionGeneration) {
+                if (currentSessionGeneration(context) != expectedSessionGeneration ||
+                    (requireAuthenticatedSession && loginToken(context) != expectedLoginToken)) {
                     throw IllegalStateException("Login session ended during tenant provisioning.")
                 }
                 if (!info.apiKey.isNullOrBlank()) {
@@ -1093,29 +1215,47 @@ object ReceptionistApi {
     /** getTenantInfo without the 401 recovery, for provision's linked check. */
     private fun getTenantInfoInternal(
         context: Context,
-        expectedSessionGeneration: Long
+        expectedSessionGeneration: Long,
+        expectedLoginToken: String? = null,
+        requireAuthenticatedSession: Boolean = false
     ): TenantInfo {
         val tid = synchronized(sessionLifecycleLock) {
-            if (currentSessionGeneration(context) != expectedSessionGeneration) {
+            val generation = currentSessionGeneration(context)
+            if (generation != expectedSessionGeneration ||
+                (requireAuthenticatedSession && !matchesAuthenticatedSession(
+                    expectedLoginToken, loginToken(context), expectedSessionGeneration, generation
+                ))) {
                 throw IllegalStateException("Login session ended while loading Receptionist settings.")
             }
             getTenantId(context) ?: throw IOException("Tenant not linked")
         }
         val req = authedRequestBuilder(context, "api/tenants/$tid").get().build()
-        executeWithTimeoutRetryOnce(req).use { resp ->
-            return parseTenantInfo(context, resp, expectedSessionGeneration)
+        executeForSession(
+            req, context, expectedSessionGeneration, expectedLoginToken,
+            requireAuthenticatedSession, retryOnTimeout = !requireAuthenticatedSession
+        ).use { resp ->
+            return parseTenantInfo(
+                context, resp, expectedSessionGeneration,
+                expectedLoginToken, requireAuthenticatedSession
+            )
         }
     }
 
     private fun parseTenantInfo(
         context: Context,
         resp: Response,
-        expectedSessionGeneration: Long
+        expectedSessionGeneration: Long,
+        expectedLoginToken: String? = null,
+        requireAuthenticatedSession: Boolean = false
     ): TenantInfo {
         if (!resp.isSuccessful) throw httpError(resp)
         val info = gson.fromJson(resp.body?.string(), TenantInfo::class.java)
         synchronized(sessionLifecycleLock) {
-            if (currentSessionGeneration(context) != expectedSessionGeneration) {
+            val generation = currentSessionGeneration(context)
+            if (generation != expectedSessionGeneration ||
+                (requireAuthenticatedSession && !matchesAuthenticatedSession(
+                    expectedLoginToken, loginToken(context), expectedSessionGeneration, generation
+                ))) {
                 throw IllegalStateException("Login session ended while loading Receptionist settings.")
             }
             info.phones.firstOrNull { it.status == "active" }?.phoneNumber?.let {

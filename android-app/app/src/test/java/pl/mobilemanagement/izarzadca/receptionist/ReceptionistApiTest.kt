@@ -109,6 +109,16 @@ class ReceptionistApiTest {
     }
 
     @Test
+    fun automaticProvisioningRequiresTheSameAuthenticatedSession() {
+        assertTrue(ReceptionistApi.matchesAuthenticatedSession("token-a", "token-a", 7L, 7L))
+        assertFalse(ReceptionistApi.matchesAuthenticatedSession("token-a", null, 7L, 7L))
+        assertFalse(ReceptionistApi.matchesAuthenticatedSession("token-a", "token-b", 7L, 7L))
+        assertFalse(ReceptionistApi.matchesAuthenticatedSession("token-a", "token-a", 7L, 8L))
+        assertFalse(ReceptionistApi.matchesAuthenticatedSession(null, null, 7L, 7L))
+        assertFalse(ReceptionistApi.matchesAuthenticatedSession(" ", " ", 7L, 7L))
+    }
+
+    @Test
     fun loginTokenNormalizationNeverDoublesBearerPrefix() {
         assertEquals("abc123", ReceptionistApi.normalizeLoginToken("abc123"))
         assertEquals("abc123", ReceptionistApi.normalizeLoginToken("Bearer abc123"))
