@@ -56,7 +56,7 @@ object ReceptionistApi {
     private const val KEY_FCM_REGISTERED_TOKEN_PREFIX = "fcm_registered_token_"
     private const val KEY_SESSION_GENERATION = "auth_session_generation"
 
-    const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
+    const val PRODUCTION_BASE_URL = "https://api.serviceapp.mobi"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
 
     private val gson = Gson()
