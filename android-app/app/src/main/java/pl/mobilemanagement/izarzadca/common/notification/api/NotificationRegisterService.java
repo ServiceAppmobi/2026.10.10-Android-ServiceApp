@@ -1,6 +1,7 @@
 package pl.mobilemanagement.izarzadca.common.notification.api;
 
 import android.content.Context;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -12,6 +13,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
+import pl.mobilemanagement.izarzadca.BuildConfig;
 import pl.mobilemanagement.izarzadca.tabs.MainActivity;
 import rx.Observable;
 import rx.android.schedulers.AndroidSchedulers;
@@ -93,7 +95,13 @@ public class NotificationRegisterService {
 
             String uuid = Settings.Secure.getString(
                     context.getContentResolver(), Settings.Secure.ANDROID_ID);
-            Device device = new Device(task.getResult(), uuid, isActive);
+            Device device = new Device(
+                    task.getResult(),
+                    uuid,
+                    isActive,
+                    Build.VERSION.RELEASE,
+                    BuildConfig.VERSION_NAME
+            );
 
             // defer() checks the generation again when this item reaches the
             // single-thread queue. A delayed isActive=true callback therefore
