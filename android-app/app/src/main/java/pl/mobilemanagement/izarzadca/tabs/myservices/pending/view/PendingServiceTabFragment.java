@@ -360,7 +360,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     }
 
     private void payUsingPaymentMethod(String id) {
-        payUsingMethodSubscriber = providerOrdersApi.payUsingPaymentMethod(id)
+        payUsingMethodSubscriber = providerOrdersApi.payUsingPaymentMethod(id, selectedOrderId)
                 .compose(Rx.applySchedulers())
                 .subscribe(this::isPaymentAccepted, throwable -> ApiErrorDialogHelper.show(getContext(), throwable));
     }
