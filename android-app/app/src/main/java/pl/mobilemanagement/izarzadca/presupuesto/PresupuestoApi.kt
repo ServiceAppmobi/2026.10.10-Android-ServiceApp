@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Base64
 import com.google.gson.Gson
 import com.google.gson.JsonObject
+import com.google.gson.JsonElement
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -163,38 +164,80 @@ object PresupuestoApi {
 
 
     data class StoredDocument(
+        val id: String?,
         val fileName: String?,
-        val driveId: String?,
-        val itemId: String?,
-        val webUrl: String?,
-        val size: Long?,
+        val customerName: String?,
+        val amount: Double?,
         val createdUtc: String?
     )
 
+    /**
+     * Archive only after Stripe has already confirmed the PaymentIntent.
+     * The backend validates the succeeded intent and derives the CRM owner
+     * from the authenticated token. A retry uses the same PaymentIntentId,
+     * so the backend returns the existing archive record instead of charging
+     * again or creating a second document.
+     */
     suspend fun uploadDocument(
-        context: Context, paymentIntentId: String, fileName: String, pdfBytes: ByteArray
+        context: Context,
+        paymentIntentId: String,
+        document: Map<String, Any?>,
+        currency: String,
+        packageName: String
     ): Boolean = withContext(Dispatchers.IO) {
-        val json = post(context, "Presupuesto/UploadDocument", mapOf(
+        val services = document["services"] as? List<*>
+        val serviceItems = services.orEmpty().mapNotNull { raw ->
+            val item = raw as? Map<*, *> ?: return@mapNotNull null
+            mapOf("name" to item["name"], "price" to item["price"])
+        }
+        val country = document["country"]?.toString().orEmpty()
+        val json = post(context, "Presupuesto/Archive", mapOf(
             "paymentIntentId" to paymentIntentId,
-            "fileName" to fileName,
-            "contentBase64" to Base64.encodeToString(pdfBytes, Base64.NO_WRAP)
+            "documentNumber" to document["docNumber"],
+            "customerName" to document["client"],
+            "customerEmail" to document["emailClient"],
+            "serviceName" to document["trade"],
+            "address" to document["address"],
+            "providerName" to document["company"],
+            "description" to serviceItems.joinToString("; ") { it["name"].toString() },
+            "amount" to document["total"],
+            "currency" to currency,
+            "date" to document["date"],
+            "country" to country,
+            "countryCode" to countryCode(country),
+            "countryLaw" to document["countryLaw"],
+            "countryDescription" to document["countryDescription"],
+            "taxId" to document["taxId"],
+            "providerPhone" to document["whatsapp"],
+            "providerEmail" to document["emailCompany"],
+            "installationDate" to document["installDate"],
+            "paymentMethod" to document["paymentMethod"],
+            "packageName" to packageName,
+            "labor" to document["labor"],
+            "materials" to document["materials"],
+            "discount" to document["discount"],
+            "services" to serviceItems
         ))
-        json.str("status").equals("stored", ignoreCase = true)
+        json.str("id") != null || json.str("fileName") != null
     }
 
     suspend fun fetchDocuments(context: Context): List<StoredDocument> =
         withContext(Dispatchers.IO) {
-            val json = get(context, "Presupuesto/Documents")
-            val items = json.getAsJsonArray("documents") ?: return@withContext emptyList()
+            val result = get(context, "Presupuesto/AllQuotes")
+            val items = when {
+                result.isJsonArray -> result.asJsonArray
+                result.isJsonObject -> result.asJsonObject.getAsJsonArray("documents")
+                    ?: result.asJsonObject.getAsJsonArray("data")
+                else -> null
+            } ?: return@withContext emptyList()
             items.mapNotNull { element ->
                 if (!element.isJsonObject) return@mapNotNull null
                 val item = element.asJsonObject
                 StoredDocument(
+                    id = item.str("id"),
                     fileName = item.str("fileName"),
-                    driveId = item.str("driveId"),
-                    itemId = item.str("itemId"),
-                    webUrl = item.str("webUrl"),
-                    size = item.long("size"),
+                    customerName = item.str("customerName"),
+                    amount = item.double("amount"),
                     createdUtc = item.str("createdUtc")
                 )
             }
@@ -266,7 +309,7 @@ object PresupuestoApi {
         )
     }
 
-    private fun get(context: Context, path: String): JsonObject {
+    private fun get(context: Context, path: String): JsonElement {
         val base = BuildConfig.BASE_URL.trimEnd('/') + "/"
         val builder = Request.Builder()
             .url(base + path)
@@ -276,15 +319,15 @@ object PresupuestoApi {
         httpClient.newCall(builder.build()).execute().use { response ->
             val text = response.body?.string().orEmpty()
             val json = try {
-                if (text.isBlank()) JsonObject() else JsonParser.parseString(text).asJsonObject
+                if (text.isBlank()) JsonObject() else JsonParser.parseString(text)
             } catch (_: Exception) {
                 JsonObject()
             }
             if (!response.isSuccessful) {
-                val serverMessage = json.str("message") ?: json.str("error")
+                val serverMessage = json.takeIf { it.isJsonObject }?.asJsonObject?.let { it.str("message") ?: it.str("error") }
                 throw HttpException(response.code, serverMessage ?: "No se pudieron cargar los documentos.")
             }
-            return json.obj("data") ?: json
+            return if (json.isJsonObject) json.asJsonObject.get("data") ?: json else json
         }
     }
 
@@ -338,6 +381,11 @@ object PresupuestoApi {
     private fun JsonObject.long(name: String): Long? =
         entry(name)?.takeIf { it.isJsonPrimitive }?.let {
             try { it.asLong } catch (_: Exception) { null }
+        }
+
+    private fun JsonObject.double(name: String): Double? =
+        entry(name)?.takeIf { it.isJsonPrimitive }?.let {
+            try { it.asDouble } catch (_: Exception) { null }
         }
 
     private fun JsonObject.bool(name: String): Boolean =
