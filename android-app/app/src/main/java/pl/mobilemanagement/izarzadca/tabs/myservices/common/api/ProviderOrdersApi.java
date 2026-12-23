@@ -1,12 +1,8 @@
 package pl.mobilemanagement.izarzadca.tabs.myservices.common.api;
 
 import java.util.List;
-import java.util.Map;
 
-import pl.mobilemanagement.izarzadca.common.model.api.BraintreeCheckoutRequest;
-import pl.mobilemanagement.izarzadca.common.model.api.BraintreeCheckoutResult;
 import pl.mobilemanagement.izarzadca.common.model.api.BeginPaymentRequest;
-import pl.mobilemanagement.izarzadca.common.model.api.BraintreeToken;
 import pl.mobilemanagement.izarzadca.common.model.api.OrderId;
 import pl.mobilemanagement.izarzadca.tabs.myservices.common.api.model.CompleteOrderDetailsApiModel;
 import pl.mobilemanagement.izarzadca.tabs.myservices.common.api.model.DuringOrderDetailsApiModel;
@@ -69,13 +65,5 @@ public interface ProviderOrdersApi {
     @POST("Provider/MarkOrderAsPaid")
     Observable<Void> markOrderAsPaid(@Body OrderId orderId);
 
-    @GET("Checkout/GetClientToken")
-    Observable<BraintreeToken> getBraintreeToken(@Query("customerId") String customerId);
-
-    @POST("Checkout/Checkout")
-    Observable<BraintreeCheckoutResult> checkoutBraintree(@Body BraintreeCheckoutRequest request);
-
-    @GET("Checkout/GetBraintreeTransactionHistory")
-    Observable<List<Map<String, Object>>> getBraintreeTransactionHistory(@Query("customerId") String customerId);
 
 }
