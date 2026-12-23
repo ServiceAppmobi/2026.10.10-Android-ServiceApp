@@ -674,6 +674,10 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                     bottom.setSelectedItemId(R.id.orders);
                 }
                 break;
+            case "crm_campaign":
+            case "serviceapp_notification":
+                openItemInDrawer('n', false);
+                break;
             case "promotionreminder":
             case "servicepromotion":
             case "service_promotion":
