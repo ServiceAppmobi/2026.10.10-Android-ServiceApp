@@ -1,5 +1,7 @@
 package pl.mobilemanagement.izarzadca.tabs.notifications;
 
+import android.content.Intent;
+import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -169,13 +171,22 @@ public final class NotificationInboxFragment extends Fragment {
         card.addView(state);
 
         card.setOnClickListener(v -> {
-            if (item.isRead || item.id == null || item.id.isEmpty()) return;
-            Subscription markRequest = api.markRead(item.id)
+            if (item.isRead || item.id == null || item.id.isEmpty()) {
+                openDeepLink(item.deepLink);
+                return;
+            }
+            api.markRead(item.id)
                     .subscribeOn(Schedulers.io())
                     .observeOn(AndroidSchedulers.mainThread())
-                    .subscribe(ignored -> loadInbox(), error -> Toast.makeText(requireContext(),
+                    .subscribe(ignored -> {
+                        loadInbox();
+                        openDeepLink(item.deepLink);
+                    }, error -> Toast.makeText(requireContext(),
                             getString(pl.mobilemanagement.izarzadca.R.string.notifications_read_error),
-                            Toast.LENGTH_SHORT).show(), this::loadInbox);
+                            Toast.LENGTH_SHORT).show(), () -> {
+                        loadInbox();
+                        openDeepLink(item.deepLink);
+                    });
         });
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -183,6 +194,15 @@ public final class NotificationInboxFragment extends Fragment {
         params.bottomMargin = dp(10);
         card.setLayoutParams(params);
         return card;
+    }
+
+    private void openDeepLink(String value) {
+        if (value == null || value.trim().isEmpty() || !isAdded()) return;
+        Uri uri = Uri.parse(value.trim());
+        String scheme = uri.getScheme();
+        if ("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme)) {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        }
     }
 
     private int dp(int value) {
