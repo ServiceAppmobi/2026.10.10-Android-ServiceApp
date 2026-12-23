@@ -1,12 +1,14 @@
 package pl.mobilemanagement.izarzadca.common.notification.api;
 
 import android.content.Context;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 
 import com.google.firebase.messaging.FirebaseMessaging;
 
+import pl.mobilemanagement.izarzadca.BuildConfig;
 import pl.mobilemanagement.izarzadca.tabs.MainActivity;
 import rx.android.schedulers.AndroidSchedulers;
 import rx.functions.Action0;
@@ -26,7 +28,13 @@ public class NotificationRegisterService {
         FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
             if (task.isSuccessful()) {
                 String uuid = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID);
-                Device device = new Device(task.getResult(), uuid, isActive);
+                Device device = new Device(
+                        task.getResult(),
+                        uuid,
+                        isActive,
+                        Build.VERSION.RELEASE,
+                        BuildConfig.VERSION_NAME
+                );
                 notificationApi.registerOrUpdateDevice(device)
                         .subscribeOn(Schedulers.io())
                         .observeOn(AndroidSchedulers.mainThread())
