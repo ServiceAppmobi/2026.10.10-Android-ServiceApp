@@ -11,6 +11,7 @@ on:
       - main
       - feat/ai-receptionist-gemini-live
       - feature/presupuesto-all-quotes-merged
+      - feature/presupuesto-all-quotes-20261221
       - feature/presupuesto-sharepoint-documents
       - fix/unified-serviceapp-payment-api
     paths:
