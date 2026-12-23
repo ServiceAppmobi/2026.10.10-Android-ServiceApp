@@ -9,6 +9,10 @@ repositories {
     maven { url "https://jitpack.io" }
 }
 
+ // Staging must never silently use production. Configure a dedicated non-production
+ // endpoint with -PserviceAppStagingBaseUrl=... or SERVICEAPP_STAGING_BASE_URL.
+ def serviceAppStagingBaseUrl = project.findProperty("serviceAppStagingBaseUrl") ?: System.getenv("SERVICEAPP_STAGING_BASE_URL") ?: "https://staging-api-not-configured.invalid/api/"
+
 android {
     compileSdkVersion versions.compileSdk
 
@@ -57,7 +61,7 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // All Android variants use the existing shared EU WebService.
         // http://localhost:58291/api/
-        buildConfigField "String", "BASE_URL", "\"https://api.serviceapp.mobi/api/\""
+        buildConfigField "String", "BASE_URL", "\"https://api-mobile-eu.propertiesplatform.com/api/\""
     }
 
     buildTypes {
@@ -74,12 +78,12 @@ android {
 
     productFlavors {
         staging {
-            buildConfigField 'String', 'BASE_URL', "\"https://api.serviceapp.mobi/api/\""
+            buildConfigField 'String', 'BASE_URL', "\"${serviceAppStagingBaseUrl}\""
             buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_test_51RaEuqR4EpCnJRTWAap0lUZdnMrXcp3J9WvlrKOdPEaTe16r6cduoSQOmBo7FKtDVnNdLhXW1Gr24vscZGuYyaHF00vVrbBnvj\""
         }
 
         production {
-            buildConfigField 'String', 'BASE_URL', "\"https://api.serviceapp.mobi/api/\""
+            buildConfigField 'String', 'BASE_URL', "\"https://api-mobile-eu.propertiesplatform.com/api/\""
             buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_live_51RaEuhJfsGTuLiItehzBCpSwFQdwaoWEFfOnGPk3CpTU6kHYWvqjLy9e2K3rkqTYAroKWsQJ7dIwn2OfeAcZWdN800B3Lk9vDF\""
         }
     }
