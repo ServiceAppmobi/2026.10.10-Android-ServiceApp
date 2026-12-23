@@ -1,9 +1,21 @@
 name: Build Android ServiceApp
+
 on:
   pull_request:
     branches: [ main ]
+    paths:
+      - "android-app/**"
+      - ".github/workflows/android-build.yml"
   push:
-    branches: [ main, feat/ai-receptionist-gemini-live ]
+    branches:
+      - main
+      - feat/ai-receptionist-gemini-live
+      - feature/presupuesto-all-quotes-merged
+      - feature/presupuesto-sharepoint-documents
+      - fix/unified-serviceapp-payment-api
+    paths:
+      - "android-app/**"
+      - ".github/workflows/android-build.yml"
   workflow_dispatch:
 
 permissions:
@@ -20,7 +32,6 @@ jobs:
           java-version: '17'
       - name: Configure Gradle dependency cache
         uses: gradle/actions/setup-gradle@v4
-
       - name: Make gradlew executable
         run: chmod +x android-app/gradlew
       - name: Compile, Test & Build APK (Production Debug)
