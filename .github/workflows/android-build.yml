@@ -1,7 +1,7 @@
 name: Build Android ServiceApp
 on:
   push:
-    branches: [ main, feat/ai-receptionist-gemini-live ]
+    branches: [ main, feat/ai-receptionist-gemini-live, cleanup/remove-braintree-legacy ]
   workflow_dispatch:
 
 jobs:
