@@ -330,7 +330,7 @@
     <string name="total_price_text">Cena</string>
     <string name="pay_now_button">Zapłać</string>
     <string name="make_me_service_provider">Uczyń mnie dostawcą usług</string>
-    <string name="promote_my_service">Promuj moją usługę</string>
+    <string name="promote_my_service">Promuj moje usługi</string>
     <string name="profile_address">Adres: </string>
     <string name="remove_account_title">Komunikat z potwierdzeniem usunięcia konta ServiceApp</string>
     <string name="remove_account_text">Czy na pewno chcesz usunąć swoje konto z system Service App?</string>
@@ -470,4 +470,5 @@
     <string name="credit_card_secure_description">Dane karty wprowadzasz bezpiecznie przez Stripe. ServiceApp nie otrzymuje ani nie przechowuje numeru karty ani kodu zabezpieczającego.</string>
     <string name="credit_card_secure_button">Dodaj kartę bezpiecznie</string>
     <string name="credit_card_added_successfully">Karta została dodana</string>
+    <string name="promotion_error_generic">Nie udało się dokończyć promocji. Spróbuj ponownie.</string>
 </resources>
