@@ -69,12 +69,11 @@
                     android:id="@+id/login"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
                     android:inputType="text"
                     android:lines="1"
-                    android:imeOptions="actionNext"
                     android:maxLines="1"
                     android:singleLine="true" />
-
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -94,12 +93,11 @@
                     android:id="@+id/password"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:imeOptions="actionDone"
                     android:inputType="textPassword"
                     android:lines="1"
-                    android:imeOptions="actionDone"
                     android:maxLines="1"
                     android:singleLine="true" />
-
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.button.MaterialButton
@@ -167,7 +165,6 @@
                 android:layout_width="100dp"
                 android:layout_height="60dp"
                 android:layout_marginTop="24dp"
-                android:layout_marginEnd="10dp"
                 app:cornerRadius="10dp"
                 app:icon="@drawable/ic_google"
                 app:iconGravity="textStart"
@@ -175,26 +172,9 @@
                 app:iconSize="20dp"
                 app:iconTint="@color/transparent"
                 app:iconTintMode="src_atop"
-                app:layout_constraintEnd_toStartOf="@id/btnFacebook"
-                app:layout_constraintHorizontal_chainStyle="packed"
+                app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/or" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnFacebook"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="100dp"
-                android:layout_height="60dp"
-                app:cornerRadius="10dp"
-                app:icon="@drawable/ic_facebook"
-                app:iconGravity="textStart"
-                app:iconPadding="-2dp"
-                app:iconSize="24dp"
-                app:iconTint="@color/transparent"
-                app:iconTintMode="src_atop"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toEndOf="@id/btnGoogle"
-                app:layout_constraintTop_toTopOf="@id/btnGoogle" />
 
             <TextView
                 android:id="@+id/dont_have_account"
@@ -227,7 +207,6 @@
                 app:layout_constraintTop_toBottomOf="@id/btnGoogle" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
-
     </ScrollView>
 
     <include

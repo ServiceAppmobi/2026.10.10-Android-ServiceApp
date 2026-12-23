@@ -1,20 +1,14 @@
 package pl.mobilemanagement.izarzadca.start_screen.login
 
 import android.app.Application
-import android.os.Bundle
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.facebook.*
-import com.facebook.login.LoginManager
-import com.facebook.login.LoginResult
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import org.json.JSONException
-import org.json.JSONObject
 import pl.mobilemanagement.izarzadca.App
 import pl.mobilemanagement.izarzadca.BuildConfig
 import pl.mobilemanagement.izarzadca.R
@@ -32,16 +26,13 @@ import pl.mobilemanagement.izarzadca.tools.SingleLiveData
 import pl.mobilemanagement.izarzadca.tools.rx.Rx
 import retrofit2.HttpException
 import rx.functions.Action1
-import timber.log.Timber
 import javax.inject.Inject
 
 class LoginViewModel @Inject constructor(
     private val app: Application,
-    val loginManager: LoginManager,
-    val callbackManager: CallbackManager,
     private val tokenDataSource: TokenDataSource,
     private val accountTypeDataSource: AccountTypeDataSource
-): ViewModel(), FacebookCallback<LoginResult> {
+) : ViewModel() {
 
     private lateinit var socialApiService: SocialApiService
     private lateinit var loginServiceApi: LoginServiceApi
@@ -71,27 +62,21 @@ class LoginViewModel @Inject constructor(
 
     init {
         provideService()
-        loginManager.registerCallback(callbackManager, this)
     }
 
     fun setGoogleAccount(account: GoogleSignInAccount) {
-        val socialSignInRequest = SocialSignInRequest(
-                userToken = account.idToken.orEmpty(),
-        )
+        val socialSignInRequest = SocialSignInRequest(userToken = account.idToken.orEmpty())
         socialData.email = account.email
         socialData.firstName = account.givenName
         socialData.lastName = account.familyName
-        sendSocialRequest(socialSignInRequest, true)
+        sendGoogleSignInRequest(socialSignInRequest)
     }
 
-    private fun sendSocialRequest(socialSignInRequest: SocialSignInRequest, isGoogle: Boolean) {
+    private fun sendGoogleSignInRequest(socialSignInRequest: SocialSignInRequest) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 _loading.postValue(true)
-                val loginResponse = if(isGoogle)
-                    socialApiService.signInWithGoogle(socialSignInRequest.userToken)
-                else
-                    socialApiService.signInWithFacebook(socialSignInRequest.userToken)
+                val loginResponse = socialApiService.signInWithGoogle(socialSignInRequest.userToken)
                 if (loginResponse.accountType == null) {
                     _error.postValue(app.getString(R.string.unsupported_user))
                     return@launch
@@ -100,60 +85,22 @@ class LoginViewModel @Inject constructor(
                 tokenDataSource.saveTokenInfo(loginResponse.accessToken)
                 accountTypeDataSource.saveAccountType(loginResponse.accountType)
                 _isUserExist.postValue(UserState.USER_EXIST)
-            } catch(e: HttpException) {
-                val errorBody = Gson().fromJson(e.response()?.errorBody()?.string(), SocialErrorResponse::class.java)
-                if(errorBody.code == "500")
+            } catch (e: HttpException) {
+                val errorBody = e.response()?.errorBody()?.string()
+                val socialError = errorBody?.let {
+                    runCatching { Gson().fromJson(it, SocialErrorResponse::class.java) }.getOrNull()
+                }
+                if (socialError?.code == "500" || e.code() == 500) {
                     _isUserExist.postValue(UserState.NEW_USER)
-                else
-                    _error.postValue(errorBody.message.orEmpty())
-            } catch(e: Exception) {
-                e.printStackTrace()
+                } else {
+                    _error.postValue(socialError?.message ?: app.getString(R.string.unknown_error))
+                }
+            } catch (e: Exception) {
+                _error.postValue(e.localizedMessage ?: app.getString(R.string.unknown_error))
             } finally {
                 _loading.postValue(false)
             }
         }
-    }
-
-    override fun onSuccess(result: LoginResult) {
-        val accessToken = AccessToken.getCurrentAccessToken() ?: return
-
-        val request = GraphRequest.newMeRequest(accessToken) { obj: JSONObject?, response: GraphResponse? ->
-            Timber.e("facebook response %s", response.toString())
-            try {
-                val email = obj?.getString("email")
-                val firstName = obj?.getString("first_name")
-                val lastName = obj?.getString("last_name")
-                val avatar = obj?.getJSONObject("picture")?.getJSONObject("data")?.getString("url")
-                val signInRequest = SocialSignInRequest(
-                        userToken = accessToken.token,
-                )
-                Timber.e("onSuccess facebook picture=%s", avatar)
-                Timber.e("onSuccess facebook email=%s", email)
-                socialData.email = email
-                socialData.firstName = firstName
-                socialData.lastName = lastName
-                sendSocialRequest(signInRequest, false)
-            } catch (e: JSONException) {
-                e.printStackTrace()
-            }
-        }
-        val parameters = Bundle()
-        parameters.putString("fields", "id,email,picture,first_name,last_name")
-        request.parameters = parameters
-        request.executeAsync()
-    }
-
-    override fun onCancel() {
-        Timber.e("facebook onCancel")
-    }
-
-    override fun onError(error: FacebookException) {
-        Timber.e("facebook onError %s", error.message)
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        loginManager.unregisterCallback(callbackManager)
     }
 
     fun setCountry(countryId: String) {
@@ -172,22 +119,22 @@ class LoginViewModel @Inject constructor(
     fun login(loginOrEmail: String, password: String) {
         val userLoginRequest = UserLoginRequest(loginOrEmail, password)
         loginServiceApi.userLogin(userLoginRequest)
-                .compose(Rx.applySchedulers())
-                .doOnSubscribe { _loading.postValue(true) }
-                .doOnUnsubscribe { _loading.postValue(false) }
-                .subscribe(Action1 { loginResponse: LoginResponse ->
-                    if (loginResponse.accountType == null) {
-                        _error.postValue(app.getString(R.string.unsupported_user))
-                        return@Action1
-                    }
-                    tokenDataSource.saveTokenInfo(loginResponse.accessToken)
-                    accountTypeDataSource.setVersionCode(BuildConfig.VERSION_CODE)
-                    accountTypeDataSource.saveAccountType(loginResponse.accountType)
-                    notificationRegisterService.register(true, null)
-
-                    _isUserExist.postValue(UserState.LOGIN_SUCCESS.apply { isProvider = loginResponse.accountType.isProvider })
-                }) {
-                    _errorDialog.postValue(it)
+            .compose(Rx.applySchedulers())
+            .doOnSubscribe { _loading.postValue(true) }
+            .doOnUnsubscribe { _loading.postValue(false) }
+            .subscribe(Action1 { loginResponse: LoginResponse ->
+                if (loginResponse.accountType == null) {
+                    _error.postValue(app.getString(R.string.unsupported_user))
+                    return@Action1
                 }
+                tokenDataSource.saveTokenInfo(loginResponse.accessToken)
+                accountTypeDataSource.setVersionCode(BuildConfig.VERSION_CODE)
+                accountTypeDataSource.saveAccountType(loginResponse.accountType)
+                notificationRegisterService.register(true, null)
+
+                _isUserExist.postValue(UserState.LOGIN_SUCCESS.apply { isProvider = loginResponse.accountType.isProvider })
+            }) {
+                _errorDialog.postValue(it)
+            }
     }
 }
