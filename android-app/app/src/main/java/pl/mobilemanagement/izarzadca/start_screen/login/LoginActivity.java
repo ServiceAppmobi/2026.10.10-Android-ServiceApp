@@ -17,8 +17,6 @@ import com.google.android.gms.auth.api.signin.GoogleSignInClient;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.tasks.Task;
 
-import java.util.Arrays;
-
 import javax.inject.Inject;
 
 import pl.mobilemanagement.izarzadca.App;
@@ -53,17 +51,14 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
     NotificationRegisterService notificationRegisterService;
 
     private AdsBannerUtil adsBannerUtil;
-
     private EarthlyLoadingDialog earthlyDialog = null;
 
     @Inject
     GoogleSignInClient googleSignInClient;
-
     @Inject
     DaggerViewModelFactory viewModelFactory;
 
     LoginViewModel viewModel;
-
     ActivityLoginBinding binding;
 
     private int signIn = 0;
@@ -88,15 +83,14 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
         binding.loginButton.setOnClickListener(this);
         binding.forgotButton.setOnClickListener(this);
         binding.btnGoogle.setOnClickListener(this);
-        binding.btnFacebook.setOnClickListener(this);
         binding.signUpText.setOnClickListener(this);
 
         getSupportFragmentManager().setFragmentResultListener(
                 SelectCountryDialog.RESULT_KEY, this, (key, bundle) -> {
-                String countryId = bundle.getString(SelectCountryDialog.RESULT_KEY);
-                viewModel.setCountry(countryId);
-                signIn();
-            }
+                    String countryId = bundle.getString(SelectCountryDialog.RESULT_KEY);
+                    viewModel.setCountry(countryId);
+                    signIn();
+                }
         );
 
         observe();
@@ -108,15 +102,12 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
         if (id == R.id.login_button) {
             signIn = 2;
             signIn();
-        } else if(id == R.id.forgot_button) {
+        } else if (id == R.id.forgot_button) {
             startActivity(new Intent(this, ForgotActivity.class));
-        } else if(id == R.id.btnGoogle) {
+        } else if (id == R.id.btnGoogle) {
             signIn = 0;
             signIn();
-        } else if(id == R.id.btnFacebook) {
-            signIn = 1;
-            signIn();
-        } else if(id == R.id.signUpText) {
+        } else if (id == R.id.signUpText) {
             startActivity(new Intent(this, RegisterActivity.class));
         }
     }
@@ -124,8 +115,6 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
     private void signIn() {
         if (signIn == 0)
             signInWithGoogle();
-        else if (signIn == 1)
-            viewModel.getLoginManager().logInWithReadPermissions(this, Arrays.asList("public_profile", "email"));
         else
             login();
     }
@@ -157,7 +146,6 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        viewModel.getCallbackManager().onActivityResult(requestCode, resultCode, data);
         super.onActivityResult(requestCode, resultCode, data);
 
         if (requestCode == RC_SIGN_IN) {
@@ -180,29 +168,27 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
 
     private void observe() {
         viewModel.isUserExist().observe(this, userState -> {
-            if(userState == LoginViewModel.UserState.NEW_USER) {
+            if (userState == LoginViewModel.UserState.NEW_USER) {
                 startRegistrationFlow();
-            } else if(userState == LoginViewModel.UserState.USER_EXIST) {
+            } else if (userState == LoginViewModel.UserState.USER_EXIST) {
                 MainActivity.startActivity(this, TabToMove.PROFILE);
-            } else if(userState == LoginViewModel.UserState.LOGIN_SUCCESS) {
+            } else if (userState == LoginViewModel.UserState.LOGIN_SUCCESS) {
                 MainActivity.startActivity(LoginActivity.this, userState.isProvider() ? TabToMove.MY_SERVICES : TabToMove.ORDER_SERVICE);
             }
         });
         viewModel.getError().observe(this, error -> {
-            if(!error.isEmpty())
+            if (!error.isEmpty())
                 Toast.makeText(this, error, Toast.LENGTH_LONG).show();
         });
         viewModel.getLoading().observe(this, loading -> {
-            if(loading && earthlyDialog == null)
+            if (loading && earthlyDialog == null)
                 earthlyDialog = ProgressHelper.showEarthly(getSupportFragmentManager());
             else {
                 ProgressHelper.safeDismiss(earthlyDialog);
                 earthlyDialog = null;
             }
         });
-        viewModel.getErrorDialog().observe(this, e -> {
-            ApiErrorDialogHelper.show(this, e);
-        });
+        viewModel.getErrorDialog().observe(this, e -> ApiErrorDialogHelper.show(this, e));
     }
 
     private void startRegistrationFlow() {
@@ -219,5 +205,4 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
 
     private static final int RC_SIGN_IN = 1;
     private static final String SIGNIN_METHOD = "SIGNIN_METHOD";
-
 }
