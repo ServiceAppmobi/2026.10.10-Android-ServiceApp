@@ -234,7 +234,20 @@ public class PromotionPixActivity extends AppCompatActivity {
         cancelSubscription = promotionApi.cancelPromotionCampaign(campaignId)
                 .compose(Rx.applySchedulers())
                 .subscribe(result -> finishWithResult(Activity.RESULT_CANCELED),
-                        error -> finishWithResult(Activity.RESULT_CANCELED));
+                        error -> verifyAfterCancelFailure());
+    }
+
+    private void verifyAfterCancelFailure() {
+        verifySubscription = promotionApi.verifyPromotionCampaign(campaignId)
+                .compose(Rx.applySchedulers())
+                .subscribe(result -> {
+                    if (boolValue(result, "paid", false) ||
+                            "paid".equalsIgnoreCase(stringValue(result, "status"))) {
+                        finishWithResult(Activity.RESULT_OK);
+                    } else {
+                        finishWithResult(Activity.RESULT_CANCELED);
+                    }
+                }, error -> finishWithResult(Activity.RESULT_CANCELED));
     }
 
     private String stringValue(JsonObject json, String... keys) {
@@ -259,6 +272,11 @@ public class PromotionPixActivity extends AppCompatActivity {
     private void finishWithResult(int result) {
         setResult(result);
         finish();
+    }
+
+    @Override
+    public void onBackPressed() {
+        cancelCampaign();
     }
 
     @Override
