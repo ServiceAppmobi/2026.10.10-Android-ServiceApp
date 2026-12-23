@@ -14,6 +14,7 @@ import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 
 import pl.mobilemanagement.izarzadca.R;
+import pl.mobilemanagement.izarzadca.common.notification.NotificationTextSanitizer;
 import pl.mobilemanagement.izarzadca.start_screen.SplashScreenActivity;
 
 /** Day-of-visit wakeup: remind the provider to reopen ServiceApp and reconcile arrival tracking. */
