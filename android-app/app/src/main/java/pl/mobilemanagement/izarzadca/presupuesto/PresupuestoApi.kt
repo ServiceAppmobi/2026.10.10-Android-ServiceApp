@@ -76,7 +76,9 @@ object PresupuestoApi {
     class HttpException(val code: Int, message: String) : IOException(message)
 
     private val gson = Gson()
-    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+    private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
+
+private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -232,6 +234,7 @@ object PresupuestoApi {
             .url(base + path)
             .post(gson.toJson(body).toRequestBody(jsonMediaType))
             .header("Accept", "application/json")
+            .header("Api-Key", APP_API_KEY)
         loginToken(context)?.let { builder.header("Authorization", "Bearer $it") }
         httpClient.newCall(builder.build()).execute().use { response ->
             val text = response.body?.string().orEmpty()
