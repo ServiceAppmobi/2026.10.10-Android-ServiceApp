@@ -59,6 +59,7 @@ import io.intercom.android.sdk.Intercom;
 import pl.mobilemanagement.izarzadca.App;
 import pl.mobilemanagement.izarzadca.MyFirebaseMessagingService;
 import pl.mobilemanagement.izarzadca.R;
+import pl.mobilemanagement.izarzadca.common.notification.NotificationTextSanitizer;
 import pl.mobilemanagement.izarzadca.common.BackHandlerInterface;
 import pl.mobilemanagement.izarzadca.common.invite.InviteFriendActivity;
 import pl.mobilemanagement.izarzadca.common.notification.ServiceAppCalendarReminderReceiver;
@@ -676,7 +677,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         card.addView(logo, new LinearLayout.LayoutParams(notificationDp(54), notificationDp(54)));
 
         TextView title = new TextView(this);
-        title.setText(getString(R.string.app_name));
+        title.setText(getString(R.string.notif_channel_orders));
         title.setTextColor(Color.WHITE);
         title.setTextSize(20);
         title.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_bold));
@@ -686,7 +687,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         card.addView(title, titleParams);
 
         TextView body = new TextView(this);
-        body.setText(R.string.notif_prompt_body);
+        body.setText(NotificationTextSanitizer.withoutBrand(getString(R.string.notif_prompt_body)));
         body.setTextColor(Color.rgb(230, 235, 244));
         body.setTextSize(14);
         body.setGravity(Gravity.CENTER);
@@ -799,14 +800,14 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         copy.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView meta = new TextView(this);
-        meta.setText("ServiceApp  •  " + getString(R.string.notif_now_label));
+        meta.setText(getString(R.string.notif_now_label));
         meta.setTextColor(Color.rgb(125, 211, 252));
         meta.setTextSize(11);
         meta.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_medium));
         copy.addView(meta, new LinearLayout.LayoutParams(-1, -2));
 
         TextView heading = new TextView(this);
-        heading.setText(title == null || title.isEmpty() ? getString(R.string.app_name) : title);
+        heading.setText(NotificationTextSanitizer.withoutBrand(title == null || title.isEmpty() ? getString(R.string.notif_channel_orders) : title));
         heading.setTextColor(Color.WHITE);
         heading.setTextSize(14.5f);
         heading.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_bold));
@@ -818,7 +819,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
         if (body != null && !body.trim().isEmpty()) {
             TextView message = new TextView(this);
-            message.setText(body);
+            message.setText(NotificationTextSanitizer.withoutBrand(body));
             message.setTextColor(Color.rgb(214, 226, 245));
             message.setTextSize(13);
             message.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.poppins_regular));
@@ -1068,8 +1069,12 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         String body = data.get("body");
         if (body == null || body.isEmpty()) body = data.get("message");
         if (body == null || body.trim().isEmpty()) return;
+        title = NotificationTextSanitizer.withoutBrand(title);
+        body = NotificationTextSanitizer.withoutBrand(body);
+        if (body.isEmpty()) return;
+        if (title.isEmpty()) title = getString(R.string.notif_promo_title);
         new AlertDialog.Builder(this)
-                .setTitle(title == null || title.isEmpty() ? getString(R.string.notif_promo_title) : title)
+                .setTitle(title)
                 .setMessage(body)
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> dialog.dismiss())
                 .show();
@@ -1079,11 +1084,13 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         java.util.Map<String, String> data = notificationPayload(source);
         String service = data.get("serviceName");
         if (service == null || service.isEmpty()) service = data.get("service");
-        if (service == null || service.isEmpty()) service = "ServiceApp";
         String message = data.get("body");
         if (message == null || message.isEmpty()) {
-            message = getString(R.string.notif_saved_search_body, service);
+            message = service == null || service.isEmpty()
+                    ? getString(R.string.notif_saved_search_title)
+                    : getString(R.string.notif_saved_search_body, service);
         }
+        message = NotificationTextSanitizer.withoutBrand(message);
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.notif_saved_search_title))
                 .setMessage(message)
