@@ -40,8 +40,8 @@ public final class ArrivalWakeupReceiver extends BroadcastReceiver {
                             (Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0));
             NotificationCompat.Builder notification = new NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle(context.getString(R.string.app_name))
-                    .setContentText(context.getString(R.string.notif_arrival_wakeup_body))
+                    .setContentTitle(context.getString(R.string.notif_channel_arrival))
+                    .setContentText(NotificationTextSanitizer.withoutBrand(context.getString(R.string.notif_arrival_wakeup_body)))
                     .setContentIntent(tap)
                     .setColor(ContextCompat.getColor(context, R.color.main))
                     .setCategory(NotificationCompat.CATEGORY_REMINDER)
