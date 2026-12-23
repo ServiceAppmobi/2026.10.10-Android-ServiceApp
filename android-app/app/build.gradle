@@ -12,18 +12,27 @@ repositories {
 android {
     compileSdkVersion versions.compileSdk
 
+    // Signing material must not be committed to this public repository.
+    // Debug/test builds remain buildable without a local signing file.
     Properties props = new Properties()
-    props.load(new FileInputStream(file(project.property("Sign.properties"))))
+    File signingPropertiesFile = file(project.property("Sign.properties"))
+    if (signingPropertiesFile.exists()) {
+        props.load(new FileInputStream(signingPropertiesFile))
+    }
+    String releaseKeystorePath = props.getProperty('keystore')
+    String releaseKeystorePassword = props.getProperty('keystore.password')
 
     flavorDimensions "default"
 
     signingConfigs {
 
         release {
-            storeFile file(props['keystore'])
-            storePassword props['keystore.password']
-            keyAlias "izarzadca.pl"
-            keyPassword props['keystore.password']
+            if (releaseKeystorePath && releaseKeystorePassword) {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseKeystorePassword
+                keyAlias "izarzadca.pl"
+                keyPassword releaseKeystorePassword
+            }
         }
     }
 
