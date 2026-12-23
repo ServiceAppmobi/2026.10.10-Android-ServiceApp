@@ -54,6 +54,7 @@ import pl.mobilemanagement.izarzadca.common.viewpager.TitledTabFragment;
 import pl.mobilemanagement.izarzadca.databinding.ActivityMainBinding;
 import pl.mobilemanagement.izarzadca.start_screen.LoginOrRegisterActivity;
 import pl.mobilemanagement.izarzadca.tabs.file_manager.FileManagerFragment;
+import pl.mobilemanagement.izarzadca.tabs.notifications.NotificationInboxFragment;
 import pl.mobilemanagement.izarzadca.tabs.myorders.MyOrdersTabFragment;
 import pl.mobilemanagement.izarzadca.tabs.myservices.MyServicesTabFragment;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.OrderServiceTabFragment;
@@ -390,6 +391,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     public void openItemInDrawer(char alphabeticShortcut, boolean addToBackStack) {
         Fragment fragment = null;
         switch (alphabeticShortcut) {
+            case 'n':
+                drawerLayout.closeDrawer(GravityCompat.END);
+                setTitle(R.string.notifications_title);
+                fragment = new NotificationInboxFragment();
+                break;
             case 'r':
                 drawerLayout.closeDrawer(GravityCompat.END);
                 if (Boolean.TRUE.equals(viewModel.getAiReceptionist().getValue())) {
