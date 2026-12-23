@@ -52,8 +52,8 @@ public final class WhatsAppInviteCampaign extends BroadcastReceiver {
                 PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
         NotificationCompat.Builder notification = new NotificationCompat.Builder(context, "serviceapp_social")
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle(context.getString(R.string.whatsapp_invite_title))
-                .setContentText(context.getString(R.string.whatsapp_invite_body))
+                .setContentTitle(NotificationTextSanitizer.withoutBrand(context.getString(R.string.whatsapp_invite_title)))
+                .setContentText(NotificationTextSanitizer.withoutBrand(context.getString(R.string.whatsapp_invite_body)))
                 .setContentIntent(tap)
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT);
@@ -116,8 +116,8 @@ public final class WhatsAppInviteCampaign extends BroadcastReceiver {
 
     public static void showPrompt(Activity activity) {
         new android.app.AlertDialog.Builder(activity)
-                .setTitle(R.string.whatsapp_invite_title)
-                .setMessage(R.string.whatsapp_invite_body)
+                .setTitle(NotificationTextSanitizer.withoutBrand(activity.getString(R.string.whatsapp_invite_title)))
+                .setMessage(NotificationTextSanitizer.withoutBrand(activity.getString(R.string.whatsapp_invite_body)))
                 .setPositiveButton(R.string.notif_whatsapp_invite_action, (dialog, which) -> shareViaWhatsApp(activity))
                 .setNegativeButton(R.string.notif_prompt_later, (dialog, which) -> onDeclined(activity))
                 .show();
@@ -144,7 +144,7 @@ public final class WhatsAppInviteCampaign extends BroadcastReceiver {
             }
             Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message);
             try {
-                activity.startActivity(Intent.createChooser(share, activity.getString(R.string.notif_whatsapp_title)));
+                activity.startActivity(Intent.createChooser(share, NotificationTextSanitizer.withoutBrand(activity.getString(R.string.notif_whatsapp_title))));
                 onSent(activity);
             } catch (Exception unavailable) {
                 new android.app.AlertDialog.Builder(activity)
