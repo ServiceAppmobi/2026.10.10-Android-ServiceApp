@@ -7,7 +7,6 @@ import android.app.AlertDialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.content.Intent;
 import android.view.MenuItem;
 import android.widget.ArrayAdapter;
 import android.widget.TextView;
