@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Unified Android client for the ServiceApp AI Receptionist backend hosted inside the
- * existing Elastic Beanstalk WebService (1:1 parity with iOS ReceptionistAPI.swift).
+ * shared .NET 10 ECS WebService (1:1 parity with iOS ReceptionistAPI.swift).
  */
 object ReceptionistApi {
 
@@ -44,7 +44,7 @@ object ReceptionistApi {
     private const val KEY_DEMO_PURGED = "demo_purged"
     private const val KEY_CACHED_USAGE = "cached_usage_json"
 
-    const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
+    const val PRODUCTION_BASE_URL = "https://api.serviceapp.mobi"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
 
     private val gson = Gson()
