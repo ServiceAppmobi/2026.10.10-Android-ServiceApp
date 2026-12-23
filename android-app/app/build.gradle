@@ -9,6 +9,11 @@ repositories {
     maven { url "https://jitpack.io" }
 }
 
+// Staging must never silently use the production EU API. Supply a dedicated
+// non-production endpoint with -PserviceAppStagingBaseUrl=... or
+// SERVICEAPP_STAGING_BASE_URL. The .invalid fallback fails closed.
+def serviceAppStagingBaseUrl = project.findProperty("serviceAppStagingBaseUrl") ?: System.getenv("SERVICEAPP_STAGING_BASE_URL") ?: "https://staging-api-not-configured.invalid/api/"
+
 android {
     compileSdkVersion versions.compileSdk
 
@@ -67,7 +72,7 @@ android {
     productFlavors {
         staging {
             // Keep the legacy isolated test environment; never route test Stripe keys to production.
-            buildConfigField 'String', 'BASE_URL', "\"http://propertiesplatformmobile-test.ca-central-1.elasticbeanstalk.com/api/\""
+            buildConfigField 'String', 'BASE_URL', "\"${serviceAppStagingBaseUrl}\""
             buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_test_51RaEuqR4EpCnJRTWAap0lUZdnMrXcp3J9WvlrKOdPEaTe16r6cduoSQOmBo7FKtDVnNdLhXW1Gr24vscZGuYyaHF00vVrbBnvj\""
         }
 
