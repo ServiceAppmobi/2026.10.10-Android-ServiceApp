@@ -20,6 +20,11 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleProductionDebug testProductionDebugUnitTest --no-daemon
+      - name: Compile and test isolated staging flavor (non-routable fallback)
+        working-directory: android-app
+        run: |
+          ./gradlew assembleStagingDebug testStagingDebugUnitTest --no-daemon \
+            -PserviceAppStagingBaseUrl=https://staging-api-not-configured.invalid/api/
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
