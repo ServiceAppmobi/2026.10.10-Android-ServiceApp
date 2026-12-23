@@ -18,6 +18,7 @@ import pl.mobilemanagement.izarzadca.common.di.api.UnauthorizedApi;
 import pl.mobilemanagement.izarzadca.common.invite.InviteFriendActivity;
 import pl.mobilemanagement.izarzadca.common.invite.di.ContactModule;
 import pl.mobilemanagement.izarzadca.common.notification.api.NotificationRegisterService;
+import pl.mobilemanagement.izarzadca.common.notification.api.NotificationApi;
 import pl.mobilemanagement.izarzadca.common.user.LogoutService;
 import pl.mobilemanagement.izarzadca.common.user.profile.UserService;
 import pl.mobilemanagement.izarzadca.common.user.token.AccountTypeDataSource;
@@ -89,6 +90,8 @@ public interface ApplicationComponent {
     LogoutService provideLogoutService();
 
     NotificationRegisterService provideNotificationRegisterService();
+
+    NotificationApi provideNotificationApi();
 
     LoginManager provideLoginManager();
 
