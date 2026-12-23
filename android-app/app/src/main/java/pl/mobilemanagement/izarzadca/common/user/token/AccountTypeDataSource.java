@@ -11,7 +11,8 @@ public class AccountTypeDataSource {
 
     public static final String COUNTRY_ID = "country_id";
 
-    public static final String SERVER_URL_EU = "https://api-mobile-eu.propertiesplatform.com/api/";
+    // EU production API: parallel .NET 10 service on AWS ECS.
+    public static final String SERVER_URL_EU = "https://api.serviceapp.mobi/api/";
 
     public static final String BANNER_URL = "https://serviceapp.mobi/";
 
