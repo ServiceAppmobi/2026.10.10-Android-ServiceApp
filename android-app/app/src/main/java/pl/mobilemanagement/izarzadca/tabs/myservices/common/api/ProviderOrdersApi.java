@@ -4,10 +4,7 @@ import java.util.List;
 import com.google.gson.annotations.SerializedName;
 import java.util.Map;
 
-import pl.mobilemanagement.izarzadca.common.model.api.BraintreeCheckoutRequest;
-import pl.mobilemanagement.izarzadca.common.model.api.BraintreeCheckoutResult;
 import pl.mobilemanagement.izarzadca.common.model.api.BeginPaymentRequest;
-import pl.mobilemanagement.izarzadca.common.model.api.BraintreeToken;
 import pl.mobilemanagement.izarzadca.common.model.api.OrderId;
 import pl.mobilemanagement.izarzadca.tabs.myservices.common.api.model.CompleteOrderDetailsApiModel;
 import pl.mobilemanagement.izarzadca.tabs.myservices.common.api.model.DuringOrderDetailsApiModel;
@@ -56,7 +53,7 @@ public interface ProviderOrdersApi {
     Observable<StripePaymentInformationModel> getPaymentInfo();
 
     @POST("Payment/use-payment-intent/{paymentIntentId}")
-    Observable<StripePaymentAnswer> payUsingPaymentMethod(@Path("paymentIntentId") String paymentIntentId);
+    Observable<StripePaymentAnswer> payUsingPaymentMethod(@Path("paymentIntentId") String paymentIntentId, @Query("orderId") String orderId);
 
     @POST("Payment/create-payment-intent")
     Observable<StripePaymentModel> getStripePaymentInformation(@Body BeginPaymentRequest request);
@@ -70,12 +67,6 @@ public interface ProviderOrdersApi {
     @POST("Provider/MarkOrderAsPaid")
     Observable<Void> markOrderAsPaid(@Body OrderId orderId);
 
-    @GET("Checkout/GetClientToken")
-    Observable<BraintreeToken> getBraintreeToken(@Query("customerId") String customerId);
-
-    @POST("Checkout/Checkout")
-    Observable<BraintreeCheckoutResult> checkoutBraintree(@Body BraintreeCheckoutRequest request);
-
     // Current iOS order-acceptance payment contract: Stripe PaymentSheet + Brazilian PIX.
     @POST("Provider/AcceptanceCheckout")
     Observable<AcceptanceCheckoutResponse> acceptanceCheckout(@Body OrderId orderId);
@@ -88,9 +79,6 @@ public interface ProviderOrdersApi {
 
     @POST("PixPayment/AcceptancePix")
     Observable<AcceptancePixResponse> createAcceptancePix(@Body AcceptancePixRequest request);
-
-    @GET("Checkout/GetBraintreeTransactionHistory")
-    Observable<List<Map<String, Object>>> getBraintreeTransactionHistory(@Query("customerId") String customerId);
 
     class AcceptanceCheckoutResponse {
         public Boolean paymentRequired;
