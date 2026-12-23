@@ -663,8 +663,8 @@ object ReceptionistApi {
     fun getTenantId(context: Context): String? = prefs(context).getString(KEY_TENANT_ID, null)
     fun getApiKey(context: Context): String? = prefs(context).getString(KEY_API_KEY, null)
     fun getBaseUrl(context: Context): String {
-        // Respect the active Gradle flavor: production uses the shared EU
-        // WebService; staging can only use an explicitly configured test host.
+        // BASE_URL includes /api/; Receptionist requests use the host root below.
+        // Respect the active flavor: staging must never fall back to production.
         val apiRoot = pl.mobilemanagement.izarzadca.BuildConfig.BASE_URL
             .trimEnd('/')
             .removeSuffix("api")
