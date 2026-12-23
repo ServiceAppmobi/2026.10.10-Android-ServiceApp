@@ -69,8 +69,8 @@ public class ServiceAppCalendarReminderReceiver extends BroadcastReceiver {
 
         NotificationCompat.Builder notification = new NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle(context.getString(R.string.notif_calendar_title))
-                .setContentText(body)
+                .setContentTitle(NotificationTextSanitizer.withoutBrand(context.getString(R.string.notif_calendar_title)))
+                .setContentText(NotificationTextSanitizer.withoutBrand(body))
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_EVENT)
