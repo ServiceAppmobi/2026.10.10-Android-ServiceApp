@@ -178,10 +178,7 @@ public final class NotificationInboxFragment extends Fragment {
             api.markRead(item.id)
                     .subscribeOn(Schedulers.io())
                     .observeOn(AndroidSchedulers.mainThread())
-                    .subscribe(ignored -> {
-                        loadInbox();
-                        openDeepLink(item.deepLink);
-                    }, error -> Toast.makeText(requireContext(),
+                    .subscribe(ignored -> { }, error -> Toast.makeText(requireContext(),
                             getString(pl.mobilemanagement.izarzadca.R.string.notifications_read_error),
                             Toast.LENGTH_SHORT).show(), () -> {
                         loadInbox();
