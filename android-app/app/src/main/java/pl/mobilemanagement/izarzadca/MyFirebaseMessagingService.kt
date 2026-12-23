@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import pl.mobilemanagement.izarzadca.tabs.MainActivity
+import pl.mobilemanagement.izarzadca.common.notification.NotificationTextSanitizer
 import java.util.Locale
 import javax.inject.Inject
 
@@ -54,7 +55,10 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         if (!shouldPresent(payload, type)) return
 
         val resolved = resolveContent(payload, type, rawTitle, rawBody)
-        if (resolved.first.isBlank() && resolved.second.isBlank()) return
+        val safeTitle = NotificationTextSanitizer.withoutBrand(resolved.first)
+            .ifBlank { getString(R.string.notif_channel_orders) }
+        val safeBody = NotificationTextSanitizer.withoutBrand(resolved.second)
+        if (safeTitle.isBlank() && safeBody.isBlank()) return
 
         val notificationId = stableNotificationId(payload, type)
         val tapIntent = Intent(this, MainActivity::class.java).apply {
@@ -72,9 +76,9 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         ensureChannels()
         val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(resolved.first.ifBlank { getString(R.string.app_name) })
-            .setContentText(resolved.second)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(resolved.second))
+            .setContentTitle(safeTitle)
+            .setContentText(safeBody)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(safeBody))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setColor(ContextCompat.getColor(this, R.color.main))
@@ -92,8 +96,8 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         // iOS displays the matching Premium Blue banner while the app is active.
         val foreground = Intent(ACTION_IN_APP_NOTIFICATION).setPackage(packageName).apply {
-            putExtra(EXTRA_TITLE, resolved.first.ifBlank { getString(R.string.app_name) })
-            putExtra(EXTRA_BODY, resolved.second)
+            putExtra(EXTRA_TITLE, safeTitle)
+            putExtra(EXTRA_BODY, safeBody)
             putExtra(EXTRA_NOTIFICATION_TYPE, type)
             putExtra(EXTRA_NOTIFICATION_ID, notificationId)
             putExtra(EXTRA_NOTIFICATION_PAYLOAD, payload)
