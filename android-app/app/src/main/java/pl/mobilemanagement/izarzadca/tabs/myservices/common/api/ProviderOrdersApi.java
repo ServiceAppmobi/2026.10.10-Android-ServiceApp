@@ -1,6 +1,8 @@
 package pl.mobilemanagement.izarzadca.tabs.myservices.common.api;
 
 import java.util.List;
+import com.google.gson.annotations.SerializedName;
+import java.util.Map;
 
 import pl.mobilemanagement.izarzadca.common.model.api.BeginPaymentRequest;
 import pl.mobilemanagement.izarzadca.common.model.api.OrderId;
@@ -65,5 +67,101 @@ public interface ProviderOrdersApi {
     @POST("Provider/MarkOrderAsPaid")
     Observable<Void> markOrderAsPaid(@Body OrderId orderId);
 
+    // Current iOS order-acceptance payment contract: Stripe PaymentSheet + Brazilian PIX.
+    @POST("Provider/AcceptanceCheckout")
+    Observable<AcceptanceCheckoutResponse> acceptanceCheckout(@Body OrderId orderId);
 
+    @POST("Provider/VerifyAcceptance")
+    Observable<AcceptanceVerifyResponse> verifyAcceptance(@Body AcceptanceVerifyRequest request);
+
+    @POST("Provider/CancelAcceptance")
+    Observable<Void> cancelAcceptance(@Body AcceptanceVerifyRequest request);
+
+    @POST("PixPayment/AcceptancePix")
+    Observable<AcceptancePixResponse> createAcceptancePix(@Body AcceptancePixRequest request);
+
+    class AcceptanceCheckoutResponse {
+        public Boolean paymentRequired;
+        public String status;
+        public String acceptanceId;
+        public String id;
+        public String clientSecret;
+        public String paymentIntentClientSecret;
+        public String publishableKey;
+        public String currency;
+        public Integer totalAmountMinor;
+        public Integer amountCents;
+        public Integer amount;
+        public String customerId;
+        public String stripeCustomerId;
+        public String ephemeralKeySecret;
+        public String ephemeralKey;
+        public String customerEphemeralKeySecret;
+        public String customerSessionClientSecret;
+        public Object customer;
+
+        public String resolvedAcceptanceId() {
+            return acceptanceId != null && !acceptanceId.isEmpty() ? acceptanceId : id;
+        }
+
+        public String resolvedClientSecret() {
+            return clientSecret != null && !clientSecret.isEmpty() ? clientSecret : paymentIntentClientSecret;
+        }
+
+        public String resolvedCustomerId() {
+            if (customer instanceof Map) {
+                Object nestedId = ((Map<?, ?>) customer).get("id");
+                if (nestedId != null) return String.valueOf(nestedId);
+            } else if (customer instanceof String) {
+                return (String) customer;
+            }
+            if (customerId != null) return customerId;
+            return stripeCustomerId;
+        }
+
+        public String resolvedEphemeralKey() {
+            if (customer instanceof Map) {
+                Object nestedKey = ((Map<?, ?>) customer).get("ephemeralKeySecret");
+                if (nestedKey != null) return String.valueOf(nestedKey);
+            }
+            if (ephemeralKeySecret != null) return ephemeralKeySecret;
+            if (ephemeralKey != null) return ephemeralKey;
+            return customerEphemeralKeySecret;
+        }
+    }
+
+    class AcceptanceVerifyRequest {
+        public String id;
+        public String acceptanceId;
+        public AcceptanceVerifyRequest(String id, String acceptanceId) {
+            this.id = id;
+            this.acceptanceId = acceptanceId;
+        }
+    }
+
+    class AcceptancePixRequest {
+        public String id;
+        public String acceptanceId;
+        public String payerName;
+        public String payerEmail;
+        public String taxId;
+        public AcceptancePixRequest(String id, String acceptanceId, String payerName, String payerEmail, String taxId) {
+            this.id = id;
+            this.acceptanceId = acceptanceId;
+            this.payerName = payerName;
+            this.payerEmail = payerEmail;
+            this.taxId = taxId;
+        }
+    }
+
+    class AcceptancePixResponse {
+        public String status;
+        public String pixCode;
+    }
+
+    class AcceptanceVerifyResponse {
+        public String status;
+        public Boolean paid;
+        public Boolean accepted;
+    }
 }

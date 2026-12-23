@@ -120,6 +120,65 @@ class ReceptionistApiTest {
     }
 
     @Test
+    fun acceptanceCheckoutParsesStripeCustomerAsObjectOrString() {
+        val objectCustomer = gson.fromJson(
+            """{"paymentRequired":true,"acceptanceId":"acc_1","clientSecret":"pi_secret","currency":"BRL","customer":{"id":"cus_1","ephemeralKeySecret":"ek_1"}}""",
+            pl.mobilemanagement.izarzadca.tabs.myservices.common.api.ProviderOrdersApi.AcceptanceCheckoutResponse::class.java
+        )
+        assertEquals("acc_1", objectCustomer.resolvedAcceptanceId())
+        assertEquals("pi_secret", objectCustomer.resolvedClientSecret())
+        assertEquals("cus_1", objectCustomer.resolvedCustomerId())
+        assertEquals("ek_1", objectCustomer.resolvedEphemeralKey())
+
+        val stringCustomer = gson.fromJson(
+            """{"paymentRequired":true,"id":"acc_2","paymentIntentClientSecret":"pi_secret_2","customer":"cus_2","ephemeralKeySecret":"ek_2"}""",
+            pl.mobilemanagement.izarzadca.tabs.myservices.common.api.ProviderOrdersApi.AcceptanceCheckoutResponse::class.java
+        )
+        assertEquals("acc_2", stringCustomer.resolvedAcceptanceId())
+        assertEquals("cus_2", stringCustomer.resolvedCustomerId())
+        assertEquals("ek_2", stringCustomer.resolvedEphemeralKey())
+    }
+
+    @Test
+    fun brazilianPixSessionDeserializesBackendQrPayload() {
+        val parsed = gson.fromJson(
+            """{"paymentIntentId":"pi_123","status":"requires_action","pixCode":"000201PIX","qrImageUrl":"https://example.com/qr.png","expiresAt":1797700000}""",
+            ReceptionistApi.PixSession::class.java
+        )
+        assertEquals("pi_123", parsed.paymentIntentId)
+        assertEquals("requires_action", parsed.status)
+        assertEquals("000201PIX", parsed.pixCode)
+        assertEquals("https://example.com/qr.png", parsed.qrImageUrl)
+        assertEquals(1797700000L, parsed.expiresAt)
+    }
+
+    @Test
+    fun backendVoiceCatalogAndForwardingVerificationDeserialize() {
+        val voices = gson.fromJson(
+            """[{"id":"Aoede","name":"Sofia (Aoede) — Warm & Natural","gender":"female","style":"warm","languages":["pt-BR","en-US"]}]""",
+            object : com.google.gson.reflect.TypeToken<List<ReceptionistApi.VoiceOption>>() {}.type
+        ) as List<ReceptionistApi.VoiceOption>
+        assertEquals(1, voices.size)
+        assertEquals("Aoede", voices.first().id)
+        assertEquals("Sofia (Aoede) — Warm & Natural", voices.first().name)
+        assertTrue(voices.first().languages.contains("pt-BR"))
+
+        val verification = gson.fromJson(
+            """{"verified":true}""",
+            ReceptionistApi.ForwardingVerification::class.java
+        )
+        assertTrue(verification.verified)
+    }
+
+    @Test
+    fun brazilianTaxIdValidationSupportsCpfAndCnpjChecksums() {
+        assertEquals("52998224725", ReceptionistApi.normalizeBrazilianTaxId("529.982.247-25"))
+        assertEquals("11222333000181", ReceptionistApi.normalizeBrazilianTaxId("11.222.333/0001-81"))
+        assertNull(ReceptionistApi.normalizeBrazilianTaxId("111.111.111-11"))
+        assertNull(ReceptionistApi.normalizeBrazilianTaxId("11.222.333/0001-80"))
+    }
+
+    @Test
     fun friendlyHttpMessageNeverShowsRawErrorCode() {
         val prev = Locale.getDefault()
         try {

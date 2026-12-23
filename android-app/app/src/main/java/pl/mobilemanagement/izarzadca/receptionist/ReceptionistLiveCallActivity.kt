@@ -81,7 +81,7 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
             voiceClient.setMuted(isMuted)
             muteBtn.text = if (isMuted) "Włącz mikrofon" else "Wycisz mikrofon"
         }
-        val endBtn = makeControlButton("Zakończ", "#DC2626") {
+        val endBtn = makeControlButton("Zakończ", "#1D4ED8") {
             voiceClient.stop()
             finish()
         }

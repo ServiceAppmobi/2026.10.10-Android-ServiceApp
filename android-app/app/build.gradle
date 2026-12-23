@@ -46,7 +46,8 @@ android {
         versionName versions.name
         multiDexEnabled true
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        // All Android variants use the existing shared EU WebService.
+        // Shared .NET 10 ServiceApp WebService on AWS ECS (eu-west-2).
+        // https://api.serviceapp.mobi/api/
         // http://localhost:58291/api/
         buildConfigField "String", "BASE_URL", "\"https://api.serviceapp.mobi/api/\""
     }
@@ -65,7 +66,7 @@ android {
 
     productFlavors {
         staging {
-            buildConfigField 'String', 'BASE_URL', "\"https://api.serviceapp.mobi/api/\""
+            // Inherit the shared EU WebService URL from defaultConfig.
             buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_test_51RaEuqR4EpCnJRTWAap0lUZdnMrXcp3J9WvlrKOdPEaTe16r6cduoSQOmBo7FKtDVnNdLhXW1Gr24vscZGuYyaHF00vVrbBnvj\""
         }
 
@@ -180,6 +181,7 @@ dependencies {
 //    implementation "com.stripe:stripeterminal:1.0.17"
 //    implementation 'com.stripe:stripe-android:16.9.0'
     implementation("com.stripe:stripe-android:20.52.0")
+    implementation "com.google.zxing:core:3.5.3"
 
     configurations.all {
         c -> c.resolutionStrategy.eachDependency {

@@ -59,6 +59,8 @@ class MainActivityViewModel @Inject constructor(
     // new_aireceptionist = Yes in Dynamics (all countries, no exceptions).
     private val _aiReceptionist = MutableLiveData<Boolean>(false)
     val aiReceptionist: LiveData<Boolean> = _aiReceptionist
+    private val _aiReceptionistLoaded = MutableLiveData<Boolean>(false)
+    val aiReceptionistLoaded: LiveData<Boolean> = _aiReceptionistLoaded
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -127,6 +129,7 @@ class MainActivityViewModel @Inject constructor(
                 val userData = homeApi.getUserData()
                 _isProfessional.postValue(userData.isProfessional)
                 _aiReceptionist.postValue(userData.aiReceptionist)
+                _aiReceptionistLoaded.postValue(true)
                 val registration = Registration.create().withUserId(userData.userId).withUserAttributes(
                         UserAttributes.Builder()
                                 .withEmail(userData.email)
@@ -135,7 +138,8 @@ class MainActivityViewModel @Inject constructor(
                 )
                 loginInIntercom(registration)
             } catch (e: Exception) {
-
+                // Failed lookup still completes; keep the feature unavailable and use safe fallback routing.
+                _aiReceptionistLoaded.postValue(true)
             }
         }
     }
