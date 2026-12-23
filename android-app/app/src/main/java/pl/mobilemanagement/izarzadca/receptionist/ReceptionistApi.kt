@@ -56,7 +56,7 @@ object ReceptionistApi {
     private const val KEY_FCM_REGISTERED_TOKEN_PREFIX = "fcm_registered_token_"
     private const val KEY_SESSION_GENERATION = "auth_session_generation"
 
-    const val PRODUCTION_BASE_URL = "https://api.serviceapp.mobi"
+    const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
 
     private val gson = Gson()
@@ -663,13 +663,15 @@ object ReceptionistApi {
     fun getTenantId(context: Context): String? = prefs(context).getString(KEY_TENANT_ID, null)
     fun getApiKey(context: Context): String? = prefs(context).getString(KEY_API_KEY, null)
     fun getBaseUrl(context: Context): String {
-        // Receptionist billing and the main ServiceApp payment APIs share the
-        // EU production backend. Migrate any persisted standalone/legacy host.
+        // Respect the active Gradle flavor: production uses the shared EU
+        // WebService; staging can only use an explicitly configured test host.
+        val apiRoot = pl.mobilemanagement.izarzadca.BuildConfig.BASE_URL
+            .trimEnd('/')
+            .removeSuffix("api")
+            .trimEnd('/')
         val stored = prefs(context).getString(KEY_BASE_URL, null)
-        if (stored != PRODUCTION_BASE_URL) {
-            prefs(context).edit().putString(KEY_BASE_URL, PRODUCTION_BASE_URL).apply()
-        }
-        return PRODUCTION_BASE_URL
+        if (stored != apiRoot) prefs(context).edit().putString(KEY_BASE_URL, apiRoot).apply()
+        return apiRoot
     }
 
     fun isGoogleCalendarConnected(context: Context): Boolean =
@@ -1510,7 +1512,7 @@ object ReceptionistApi {
                     ?.takeIf { it.isNotBlank() } ?: return@withLock
                 val body = gson.toJson(mapOf("token" to registeredToken, "platform" to "android"))
                 val request = Request.Builder()
-                    .url("$PRODUCTION_BASE_URL/api/tenants/$tenantId/push-token")
+                    .url("${getBaseUrl(context)}/api/tenants/$tenantId/push-token")
                     .header("Api-Key", APP_API_KEY)
                     .header("x-api-key", tenantKey)
                     .apply { bearer?.let { header("Authorization", "Bearer $it") } }
