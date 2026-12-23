@@ -284,6 +284,89 @@ object PresupuestoApi {
             try { it.asBoolean } catch (_: Exception) { false }
         } ?: false
 
+    private fun JsonObject.double(name: String): Double? =
+        entry(name)?.takeIf { it.isJsonPrimitive }?.let { try { it.asDouble } catch (_: Exception) { null } }
+
+
+    data class QuoteItem(
+        val id: String, val fileName: String, val customerName: String,
+        val serviceName: String, val amount: Double, val currency: String,
+        val createdUtc: String, val status: String
+    )
+
+
+    suspend fun archiveQuote(
+        context: Context, paymentIntentId: String, document: Map<String, Any?>,
+        amount: Double, currency: String, packageName: String
+    ): QuoteItem = withContext(Dispatchers.IO) {
+        val body = mapOf(
+            "paymentIntentId" to paymentIntentId,
+            "documentNumber" to (document["docNumber"] ?: ""),
+            "customerName" to (document["client"] ?: ""),
+            "customerEmail" to (document["emailClient"] ?: ""),
+            "serviceName" to (document["trade"] ?: ""),
+            "address" to (document["address"] ?: ""),
+            "providerName" to (document["company"] ?: ""),
+            "description" to (document["services"]?.toString() ?: ""),
+            "amount" to amount, "currency" to currency,
+            "date" to (document["date"] ?: ""),
+            "installationDate" to (document["installDate"] ?: ""),
+            "country" to (document["country"] ?: ""),
+            "countryCode" to (document["countryCode"] ?: ""),
+            "countryLaw" to (document["countryLaw"] ?: ""),
+            "countryDescription" to (document["countryDescription"] ?: ""),
+            "taxId" to (document["taxId"] ?: ""),
+            "providerPhone" to (document["whatsapp"] ?: ""),
+            "providerEmail" to (document["emailCompany"] ?: ""),
+            "paymentMethod" to (document["paymentMethod"] ?: ""),
+            "packageName" to packageName,
+            "labor" to (document["labor"] ?: 0),
+            "materials" to (document["materials"] ?: 0),
+            "discount" to (document["discount"] ?: 0),
+            "services" to (document["services"] ?: emptyList<Any>())
+        )
+        val json = post(context, "Presupuesto/Archive", body)
+        QuoteItem(json.str("id") ?: throw IOException("El servidor no devolvió el documento."),
+            json.str("fileName") ?: "Presupuesto.pdf", json.str("customerName") ?: "",
+            json.str("serviceName") ?: "", json.double("amount") ?: amount,
+            json.str("currency") ?: currency, json.str("createdUtc") ?: "", json.str("status") ?: "created")
+    }
+
+    suspend fun allQuotes(context: Context, search: String = "", sort: String = "newest"): List<QuoteItem> =
+        withContext(Dispatchers.IO) {
+            val base = BuildConfig.BASE_URL.trimEnd('/') + "/"
+            val url = base + "Presupuesto/AllQuotes?search=" +
+                java.net.URLEncoder.encode(search, "UTF-8") + "&sort=" + sort
+            val request = Request.Builder().url(url).get().header("Accept", "application/json")
+                .apply { loginToken(context)?.let { header("Authorization", "Bearer $it") } }.build()
+            httpClient.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) throw HttpException(response.code, "No se pudieron cargar las ofertas.")
+                val array = JsonParser.parseString(body).asJsonArray
+                array.mapNotNull { el ->
+                    val o = el.asJsonObject
+                    val id = o.str("id") ?: return@mapNotNull null
+                    QuoteItem(id, o.str("fileName") ?: "Presupuesto.pdf",
+                        o.str("customerName") ?: "", o.str("serviceName") ?: "",
+                        o.double("amount") ?: 0.0, o.str("currency") ?: "",
+                        o.str("createdUtc") ?: "", o.str("status") ?: "")
+                }
+            }
+        }
+
+    suspend fun downloadQuote(context: Context, id: String): Pair<ByteArray, String> =
+        withContext(Dispatchers.IO) {
+            val base = BuildConfig.BASE_URL.trimEnd('/') + "/"
+            val request = Request.Builder().url(base + "Presupuesto/Download/" + id).get()
+                .apply { loginToken(context)?.let { header("Authorization", "Bearer $it") } }.build()
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw HttpException(response.code, "No se pudo descargar el PDF.")
+                val fileName = response.header("Content-Disposition")?.substringAfter("filename=")?.trim('"')
+                    ?: "Presupuesto.pdf"
+                Pair(response.body?.bytes() ?: ByteArray(0), fileName)
+            }
+        }
+
     private fun JsonObject.obj(name: String): JsonObject? =
         entry(name)?.takeIf { it.isJsonObject }?.asJsonObject
 }
