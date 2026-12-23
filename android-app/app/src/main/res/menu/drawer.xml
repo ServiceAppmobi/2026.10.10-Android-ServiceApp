@@ -3,6 +3,11 @@
     <group>
 
         <item
+            android:id="@+id/notifications"
+            android:alphabeticShortcut="n"
+            android:title="@string/notifications_title" />
+
+        <item
             android:id="@+id/documents_profile"
             android:alphabeticShortcut="p"
             android:title="@string/tabs_my_profile" />
