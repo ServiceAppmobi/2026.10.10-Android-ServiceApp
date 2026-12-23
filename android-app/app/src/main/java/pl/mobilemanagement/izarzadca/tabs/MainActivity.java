@@ -1,6 +1,7 @@
 package pl.mobilemanagement.izarzadca.tabs;
 
 import pl.mobilemanagement.izarzadca.presupuesto.PresupuestoFragment;
+import pl.mobilemanagement.izarzadca.arrival.ArrivalTrackingConsentActivity;
 import pl.mobilemanagement.izarzadca.receptionist.ReceptionistTabFragment;
 import android.Manifest;
 import android.content.Context;
@@ -114,6 +115,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     public MainActivityViewModel viewModel;
 
     private Fragment selectedTab;
+    private Intent pendingNotificationIntent;
 
     private MediaPlayer adsViewMediaPlayer;
 
@@ -185,7 +187,9 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             actionBar.setHomeAsUpIndicator(R.drawable.arror_blue);
         }
 
+        pendingNotificationIntent = hasNotificationPayload(getIntent()) ? getIntent() : null;
         observe(savedInstanceState);
+        ArrivalTrackingConsentActivity.maybePrompt(this, accountTypeDataSource.getAccountType() != null && accountTypeDataSource.getAccountType().isProvider());
 
         viewModel.loginIntercom();
         Intercom.client().setLauncherVisibility(Intercom.Visibility.GONE);
@@ -305,6 +309,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 bottom.getMenu().getItem(4).setVisible(Boolean.TRUE.equals(enabled));
             }
         });
+        viewModel.getAiReceptionistLoaded().observe(this, loaded -> tryRoutePendingNotification());
         viewModel.isProfessional().observe(this, isProfessional -> {
             navigationView.getMenu().findItem(R.id.files).setVisible(isProfessional);
         });
@@ -348,9 +353,20 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         transaction.commit();
     }
 
+    private static final int ARRIVAL_TRACKING_MENU_ID = 74120;
+
     private void addNavigationItemClickLister() {
         notificationRegisterService.communityMemberCheck();
+        if (accountTypeDataSource.getAccountType() != null && accountTypeDataSource.getAccountType().isProvider()) {
+            navigationView.getMenu().add(Menu.NONE, ARRIVAL_TRACKING_MENU_ID, Menu.NONE, "Śledzenie przyjazdu")
+                    .setIcon(android.R.drawable.ic_menu_mylocation);
+        }
         navigationView.setNavigationItemSelectedListener(item -> {
+            if (item.getItemId() == ARRIVAL_TRACKING_MENU_ID) {
+                drawerLayout.closeDrawer(GravityCompat.END);
+                ArrivalTrackingConsentActivity.openSettings(this);
+                return true;
+            }
             openItemInDrawer(item.getAlphabeticShortcut(), false);
             return true;
         });
@@ -553,8 +569,148 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                     bottom.setSelectedItemId(R.id.home);
                 break;
         }
-        if (Objects.equals(getIntent().getStringExtra(MyFirebaseMessagingService.ALERT), "6")) {
+        tryRoutePendingNotification();
+    }
+
+    private boolean hasNotificationPayload(Intent intent) {
+        if (intent == null || intent.getExtras() == null) return false;
+        Bundle extras = intent.getExtras();
+        return extras.containsKey(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE)
+                || extras.containsKey(MyFirebaseMessagingService.ALERT)
+                || extras.containsKey("type")
+                || extras.containsKey("Type")
+                || extras.containsKey("notificationType")
+                || extras.containsKey("NotificationType")
+                || extras.containsKey("eventType")
+                || extras.containsKey("ProviderServicePending")
+                || extras.containsKey("ClientServiceAccepted")
+                || extras.containsKey("ProviderServiceClosed")
+                || extras.containsKey("ProviderServiceRating")
+                || extras.containsKey("ServicePromotion");
+    }
+
+    private void tryRoutePendingNotification() {
+        if (pendingNotificationIntent == null || bottom == null || viewModel == null) return;
+        if (viewModel.getUserType().getValue() == null
+                || !Boolean.TRUE.equals(viewModel.getAiReceptionistLoaded().getValue())) return;
+        Intent intent = pendingNotificationIntent;
+        pendingNotificationIntent = null;
+        routeNotificationIntent(intent);
+    }
+
+    private void routeNotificationIntent(Intent intent) {
+        if (intent == null || bottom == null) return;
+        if (Objects.equals(intent.getStringExtra(MyFirebaseMessagingService.ALERT), "6")) {
             openItemInDrawer('a', false);
+            consumeNotificationRoutingExtras(intent);
+            return;
+        }
+        String rawType = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE);
+        if (rawType == null || rawType.trim().isEmpty()) {
+            // Android's system tray path forwards the original FCM data bundle
+            // to the launcher. Normalize both modern type fields and legacy action keys.
+            String[] typeKeys = {"type", "Type", "notificationType", "NotificationType", "eventType"};
+            for (String typeKey : typeKeys) {
+                String candidate = intent.getStringExtra(typeKey);
+                if (candidate != null && !candidate.trim().isEmpty()) {
+                    rawType = candidate;
+                    break;
+                }
+            }
+            String[] actionKeys = {
+                    "ProviderServicePending", "ClientServiceAccepted", "ProviderServiceClosed",
+                    "ProviderServiceRating", "ServicePromotion"
+            };
+            if (rawType == null || rawType.trim().isEmpty()) {
+                for (String actionKey : actionKeys) {
+                    if (intent.hasExtra(actionKey)) {
+                        rawType = actionKey;
+                        break;
+                    }
+                }
+            }
+        }
+        if (rawType == null || rawType.trim().isEmpty()) return;
+        String type = rawType.trim().toLowerCase(java.util.Locale.US);
+        switch (type) {
+            case "orderaccepted":
+            case "order_accepted":
+            case "ordercompleted":
+            case "order_completed":
+            case "orderexpired":
+            case "order_expired":
+            case "clientserviceaccepted":
+                bottom.setSelectedItemId(R.id.orders);
+                break;
+            case "providerservicepending":
+            case "providerserviceclosed":
+            case "providerservicerating":
+            case "newenquiry":
+            case "new_enquiry":
+            case "newenquiryavailable":
+            case "geofence_demand":
+                bottom.setSelectedItemId(bottom.getMenu().findItem(R.id.my_services).isVisible()
+                        ? R.id.my_services : R.id.request);
+                break;
+            case "savedsearchavailable":
+            case "saved_search_available":
+                bottom.setSelectedItemId(R.id.request);
+                break;
+            case "receptionist":
+            case "receptionist_call":
+            case "receptionistcall":
+            case "ai_receptionist":
+            case "new_call":
+            case "missed_call":
+                if (bottom.getMenu().findItem(R.id.receptionist).isVisible()) {
+                    bottom.setSelectedItemId(R.id.receptionist);
+                } else {
+                    bottom.setSelectedItemId(R.id.orders);
+                }
+                break;
+            case "promotionreminder":
+            case "servicepromotion":
+            case "service_promotion":
+            case "partner_promo":
+                bottom.setSelectedItemId(bottom.getMenu().findItem(R.id.my_services).isVisible()
+                        ? R.id.my_services : R.id.request);
+                break;
+            default:
+                break;
+        }
+        consumeNotificationRoutingExtras(intent);
+    }
+
+    /** Remove every FCM routing key after handling so recreation cannot replay an old tab switch. */
+    private void consumeNotificationRoutingExtras(Intent intent) {
+        if (intent == null) return;
+        intent.removeExtra(MyFirebaseMessagingService.EXTRA_NOTIFICATION_TYPE);
+        intent.removeExtra(MyFirebaseMessagingService.ALERT);
+        String[] typeKeys = {"type", "Type", "notificationType", "NotificationType", "eventType"};
+        for (String key : typeKeys) intent.removeExtra(key);
+        String[] actionKeys = {
+                "ProviderServicePending", "ClientServiceAccepted", "ProviderServiceClosed",
+                "ProviderServiceRating", "ServicePromotion"
+        };
+        for (String key : actionKeys) intent.removeExtra(key);
+    }
+
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == ArrivalTrackingConsentActivity.REQUEST_FOREGROUND || requestCode == ArrivalTrackingConsentActivity.REQUEST_BACKGROUND) {
+            ArrivalTrackingConsentActivity.handlePermissionResult(this, requestCode, grantResults);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (hasNotificationPayload(intent)) {
+            pendingNotificationIntent = intent;
+            tryRoutePendingNotification();
         }
     }
 
