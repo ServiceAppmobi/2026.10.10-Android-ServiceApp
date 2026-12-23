@@ -1,8 +1,40 @@
 name: Build Android ServiceApp
+
 on:
+  pull_request:
+    paths:
+      - "android-app/**"
+      - ".github/workflows/android-build.yml"
   push:
-    branches: [ main, feat/ai-receptionist-gemini-live ]
+    branches:
+      - main
+      - feat/ai-receptionist-gemini-live
+      - feature/android-ios-parity-20261219
+      - feature/android-arrival-tracking-20261220
+      - feature/android-promotion-parity-20261220
+      - feature/android-ios-parity-modules-20261220
+      - feature/android-notification-parity-20261221
+      - feature/android-google-pay-es-20261220
+      - fix/android-auto-receptionist-provisioning-20261220
+      - fix/android-presupuesto-api-contract-20261220
+      - fix/android-fcm-review-findings-20261220
+      - fix/android-fcm-logout-safety-20261220
+      - cleanup/remove-braintree-legacy
+      - feature/presupuesto-sharepoint-documents
+      - feature/presupuesto-all-quotes-20261221
+      - feature/remove-serviceapp-from-inapp-notifications-20261222
+      - fix/unified-serviceapp-payment-api
+    paths:
+      - "android-app/**"
+      - ".github/workflows/android-build.yml"
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -12,15 +44,21 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-      - name: Make gradlew executable
+          java-version: "17"
+          cache: gradle
+      - name: Make Gradle wrapper executable
         run: chmod +x android-app/gradlew
-      - name: Compile, Test & Build APK (Production Debug)
+      - name: Create non-production Gradle signing properties
         working-directory: android-app
-        run: ./gradlew assembleProductionDebug testProductionDebugUnitTest --no-daemon
-      - name: Upload APK artifact
+        run: |
+          mkdir -p app
+          printf 'keystore=%s\\nkeystore.password=%s\\n' "$RUNNER_TEMP/unused.jks" "ci-placeholder" > app/Sign.properties
+      - name: Compile production debug APK and run unit tests
+        working-directory: android-app
+        run: ./gradlew --no-daemon --stacktrace :app:assembleProductionDebug :app:testProductionDebugUnitTest -PSign.properties=Sign.properties
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ServiceApp-Android-debug-apk
+          name: ServiceApp-Android-production-debug
           path: android-app/app/build/outputs/apk/production/debug/*.apk
           if-no-files-found: error
