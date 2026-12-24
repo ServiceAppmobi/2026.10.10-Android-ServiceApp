@@ -1204,41 +1204,6 @@ object ReceptionistApi {
         }
     }
 
-    /**
-     * Stripe hosted Checkout URL for a Receptionist plan. The backend creates the
-     * Checkout Session with mode=subscription using the plan's existing Stripe
-     * Price for the device country/region; activation arrives via webhook/verify.
-     */
-    /** Null = existing subscription updated in place (plan change), no Checkout needed. */
-    suspend fun checkoutUrl(context: Context, plan: Plan, allowStaleRecovery: Boolean = true): String? = withContext(Dispatchers.IO) {
-        val body = mutableMapOf<String, Any>(
-            "plan" to plan.id,
-            "country" to deviceCountry(),
-            "region" to (plan.region ?: regionForCountry(deviceCountry())),
-            "language" to primaryLanguage(context),
-            "languages" to getAcceptedLanguageCodes(context)
-        )
-        plan.priceId?.takeIf { it.isNotBlank() }?.let {
-            body["price_id"] = it
-            body["priceId"] = it
-        }
-        // 401 stale-tenant recovery + timeout retry: authedExecute.
-        // Surface the backend's own billing error (httpError) so a
-        // Stripe/config failure is diagnosable, not "could not connect".
-        authedExecute(context, allowStaleRecovery) { tid ->
-            authedRequestBuilder(context, "api/tenants/$tid/billing/checkout")
-                .post(jsonBody(gson.toJson(body))).build()
-        }.use { resp ->
-            if (!resp.isSuccessful) throw httpError(resp)
-            val obj = gson.fromJson(resp.body?.string(), Map::class.java)
-            if (obj["updated"] as? Boolean == true) {
-                null
-            } else {
-                obj["url"] as? String ?: throw IOException("Missing checkout url")
-            }
-        }
-    }
-
     data class PixSession(
         @SerializedName("paymentIntentId") val paymentIntentId: String,
         val status: String,
