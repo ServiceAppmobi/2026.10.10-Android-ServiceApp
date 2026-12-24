@@ -25,8 +25,7 @@
             android:layout_weight="1"
             android:max="100"
             android:progress="20"
-            android:progressBackgroundTint="#DCE8F8"
-            android:progressTint="#55C7F5" />
+            android:progressDrawable="@drawable/bg_order_progress" />
 
         <TextView
             android:id="@+id/order_progress_percent"
