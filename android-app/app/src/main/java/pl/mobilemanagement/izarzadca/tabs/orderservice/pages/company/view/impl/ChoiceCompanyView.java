@@ -141,7 +141,7 @@ public class ChoiceCompanyView extends BaseView implements LCE<ServiceProvider> 
                                 (pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.model.AddressPlace) orderBuilder.getPlace();
                         if (addressPlace.latitude == null || addressPlace.longitude == null) {
                             String addressText = addressPlace.street + " " + addressPlace.number + ", "
-                                    + addressPlace.postalCode + " " + addressPlace.city;
+                                    + addressPlace.postalCode + " " + addressPlace.city + ", " + addressPlace.countryName;
                             Geocoder geocoder = new Geocoder(getContext(), Locale.getDefault());
                             List<Address> matches;
                             try {
