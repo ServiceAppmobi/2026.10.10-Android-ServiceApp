@@ -64,6 +64,7 @@
         android:background="@drawable/bg_radiobutton"
         android:fontFamily="@font/poppins_medium"
         android:textColor="@color/main"
+        android:textSize="14sp"
         android:text="@string/different_address" />
 
 </LinearLayout>
