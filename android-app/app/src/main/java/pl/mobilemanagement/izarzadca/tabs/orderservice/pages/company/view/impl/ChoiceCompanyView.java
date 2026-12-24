@@ -3,6 +3,8 @@ package pl.mobilemanagement.izarzadca.tabs.orderservice.pages.company.view.impl;
 import static pl.mobilemanagement.izarzadca.common.map.MapHelper.mapViewObservable;
 
 import android.content.Context;
+import android.location.Address;
+import android.location.Geocoder;
 
 import com.google.android.gms.maps.CameraUpdateFactory;
 import com.google.android.gms.maps.GoogleMap;
@@ -12,6 +14,7 @@ import com.google.android.gms.maps.model.MarkerOptions;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import javax.inject.Inject;
 
@@ -131,8 +134,25 @@ public class ChoiceCompanyView extends BaseView implements LCE<ServiceProvider> 
 
         final OrderBuilder orderBuilder = pageViewListener.getOrderBuilder();
         final Observable<List<ServiceProvider>> serviceProviderObservable =
-                orderServiceApi
-                        .getServiceProviders(orderBuilder.buildProviderRequest())
+                Observable.defer(() -> {
+                    if (orderBuilder.getPlace() instanceof pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.model.AddressPlace) {
+                        pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.model.AddressPlace addressPlace =
+                                (pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.model.AddressPlace) orderBuilder.getPlace();
+                        if (addressPlace.latitude == null || addressPlace.longitude == null) {
+                            String addressText = addressPlace.street + " " + addressPlace.number + ", "
+                                    + addressPlace.postalCode + " " + addressPlace.city;
+                            Geocoder geocoder = new Geocoder(getContext(), Locale.getDefault());
+                            List<Address> matches = geocoder.getFromLocationName(addressText, 1);
+                            if (matches == null || matches.isEmpty()) {
+                                throw new IllegalStateException("Could not locate the selected service address.");
+                            }
+                            addressPlace.latitude = matches.get(0).getLatitude();
+                            addressPlace.longitude = matches.get(0).getLongitude();
+                        }
+                    }
+                    return orderServiceApi.getServiceProviders(orderBuilder.buildProviderRequest());
+                })
+                        .subscribeOn(rx.schedulers.Schedulers.io())
                         .compose(Rx.applySchedulers())
                         .map(serviceProviderResponse -> serviceProviderResponse)
                         .compose(Rx.applyLCE(this))
