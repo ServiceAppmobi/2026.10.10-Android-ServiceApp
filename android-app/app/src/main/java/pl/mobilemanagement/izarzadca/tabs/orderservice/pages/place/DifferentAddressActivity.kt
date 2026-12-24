@@ -74,6 +74,7 @@ class DifferentAddressActivity : AppCompatActivity(), View.OnClickListener {
             if (!valid) return
             val intent = Intent().apply {
                 putExtra(COUNTRY, selectedCountry?.id)
+                putExtra(COUNTRY_NAME, selectedCountry?.name)
                 putExtra(CITY, binding.city.getTrimmedText())
                 putExtra(STREET, binding.street.getTrimmedText())
                 putExtra(APARTMENT, binding.apartment.getTrimmedText())
@@ -106,6 +107,7 @@ class DifferentAddressActivity : AppCompatActivity(), View.OnClickListener {
 
     companion object {
         private const val COUNTRY = "COUNTRY"
+        private const val COUNTRY_NAME = "COUNTRY_NAME"
         private const val CITY = "CITY"
         private const val STREET = "STREET"
         private const val APARTMENT = "APARTMENT"
@@ -115,10 +117,11 @@ class DifferentAddressActivity : AppCompatActivity(), View.OnClickListener {
         fun getAddressFromIntent(intent: Intent) : AddressPlace {
             val city = intent.getStringExtra(CITY)
             val countryId = intent.getStringExtra(COUNTRY)
+            val countryName = intent.getStringExtra(COUNTRY_NAME)
             val street = intent.getStringExtra(STREET)
             val apartment = intent.getStringExtra(APARTMENT)
             val postalCode = intent.getStringExtra(POSTAL_CODE)
-            return AddressPlace(city, countryId, street, apartment, postalCode)
+            return AddressPlace(city, countryId, street, apartment, postalCode, countryName)
         }
     }
 }
