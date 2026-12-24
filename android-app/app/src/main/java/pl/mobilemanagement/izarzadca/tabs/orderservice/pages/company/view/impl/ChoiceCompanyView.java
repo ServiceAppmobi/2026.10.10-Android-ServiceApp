@@ -12,6 +12,7 @@ import com.google.android.gms.maps.model.LatLng;
 import com.google.android.gms.maps.model.MarkerOptions;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -142,7 +143,12 @@ public class ChoiceCompanyView extends BaseView implements LCE<ServiceProvider> 
                             String addressText = addressPlace.street + " " + addressPlace.number + ", "
                                     + addressPlace.postalCode + " " + addressPlace.city;
                             Geocoder geocoder = new Geocoder(getContext(), Locale.getDefault());
-                            List<Address> matches = geocoder.getFromLocationName(addressText, 1);
+                            List<Address> matches;
+                            try {
+                                matches = geocoder.getFromLocationName(addressText, 1);
+                            } catch (IOException error) {
+                                throw new IllegalStateException("Could not locate the selected service address.", error);
+                            }
                             if (matches == null || matches.isEmpty()) {
                                 throw new IllegalStateException("Could not locate the selected service address.");
                             }
