@@ -405,4 +405,5 @@
     <string name="notifications_unread">Não lida</string>
     <string name="notifications_load_error">Não foi possível carregar as notificações.</string>
     <string name="notifications_read_error">Não foi possível atualizar a notificação.</string>
+    <string name="presupuesto_title">Ofertas e orçamentos</string>
 </resources>
