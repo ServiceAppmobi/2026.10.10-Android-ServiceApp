@@ -187,7 +187,7 @@ object PresupuestoApi {
     ) + document
 
 
-    /** ISO code for the Presupuesto countries (iOS contract countryCode). */
+    /** ISO country code for all 35 sovereign countries in the Americas. */
     private fun countryCode(country: String): String = when (country.trim().lowercase(Locale.ROOT)) {
         "argentina" -> "AR"
         "brasil", "brazil" -> "BR"
@@ -201,6 +201,29 @@ object PresupuestoApi {
         "venezuela" -> "VE"
         "guyana" -> "GY"
         "suriname" -> "SR"
+        "canadá", "canada" -> "CA"
+        "estados unidos", "united states", "united states of america" -> "US"
+        "méxico", "mexico" -> "MX"
+        "belice", "belize" -> "BZ"
+        "costa rica" -> "CR"
+        "el salvador" -> "SV"
+        "guatemala" -> "GT"
+        "honduras" -> "HN"
+        "nicaragua" -> "NI"
+        "panamá", "panama" -> "PA"
+        "antigua y barbuda", "antigua and barbuda" -> "AG"
+        "bahamas" -> "BS"
+        "barbados" -> "BB"
+        "cuba" -> "CU"
+        "dominica" -> "DM"
+        "república dominicana", "republica dominicana", "dominican republic" -> "DO"
+        "granada", "grenada" -> "GD"
+        "haití", "haiti" -> "HT"
+        "jamaica" -> "JM"
+        "san cristóbal y nieves", "san cristobal y nieves", "saint kitts and nevis" -> "KN"
+        "santa lucía", "santa lucia", "saint lucia" -> "LC"
+        "san vicente y las granadinas", "saint vincent and the grenadines" -> "VC"
+        "trinidad y tobago", "trinidad and tobago" -> "TT"
         else -> ""
     }
 
