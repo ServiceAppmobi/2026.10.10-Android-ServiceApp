@@ -7,6 +7,8 @@ public class AddressPlace extends Place {
     public final String street;
     public final String number;
     public final String postalCode;
+    public Double latitude;
+    public Double longitude;
 
     public AddressPlace(String city, String countryId, String street, String number, String postalCode) {
         super(ADDRESS_PLACE);
