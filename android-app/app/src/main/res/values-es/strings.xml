@@ -406,4 +406,5 @@
     <string name="notifications_unread">Sin leer</string>
     <string name="notifications_load_error">No se pudieron cargar las notificaciones.</string>
     <string name="notifications_read_error">No se pudo actualizar la notificación.</string>
+    <string name="quotes_subtitle">Crea documentos profesionales de servicios para toda América.</string>
 </resources>
