@@ -334,7 +334,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
         // Native device-calendar sync mirrors the iOS EventKit integration.
         val deviceCalendarCard = makeCard()
-        deviceCalendarCard.addView(makeLabel(ReceptionistStrings.tr("Phone calendar synchronization", "Synchronizacja z kalendarzem telefonu", "Sincronização com o calendário do telemóvel", "Sincronización con el calendario del teléfono", "Synchronisierung mit dem Telefonkalender", "Synchronisation avec le calendrier du téléphone", "Synchronisatie met telefoonk agenda", "Sincronizzazione con il calendario del telefono", "Синхронизация с календарём телефона", "Telefon takvimi senkronizasyonu", "スマートフォンのカレンダーと同期", "与手机日历同步", "與手機行事曆同步", "Синхронізація з календарем телефону"), 15f, true))
+        deviceCalendarCard.addView(makeLabel(ReceptionistStrings.tr("Phone calendar synchronization", "Synchronizacja z kalendarzem telefonu", "Sincronização com o calendário do telemóvel", "Sincronización con el calendario del teléfono", "Synchronisierung mit dem Telefonkalender", "Synchronisation avec le calendrier du téléphone", "Synchronisatie met de telefoonagenda", "Sincronizzazione con il calendario del telefono", "Синхронизация с календарём телефона", "Telefon takvimi senkronizasyonu", "スマートフォンのカレンダーと同期", "与手机日历同步", "與手機行事曆同步", "Синхронізація з календарем телефону"), 15f, true))
         deviceCalendarCard.addView(makeLabel(
             "Dodawaj potwierdzone wizyty AI Recepcjonistki do domyślnego kalendarza urządzenia (Google, Outlook lub innego).",
             12f, false, "#6B7280"
