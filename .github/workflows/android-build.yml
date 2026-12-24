@@ -73,7 +73,7 @@ jobs:
         run: |
           printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > app/release.keystore
           chmod 600 app/release.keystore
-          printf 'keystore=release.keystore\nkeystore.password=%s\n' "$ANDROID_SIGNING_KEYSTORE_PASSWORD" > app/signconfig.properties
+          printf 'keystore=release.keystore\nkeystore.password=%s\nkey.password=%s\n' "$ANDROID_SIGNING_KEYSTORE_PASSWORD" "$ANDROID_SIGNING_KEY_PASSWORD" > app/signconfig.properties
           chmod 600 app/signconfig.properties
           keytool -list -keystore app/release.keystore -storepass "$ANDROID_SIGNING_KEYSTORE_PASSWORD" -alias izarzadca.pl >/dev/null
           echo "Existing keystore and expected alias verified without printing secret material"
