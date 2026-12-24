@@ -74,7 +74,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         if (!ReceptionistApi.hasAuthenticatedLogin(this)) {
             Toast.makeText(
                 this,
-                "Zaloguj się, aby otworzyć ustawienia AI Recepcjonistki.",
+                ReceptionistStrings.tr("Sign in to open AI Receptionist settings.", "Zaloguj się, aby otworzyć ustawienia AI Recepcjonistki.", "Inicie sessão para abrir as definições da rececionista IA.", "Inicia sesión para abrir los ajustes de la recepcionista IA.", "Melden Sie sich an, um die Einstellungen der KI-Rezeption zu öffnen.", "Connectez-vous pour ouvrir les paramètres de la réceptionniste IA.", "Log in om de instellingen van de AI-receptionist te openen.", "Accedi per aprire le impostazioni della receptionist IA.", "Войдите, чтобы открыть настройки ИИ-администратора.", "Yapay zekâ resepsiyonist ayarlarını açmak için giriş yapın.", "AI受付の設定を開くにはログインしてください。", "请登录以打开 AI 接待员设置。", "請登入以開啟 AI 接待員設定。", "Увійдіть, щоб відкрити налаштування ШІ-адміністратора."),
                 Toast.LENGTH_LONG
             ).show()
             startActivity(Intent(this, LoginOrRegisterActivity::class.java))
@@ -96,7 +96,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     ).show()
                 }
                 "billing-success" -> {
-                    Toast.makeText(this, "Weryfikuję płatność Stripe…", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, ReceptionistStrings.tr("Verifying Stripe payment…", "Weryfikuję płatność Stripe…", "A verificar o pagamento Stripe…", "Verificando el pago de Stripe…", "Stripe-Zahlung wird überprüft…", "Vérification du paiement Stripe…", "Stripe-betaling controleren…", "Verifica del pagamento Stripe…", "Проверка платежа Stripe…", "Stripe ödemesi doğrulanıyor…", "Stripeの支払いを確認中…", "正在验证 Stripe 付款…", "正在驗證 Stripe 付款…", "Перевірка платежу Stripe…"), Toast.LENGTH_LONG).show()
                     scope.launch {
                         try {
                             val usage = ReceptionistApi.getUsage(this@ReceptionistSettingsActivity)
@@ -157,21 +157,21 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         cfgCard.addView(makeLabel(ReceptionistStrings.tr("Working hours", "Godziny pracy", "Horário de funcionamento", "Horario laboral", "Arbeitszeiten", "Heures de travail", "Werktijden", "Orari di lavoro", "Рабочие часы", "Çalışma saatleri", "営業時間", "工作时间", "工作時間", "Робочі години"), 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         hoursInput = makeInput(ReceptionistApi.getWorkHours(this), 1)
         cfgCard.addView(hoursInput)
-        cfgCard.addView(makeButton("Edytuj tygodniowy grafik", "#EFF6FF", "#1D4ED8") {
+        cfgCard.addView(makeButton(ReceptionistStrings.tr("Edit weekly schedule", "Edytuj tygodniowy grafik", "Editar horário semanal", "Editar horario semanal", "Wochenplan bearbeiten", "Modifier le planning hebdomadaire", "Weekrooster bewerken", "Modifica orario settimanale", "Изменить недельное расписание", "Haftalık programı düzenle", "週間スケジュールを編集", "编辑每周时间表", "編輯每週時間表", "Редагувати тижневий графік"), "#EFF6FF", "#1D4ED8") {
             showWeeklyScheduleDialog()
         })
 
-        cfgCard.addView(makeLabel("Numer przekierowania (Twój telefon)", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
+        cfgCard.addView(makeLabel(ReceptionistStrings.tr("Forwarding number (your phone)", "Numer przekierowania (Twój telefon)", "Número de reencaminhamento (o seu telefone)", "Número de desvío (tu teléfono)", "Weiterleitungsnummer (Ihr Telefon)", "Numéro de transfert (votre téléphone)", "Doorschakelnummer (uw telefoon)", "Numero di inoltro (il tuo telefono)", "Номер переадресации (ваш телефон)", "Yönlendirme numarası (telefonunuz)", "転送先番号（あなたの電話）", "转接号码（您的电话）", "轉接號碼（您的電話）", "Номер переадресації (ваш телефон)"), 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         transferInput = makeInput(ReceptionistApi.getTransferPhone(this), 1)
         cfgCard.addView(transferInput)
 
         val businessCard = makeCard()
-        businessCard.addView(makeLabel("Firma i usługi", 15f, true))
-        businessCard.addView(makeLabel("Te informacje pomagają AI odpowiadać na pytania klientów o ofertę i ceny.", 12f, false, "#6B7280"))
-        businessNameInput = makeInput("ServiceApp", 1).apply { hint = "Nazwa firmy" }
-        receptionistNameInput = makeInput("Sofia", 1).apply { hint = "Imię recepcjonistki" }
+        businessCard.addView(makeLabel(ReceptionistStrings.tr("Business and services", "Firma i usługi", "Empresa e serviços", "Empresa y servicios", "Unternehmen und Leistungen", "Entreprise et services", "Bedrijf en diensten", "Azienda e servizi", "Компания и услуги", "Şirket ve hizmetler", "会社とサービス", "企业和服务", "企業與服務", "Компанія та послуги"), 15f, true))
+        businessCard.addView(makeLabel(ReceptionistStrings.tr("This information helps the AI answer customer questions about your services and prices.", "Te informacje pomagają AI odpowiadać na pytania klientów o ofertę i ceny.", "Estas informações ajudam a IA a responder a perguntas dos clientes sobre serviços e preços.", "Esta información ayuda a la IA a responder preguntas de los clientes sobre servicios y precios.", "Diese Angaben helfen der KI, Kundenfragen zu Leistungen und Preisen zu beantworten.", "Ces informations aident l’IA à répondre aux questions des clients sur les services et les prix.", "Deze informatie helpt de AI vragen van klanten over diensten en prijzen te beantwoorden.", "Queste informazioni aiutano l’IA a rispondere alle domande dei clienti su servizi e prezzi.", "Эта информация помогает ИИ отвечать на вопросы клиентов об услугах и ценах.", "Bu bilgiler yapay zekânın müşterilerin hizmetler ve fiyatlar hakkındaki sorularını yanıtlamasına yardımcı olur.", "この情報は、サービスや料金に関するお客様の質問にAIが回答するために役立ちます。", "这些信息可帮助 AI 回答客户有关服务和价格的问题。", "這些資訊可協助 AI 回答客戶關於服務與價格的問題。", "Ця інформація допомагає ШІ відповідати на запитання клієнтів про послуги та ціни。"), 12f, false, "#6B7280"))
+        businessNameInput = makeInput("ServiceApp", 1).apply { hint = ReceptionistStrings.tr("Business name", "Nazwa firmy", "Nome da empresa", "Nombre de la empresa", "Firmenname", "Nom de l’entreprise", "Bedrijfsnaam", "Nome azienda", "Название компании", "Şirket adı", "会社名", "企业名称", "企業名稱", "Назва компанії") }
+        receptionistNameInput = makeInput("Sofia", 1).apply { hint = ReceptionistStrings.tr("Receptionist name", "Imię recepcjonistki", "Nome da rececionista", "Nombre de la recepcionista", "Name der Rezeption", "Nom de la réceptionniste", "Naam receptionist", "Nome receptionist", "Имя администратора", "Resepsiyonist adı", "受付担当者名", "接待员姓名", "接待員姓名", "Ім’я адміністратора") }
         servicesInput = makeInput("", 3).apply {
-            hint = "Usługi, np. hydraulika, elektryka, sprzątanie"
+            hint = ReceptionistStrings.tr("Services, e.g. plumbing, electrical, cleaning", "Usługi, np. hydraulika, elektryka, sprzątanie", "Serviços, por exemplo canalização, eletricidade, limpeza", "Servicios, p. ej., fontanería, electricidad, limpieza", "Leistungen, z. B. Sanitär, Elektro, Reinigung", "Services, p. ex. plomberie, électricité, nettoyage", "Diensten, bijv. loodgieterij, elektra, schoonmaak", "Servizi, ad es. idraulica, elettricità, pulizie", "Услуги, например сантехника, электрика, уборка", "Hizmetler, ör. tesisat, elektrik, temizlik", "サービス（例：配管、電気、清掃）", "服务，例如管道、电气、清洁", "服務，例如水管、電工、清潔", "Послуги, наприклад сантехніка, електрика, прибирання")
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
         pricingInput = makeInput("", 3).apply {
@@ -277,7 +277,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         ).apply { setPadding(0, dp(4), 0, dp(8)) })
         var updatingCalendarMode = false
         val automaticBooking = Switch(this).apply {
-            text = "Automatyczna rezerwacja wizyt"
+            text = ReceptionistStrings.tr("Automatic appointment booking", "Automatyczna rezerwacja wizyt", "Marcação automática de consultas", "Reserva automática de citas", "Automatische Terminbuchung", "Réservation automatique de rendez-vous", "Automatisch afspraken boeken", "Prenotazione automatica degli appuntamenti", "Автоматическое бронирование встреч", "Otomatik randevu rezervasyonu", "予約の自動登録", "自动预约", "自動預約", "Автоматичне бронювання зустрічей")
             isChecked = ReceptionistApi.getMode(this@ReceptionistSettingsActivity) == "calendar"
             setPadding(0, dp(8), 0, dp(8))
             setOnCheckedChangeListener { control, enabled ->
@@ -334,7 +334,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
         // Native device-calendar sync mirrors the iOS EventKit integration.
         val deviceCalendarCard = makeCard()
-        deviceCalendarCard.addView(makeLabel("Synchronizacja z kalendarzem telefonu", 15f, true))
+        deviceCalendarCard.addView(makeLabel(ReceptionistStrings.tr("Phone calendar synchronization", "Synchronizacja z kalendarzem telefonu", "Sincronização com o calendário do telemóvel", "Sincronización con el calendario del teléfono", "Synchronisierung mit dem Telefonkalender", "Synchronisation avec le calendrier du téléphone", "Synchronisatie met telefoonk agenda", "Sincronizzazione con il calendario del telefono", "Синхронизация с календарём телефона", "Telefon takvimi senkronizasyonu", "スマートフォンのカレンダーと同期", "与手机日历同步", "與手機行事曆同步", "Синхронізація з календарем телефону"), 15f, true))
         deviceCalendarCard.addView(makeLabel(
             "Dodawaj potwierdzone wizyty AI Recepcjonistki do domyślnego kalendarza urządzenia (Google, Outlook lub innego).",
             12f, false, "#6B7280"
@@ -343,7 +343,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             ReceptionistApi.setDeviceCalendarSyncEnabled(this, false)
         }
         deviceCalendarSwitch = Switch(this).apply {
-            text = "Synchronizuj nowe wizyty automatycznie"
+            text = ReceptionistStrings.tr("Automatically sync new appointments", "Synchronizuj nowe wizyty automatycznie", "Sincronizar automaticamente novas marcações", "Sincronizar automáticamente las nuevas citas", "Neue Termine automatisch synchronisieren", "Synchroniser automatiquement les nouveaux rendez-vous", "Nieuwe afspraken automatisch synchroniseren", "Sincronizza automaticamente i nuovi appuntamenti", "Автоматически синхронизировать новые встречи", "Yeni randevuları otomatik senkronize et", "新しい予約を自動同期", "自动同步新预约", "自動同步新預約", "Автоматично синхронізувати нові зустрічі")
             isChecked = ReceptionistApi.isDeviceCalendarSyncEnabled(this@ReceptionistSettingsActivity)
             setOnCheckedChangeListener { control, enabled ->
                 if (!control.isEnabled) return@setOnCheckedChangeListener
