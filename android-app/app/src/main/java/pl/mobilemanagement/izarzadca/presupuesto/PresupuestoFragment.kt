@@ -139,7 +139,7 @@ class PresupuestoFragment : Fragment() {
         text: String, size: Float = 14f, bold: Boolean = false,
         color: Int = INK, gravity: Int = Gravity.START
     ): TextView = TextView(requireContext()).apply {
-        this.text = text
+        this.text = PresupuestoStrings.tr(text)
         textSize = size
         setTextColor(color)
         this.gravity = gravity
@@ -166,7 +166,7 @@ class PresupuestoFragment : Fragment() {
 
     private fun primaryButton(text: String, enabled: Boolean = true, onTap: () -> Unit): Button =
         Button(requireContext()).apply {
-            this.text = text
+            this.text = PresupuestoStrings.tr(text)
             isAllCaps = false
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
@@ -181,7 +181,7 @@ class PresupuestoFragment : Fragment() {
 
     private fun outlineButton(text: String, enabled: Boolean = true, onTap: () -> Unit): Button =
         Button(requireContext()).apply {
-            this.text = text
+            this.text = PresupuestoStrings.tr(text)
             isAllCaps = false
             textSize = 15f
             setTextColor(DEEP_BLUE)
@@ -195,7 +195,7 @@ class PresupuestoFragment : Fragment() {
 
     private fun chip(text: String, isSelected: Boolean, onTap: () -> Unit): Button =
         Button(requireContext()).apply {
-            this.text = text
+            this.text = PresupuestoStrings.tr(text)
             isAllCaps = false
             textSize = 12f
             minHeight = 0
@@ -243,7 +243,7 @@ class PresupuestoFragment : Fragment() {
         wrap.addView(label(caption, 12f, bold = true, color = MUTED))
         val edit = EditText(requireContext()).apply {
             setText(value)
-            hint = caption
+            hint = PresupuestoStrings.tr(caption)
             this.inputType = inputType
             textSize = 14f
             setTextColor(INK)
@@ -260,7 +260,7 @@ class PresupuestoFragment : Fragment() {
     }
 
     private fun toast(text: String) =
-        Toast.makeText(requireContext(), text, Toast.LENGTH_LONG).show()
+        Toast.makeText(requireContext(), PresupuestoStrings.tr(text), Toast.LENGTH_LONG).show()
 
     private fun go(to: Int) {
         step = to
@@ -329,10 +329,10 @@ class PresupuestoFragment : Fragment() {
     }
 
     private fun totalLabel(size: Float, color: Int): TextView =
-        label("TOTAL $ ${money(total)}", size, true, color).also { totalLabels.add(it) }
+        label(PresupuestoStrings.tr("TOTAL $ ${money(total)}"), size, true, color).also { totalLabels.add(it) }
 
     private fun refreshTotals() {
-        totalLabels.forEach { it.text = "TOTAL $ ${money(total)}" }
+        totalLabels.forEach { it.text = PresupuestoStrings.tr("TOTAL $ ${money(total)}") }
         val values = listOf(number(labor), number(materials), servicesSum, -number(discount))
         breakdownLabels.zip(values).forEach { (view, value) ->
             view.text = (if (value < 0) "−$" else "$") + money(abs(value))
@@ -527,7 +527,7 @@ class PresupuestoFragment : Fragment() {
                 isFocusable = true
                 setOnClickListener { chosenPackage = pkg; rebuild() }
             }
-            view.addView(label(pkg.title + if (isSelected) "  ✓" else "", 13f, true,
+            view.addView(label(PresupuestoStrings.tr(pkg.title) + if (isSelected) "  ✓" else "", 13f, true,
                 if (isSelected) DEEP_BLUE else MUTED))
             val priceText = priceFor(pkg)?.display()
                 ?: if (pricesLoading) "…" else "Precio final en Stripe"
@@ -766,7 +766,7 @@ class PresupuestoFragment : Fragment() {
         for (channel in listOf("SMS", "WhatsApp", "E-mail")) {
             val sent = sentChannels.contains(channel)
             send.addView(Button(requireContext()).apply {
-                text = "Enviar por $channel" + if (sent) " · Enviado ✓" else ""
+                text = PresupuestoStrings.tr("Enviar por $channel") + if (sent) " · " + PresupuestoStrings.tr("Enviado ✓") else ""
                 isAllCaps = false
                 textSize = 14f
                 setTextColor(if (sent) EMERALD else DEEP_BLUE)
@@ -799,13 +799,13 @@ class PresupuestoFragment : Fragment() {
     private fun share(channel: String) {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Presupuesto + Garantía + Manual de Uso")
+            putExtra(Intent.EXTRA_SUBJECT, PresupuestoStrings.tr("Presupuesto + Garantía + Manual de Uso."))
             putExtra(Intent.EXTRA_TEXT, message(channel))
             if (channel == "E-mail") {
                 putExtra(Intent.EXTRA_EMAIL, arrayOf(emailClient))
             }
         }
-        startActivity(Intent.createChooser(intent, "Enviar por $channel"))
+        startActivity(Intent.createChooser(intent, PresupuestoStrings.tr("Enviar por $channel")))
         if (!sentChannels.contains(channel)) sentChannels.add(channel)
         rebuild()
         toast("Enviado por $channel")
