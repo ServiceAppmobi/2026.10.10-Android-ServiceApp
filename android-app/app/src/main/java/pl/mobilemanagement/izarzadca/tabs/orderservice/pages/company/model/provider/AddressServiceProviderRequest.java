@@ -11,5 +11,9 @@ class AddressServiceProviderRequest extends ServiceProviderRequest {
         street = place.street;
         number = place.number;
         postalCode = place.postalCode;
+        if (place.latitude != null && place.longitude != null) {
+            lat = String.valueOf(place.latitude);
+            lng = String.valueOf(place.longitude);
+        }
     }
 }
