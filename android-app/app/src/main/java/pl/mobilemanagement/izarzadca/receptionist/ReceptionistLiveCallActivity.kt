@@ -42,7 +42,7 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "Połączenie na żywo (Gemini 4 Live)"
+        title = ReceptionistStrings.liveCallTitle
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         val root = LinearLayout(this).apply {
@@ -53,7 +53,7 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
         }
 
         statusLabel = TextView(this).apply {
-            text = "Łączenie z Gemini 4 Live..."
+            text = ReceptionistStrings.connecting
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
@@ -76,12 +76,12 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(14), 0, 0)
         }
-        muteBtn = makeControlButton("Wycisz mikrofon", "#334155") {
+        muteBtn = makeControlButton(ReceptionistStrings.mute, "#334155") {
             isMuted = !isMuted
             voiceClient.setMuted(isMuted)
-            muteBtn.text = if (isMuted) "Włącz mikrofon" else "Wycisz mikrofon"
+            muteBtn.text = if (isMuted) ReceptionistStrings.unmute else ReceptionistStrings.mute
         }
-        val endBtn = makeControlButton("Zakończ", "#1D4ED8") {
+        val endBtn = makeControlButton(ReceptionistStrings.endCall, "#1D4ED8") {
             voiceClient.stop()
             finish()
         }
@@ -109,16 +109,16 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
     private fun wireVoiceCallbacks() {
         voiceClient.onStateChanged = { state, error ->
             when (state) {
-                GeminiLiveVoiceClient.State.CONNECTING -> statusLabel.text = "Łączenie z Gemini 4 Live..."
-                GeminiLiveVoiceClient.State.CONNECTED -> statusLabel.text = "🟢 Połączono z Sofią (Gemini 4 Live) — mów teraz"
+                GeminiLiveVoiceClient.State.CONNECTING -> statusLabel.text = ReceptionistStrings.connecting
+                GeminiLiveVoiceClient.State.CONNECTED -> statusLabel.text = ReceptionistStrings.connected
                 GeminiLiveVoiceClient.State.ERROR -> {
-                    statusLabel.text = "Błąd połączenia: ${error ?: "sprawdź sieć / wdrożenie backendu"}"
+                    statusLabel.text = ReceptionistStrings.connectionError + (error ?: "check network / server availability")
                 }
-                GeminiLiveVoiceClient.State.DISCONNECTED -> statusLabel.text = "Rozłączono"
+                GeminiLiveVoiceClient.State.DISCONNECTED -> statusLabel.text = ReceptionistStrings.disconnected
             }
         }
         voiceClient.onSpeakingChanged = { isAI ->
-            statusLabel.text = if (isAI) "🔊 Sofia mówi..." else "🎙 Słucham..."
+            statusLabel.text = if (isAI) ReceptionistStrings.aiSpeaking else ReceptionistStrings.listening
         }
         voiceClient.onTranscript = { isAI, text ->
             appendBubble(isAI, text)
@@ -139,7 +139,7 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 startLiveSession()
             } else {
-                Toast.makeText(this, "Wymagane uprawnienie mikrofonu do rozmowy na żywo.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, ReceptionistStrings.microphonePermission, Toast.LENGTH_LONG).show()
                 finish()
             }
         }
@@ -152,14 +152,14 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
                 val token = ReceptionistApi.requestLiveToken(this@ReceptionistLiveCallActivity)
                 voiceClient.start(token)
             } catch (e: Exception) {
-                statusLabel.text = "Nie udało się połączyć z serwerem: ${e.message}"
+                statusLabel.text = ReceptionistStrings.serverConnectionFailed + e.message
             }
         }
     }
 
     private fun appendBubble(isAI: Boolean, text: String) {
         val tv = TextView(this).apply {
-            this.text = (if (isAI) "Sofia: " else "Ty: ") + text
+            this.text = (if (isAI) ReceptionistStrings.sofia else ReceptionistStrings.you) + text
             textSize = 14f
             setTextColor(Color.WHITE)
             setPadding(dp(12), dp(8), dp(12), dp(8))
