@@ -28,7 +28,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         val title = message.notification?.title
             ?: data["title"]
             ?: data["Title"]
-            ?: "ServiceApp"
+            ?: ""
         val body = message.notification?.body
             ?: data["body"]
             ?: data["message"]
