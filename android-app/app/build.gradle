@@ -25,6 +25,7 @@ android {
     }
     String releaseKeystorePath = props.getProperty('keystore')
     String releaseKeystorePassword = props.getProperty('keystore.password')
+    String releaseKeyPassword = props.getProperty('key.password') ?: releaseKeystorePassword
 
     flavorDimensions "default"
 
@@ -35,7 +36,7 @@ android {
                 storeFile file(releaseKeystorePath)
                 storePassword releaseKeystorePassword
                 keyAlias "izarzadca.pl"
-                keyPassword releaseKeystorePassword
+                keyPassword releaseKeyPassword
             }
         }
     }
