@@ -26,7 +26,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Unified Android client for the ServiceApp AI Receptionist backend hosted inside the
- * existing AWS Elastic Beanstalk WebService, where the Receptionist controller,\n * Twilio media-stream handler and SQL store are hosted.
+ * existing AWS Elastic Beanstalk WebService, where the Receptionist controller,
+ * Twilio media-stream handler and SQL store are hosted.
  */
 object ReceptionistApi {
 
