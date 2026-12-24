@@ -8,14 +8,36 @@
     android:paddingTop="@dimen/subtitle_top_margin"
     android:theme="@style/HomeScreenTheme">
 
-    <TextView
-        android:id="@+id/title_order"
+    <LinearLayout
+        android:id="@+id/order_progress_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="@dimen/edge_margin"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        tools:text="Step 1 of 5" />
+        android:layout_marginBottom="@dimen/big_space"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ProgressBar
+            android:id="@+id/order_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="0dp"
+            android:layout_height="6dp"
+            android:layout_weight="1"
+            android:max="100"
+            android:progress="20"
+            android:progressBackgroundTint="#DCE8F8"
+            android:progressTint="#55C7F5" />
+
+        <TextView
+            android:id="@+id/order_progress_percent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:text="20%"
+            android:textColor="@color/bt_text_blue"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/subtitle_order"
