@@ -26,7 +26,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Unified Android client for the ServiceApp AI Receptionist backend hosted inside the
- * shared .NET 10 ECS WebService (1:1 parity with iOS ReceptionistAPI.swift).
+ * existing AWS Elastic Beanstalk WebService, where the Receptionist controller,
+ * Twilio media-stream handler and SQL store are hosted.
  */
 object ReceptionistApi {
 
@@ -56,7 +57,7 @@ object ReceptionistApi {
     private const val KEY_FCM_REGISTERED_TOKEN_PREFIX = "fcm_registered_token_"
     private const val KEY_SESSION_GENERATION = "auth_session_generation"
 
-    const val PRODUCTION_BASE_URL = "https://api.serviceapp.mobi"
+    const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
 
     private val gson = Gson()
