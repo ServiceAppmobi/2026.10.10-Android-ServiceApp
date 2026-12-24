@@ -293,13 +293,13 @@ class PresupuestoFragment : Fragment() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(12) }
         }
-        header.addView(label("Presupuesto + Garantía + Manual de Uso.", 18f, true, Color.WHITE))
+        header.addView(label(getString(R.string.presupuesto_title), 18f, true, Color.WHITE))
         header.addView(label(
             "Genera documentos profesionales para América en minutos.", 12f,
             color = Color.argb(230, 255, 255, 255)
         ))
         header.addView(label(
-            "Presupuesto · Nuevo documento · Paso $step / 4", 11f, true,
+            "${getString(R.string.presupuesto_title)} · Nuevo documento · Paso $step / 4", 11f, true,
             Color.argb(217, 255, 255, 255)
         ).apply { setPadding(0, dp(6), 0, dp(10)) })
         val steps = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
