@@ -330,6 +330,7 @@ public class OrderServiceTabFragment extends TabFragment implements PageViewList
 
     @Override
     public void onPageSelected(int position) {
+        updateOrderProgress(position);
         if (adapter.getCurrentPage() instanceof ChoiceCompanyView)
             binding.next.setText(R.string.order_service_choose_companies);
         else
