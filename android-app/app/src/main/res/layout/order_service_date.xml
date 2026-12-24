@@ -6,17 +6,16 @@
     android:orientation="vertical">
 
     <TextView
+        style="@style/OrderStepDescription"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="@dimen/medium_space"
-        android:textColor="@color/text1"
         android:text="@string/order_service_select_date_sub_title" />
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/text1"
-        android:fontFamily="@font/poppins_medium"
+        style="@style/OrderStepFieldLabel"
         android:text="@string/from" />
 
     <pl.mobilemanagement.izarzadca.tools.customview.DateTimeView
@@ -28,9 +27,8 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/text1"
+        style="@style/OrderStepFieldLabel"
         android:layout_marginTop="@dimen/small_space"
-        android:fontFamily="@font/poppins_medium"
         android:text="@string/to" />
 
     <pl.mobilemanagement.izarzadca.tools.customview.DateTimeView
