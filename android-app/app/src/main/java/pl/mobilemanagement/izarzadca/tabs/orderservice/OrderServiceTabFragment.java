@@ -257,7 +257,14 @@ public class OrderServiceTabFragment extends TabFragment implements PageViewList
         updateOrderProgress(currentPosition);
     }
 
-    private void updateOrderProgress(int pageIndex) {\n        if (binding == null || adapter == null || adapter.getCount() <= 0) return;\n        int percent = Math.max(0, Math.min(100, Math.round((pageIndex + 1) * 100f / adapter.getCount())));\n        binding.orderProgress.setProgress(percent);\n        binding.orderProgressPercent.setText(percent + "%");\n    }\n\n    private void setActionBarVisibility(boolean visible) {
+    private void updateOrderProgress(int pageIndex) {
+        if (binding == null || adapter == null || adapter.getCount() <= 0) return;
+        int percent = Math.max(0, Math.min(100, Math.round((pageIndex + 1) * 100f / adapter.getCount())));
+        binding.orderProgress.setProgress(percent);
+        binding.orderProgressPercent.setText(percent + "%");
+    }
+
+    private void setActionBarVisibility(boolean visible) {
         ActionBar actionBar = ((AppCompatActivity) requireActivity()).getSupportActionBar();
         if (actionBar != null) {
             actionBar.setDisplayHomeAsUpEnabled(visible);
