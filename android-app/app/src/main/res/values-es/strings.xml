@@ -399,4 +399,11 @@
     <string name="credit_card_secure_description">Los datos de tu tarjeta se introducen de forma segura a través de Stripe. ServiceApp no recibe ni almacena el número ni el código de seguridad.</string>
     <string name="credit_card_secure_button">Añadir tarjeta de forma segura</string>
     <string name="credit_card_added_successfully">Tarjeta añadida correctamente</string>
+    <string name="notifications_title">Notificaciones</string>
+    <string name="notifications_unread_count">Sin leer: %1$d</string>
+    <string name="notifications_empty">No tienes notificaciones.</string>
+    <string name="notifications_read">Leída</string>
+    <string name="notifications_unread">Sin leer</string>
+    <string name="notifications_load_error">No se pudieron cargar las notificaciones.</string>
+    <string name="notifications_read_error">No se pudo actualizar la notificación.</string>
 </resources>
