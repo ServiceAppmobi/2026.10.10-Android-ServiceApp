@@ -297,6 +297,13 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
     private void observe(Bundle savedInstanceState) {
         viewModel.getUserType().observe(this, userType -> {
+            // The CRM apartment list is the authoritative resident/owner
+            // relationship. Restore community drawer items as soon as that
+            // relationship is loaded, without depending on a second lookup.
+            if (userType == MainActivityViewModel.UserType.APP_USER_WITH_PROPERTY
+                    || userType == MainActivityViewModel.UserType.SERVICE_PROVIDER_WITH_PROPERTY) {
+                showCommunity();
+            }
             initTabs(savedInstanceState, userType);
         });
         viewModel.getLoading().observe(this, loading -> {
