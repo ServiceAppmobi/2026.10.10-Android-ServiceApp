@@ -81,7 +81,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             finish()
             return
         }
-        title = "Ustawienia AI Recepcjonistki"
+        title = ReceptionistStrings.tr("AI Receptionist settings", "Ustawienia AI Recepcjonistki", "Definições da rececionista IA", "Ajustes de la recepcionista IA", "Einstellungen der KI-Rezeption", "Paramètres de la réceptionniste IA", "Instellingen AI-receptionist", "Impostazioni receptionist IA", "Настройки ИИ-администратора", "Yapay zekâ resepsiyonist ayarları", "AI受付の設定", "AI 接待员设置", "AI 接待員設定", "Налаштування ШІ-адміністратора")
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         if (intent?.data?.scheme == "serviceapp") {
             when (intent.data?.host) {
@@ -130,7 +130,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
         // 1. Natural Gemini 4 Live Voice Card
         val voiceCard = makeCard()
-        voiceCard.addView(makeLabel("Naturalny głos (Gemini 4 Live)", 16f, true))
+        voiceCard.addView(makeLabel(ReceptionistStrings.tr("Natural voice (Gemini 4 Live)", "Naturalny głos (Gemini 4 Live)", "Voz natural (Gemini 4 Live)", "Voz natural (Gemini 4 Live)", "Natürliche Stimme (Gemini 4 Live)", "Voix naturelle (Gemini 4 Live)", "Natuurlijke stem (Gemini 4 Live)", "Voce naturale (Gemini 4 Live)", "Естественный голос (Gemini 4 Live)", "Doğal ses (Gemini 4 Live)", "自然な音声 (Gemini 4 Live)", "自然语音 (Gemini 4 Live)", "自然語音 (Gemini 4 Live)", "Природний голос (Gemini 4 Live)"), 16f, true))
         voiceCard.addView(makeLabel("Wybierz ludzki głos używany w połączeniach Twilio i testach na żywo.", 12f, false, "#6B7280"))
         voiceButtonsContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -147,14 +147,14 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
         // 2. Greeting & Hours & Transfer Phone
         val cfgCard = makeCard()
-        cfgCard.addView(makeLabel("Powitanie Recepcjonistki", 15f, true))
+        cfgCard.addView(makeLabel(ReceptionistStrings.tr("Receptionist greeting", "Powitanie Recepcjonistki", "Saudação da rececionista", "Saludo de la recepcionista", "Begrüßung der Rezeption", "Message d’accueil de la réceptionniste", "Begroeting receptionist", "Saluto della receptionist", "Приветствие администратора", "Resepsiyonist selamlaması", "受付の挨拶", "接待员问候语", "接待員問候語", "Привітання адміністратора"), 15f, true))
         greetingInput = makeInput(ReceptionistApi.getGreeting(this), 3)
         greetingInput.hint = ReceptionistStrings.greetingHint
         cfgCard.addView(greetingInput)
         cfgCard.addView(makeLabel(ReceptionistStrings.greetingHelp, 12f, false, "#6B7280")
             .apply { setPadding(0, dp(6), 0, 0) })
 
-        cfgCard.addView(makeLabel("Godziny pracy", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
+        cfgCard.addView(makeLabel(ReceptionistStrings.tr("Working hours", "Godziny pracy", "Horário de funcionamento", "Horario laboral", "Arbeitszeiten", "Heures de travail", "Werktijden", "Orari di lavoro", "Рабочие часы", "Çalışma saatleri", "営業時間", "工作时间", "工作時間", "Робочі години"), 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         hoursInput = makeInput(ReceptionistApi.getWorkHours(this), 1)
         cfgCard.addView(hoursInput)
         cfgCard.addView(makeButton("Edytuj tygodniowy grafik", "#EFF6FF", "#1D4ED8") {
@@ -227,19 +227,19 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
         // 3. Notifications Card
         val notifCard = makeCard()
-        notifCard.addView(makeLabel("Powiadomienia", 15f, true))
+        notifCard.addView(makeLabel(ReceptionistStrings.tr("Notifications", "Powiadomienia", "Notificações", "Notificaciones", "Benachrichtigungen", "Notifications", "Meldingen", "Notifiche", "Уведомления", "Bildirimler", "通知", "通知", "通知", "Сповіщення"), 15f, true))
         smsSwitch = Switch(this).apply {
-            text = "Potwierdzenie SMS dla klienta"
+            text = ReceptionistStrings.tr("SMS confirmation for the customer", "Potwierdzenie SMS dla klienta", "Confirmação por SMS para o cliente", "Confirmación por SMS para el cliente", "SMS-Bestätigung für den Kunden", "Confirmation SMS pour le client", "Sms-bevestiging voor de klant", "Conferma SMS per il cliente", "SMS-подтверждение для клиента", "Müşteri için SMS onayı", "お客様へのSMS確認", "向客户发送短信确认", "向客戶傳送簡訊確認", "SMS-підтвердження для клієнта")
             isChecked = ReceptionistApi.isSmsEnabled(this@ReceptionistSettingsActivity)
             setPadding(0, dp(8), 0, dp(8))
         }
         waSwitch = Switch(this).apply {
-            text = "Podsumowania WhatsApp"
+            text = ReceptionistStrings.tr("WhatsApp summaries", "Podsumowania WhatsApp", "Resumos por WhatsApp", "Resúmenes de WhatsApp", "WhatsApp-Zusammenfassungen", "Résumés WhatsApp", "WhatsApp-samenvattingen", "Riepiloghi WhatsApp", "Сводки WhatsApp", "WhatsApp özetleri", "WhatsApp の要約", "WhatsApp 摘要", "WhatsApp 摘要", "Підсумки WhatsApp")
             isChecked = ReceptionistApi.isWhatsappEnabled(this@ReceptionistSettingsActivity)
             setPadding(0, dp(8), 0, dp(8))
         }
         pushSwitch = Switch(this).apply {
-            text = "Powiadomienia push"
+            text = ReceptionistStrings.tr("Push notifications", "Powiadomienia push", "Notificações push", "Notificaciones push", "Push-Benachrichtigungen", "Notifications push", "Pushmeldingen", "Notifiche push", "Push-уведомления", "Anlık bildirimler", "プッシュ通知", "推送通知", "推播通知", "Push-сповіщення")
             isChecked = ReceptionistApi.isPushEnabled(this@ReceptionistSettingsActivity)
             setPadding(0, dp(8), 0, dp(8))
         }
