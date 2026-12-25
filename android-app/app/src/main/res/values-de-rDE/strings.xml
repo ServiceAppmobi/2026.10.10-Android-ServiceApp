@@ -321,4 +321,5 @@
         <string name="notification_channel_promotions">ServiceApp — Aktionen</string>
         <string name="notification_channel_receptionist">ServiceApp — KI-Rezeption</string>
     <string name="quotes_tax_exclusive">Paketpreise verstehen sich ohne MwSt., Umsatzsteuer oder GST. Anwendbare Steuern werden separat berechnet.</string>
+    <string name="presupuesto_title">Angebote &amp; Kostenvoranschläge</string>
 </resources>
