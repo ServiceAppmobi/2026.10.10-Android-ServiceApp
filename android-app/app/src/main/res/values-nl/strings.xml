@@ -316,4 +316,5 @@
     <string name="remove_account_text">Are you sure you want to remove your account from ServiceApp System?</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
+    <string name="quotes_tax_exclusive">Pakketprijzen zijn exclusief btw, omzetbelasting of GST. Toepasselijke belastingen worden apart toegevoegd.</string>
 </resources>
