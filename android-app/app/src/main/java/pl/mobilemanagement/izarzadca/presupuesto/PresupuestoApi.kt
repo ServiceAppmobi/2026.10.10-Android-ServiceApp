@@ -260,7 +260,7 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
             "address" to document["address"],
             "providerName" to document["company"],
             "description" to "",
-            "amount" to (document["total"] as? Number)?.toDouble() ?: 0.0,
+            "amount" to ((document["total"] as? Number)?.toDouble() ?: 0.0),
             "currency" to currencyForCountry(code),
             "date" to document["date"],
             "country" to country,
