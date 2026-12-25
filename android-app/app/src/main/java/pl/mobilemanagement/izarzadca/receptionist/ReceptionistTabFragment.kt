@@ -599,7 +599,7 @@ class ReceptionistTabFragment : TabFragment() {
                     setPadding(24, 8, 24, 0)
                 }
                 content.addView(TextView(ctx).apply {
-                    text = "Numer AI Recepcjonistki: ${info.forwardingNumber}\n\n" +
+                    text = ReceptionistStrings.tr("AI Receptionist number: ", "Numer AI Recepcjonistki: ", "Número da rececionista IA: ", "Número de la recepcionista IA: ", "KI-Rezeption: ", "Numéro de la réceptionniste IA : ", "AI-receptionistnummer: ", "Numero receptionist IA: ", "Номер ИИ-администратора: ", "Yapay zekâ resepsiyonist numarası: ", "AI受付番号：", "AI 接待员号码：", "AI 接待員號碼：", "Номер AI-адміністратора: ") + "${info.forwardingNumber}\n\n" +
                         "Gdy nie odbierasz: ${info.codeWhenNoAnswer}\n" +
                         "Wszystkie połączenia: ${info.codeAlways}\n" +
                         "Wyłączenie: ${info.disableCode}\n\n" +
@@ -608,7 +608,7 @@ class ReceptionistTabFragment : TabFragment() {
                     setTextColor(Color.parseColor("#1F2937"))
                 })
                 val verifyButton = Button(ctx).apply {
-                    text = "Sprawdź przekierowanie"
+                    text = ReceptionistStrings.tr("Verify forwarding", "Sprawdź przekierowanie", "Verificar o reencaminhamento", "Verificar el desvío", "Weiterleitung prüfen", "Vérifier le renvoi", "Doorschakeling controleren", "Verifica inoltro", "Проверить переадресацию", "Yönlendirmeyi doğrula", "転送を確認", "检查呼叫转接", "檢查通話轉接", "Перевірити переадресацію")
                     isAllCaps = false
                     setTextColor(Color.WHITE)
                     background = GradientDrawable().apply {
@@ -618,7 +618,7 @@ class ReceptionistTabFragment : TabFragment() {
                 }
                 content.addView(verifyButton)
                 val disableButton = Button(ctx).apply {
-                    text = "Wyłącz przekierowanie"
+                    text = ReceptionistStrings.tr("Turn off forwarding", "Wyłącz przekierowanie", "Desativar o reencaminhamento", "Desactivar el desvío", "Weiterleitung deaktivieren", "Désactiver le renvoi", "Doorschakeling uitschakelen", "Disattiva inoltro", "Отключить переадресацию", "Yönlendirmeyi kapat", "転送をオフにする", "关闭呼叫转接", "關閉通話轉接", "Вимкнути переадресацію")
                     isAllCaps = false
                     setTextColor(Color.parseColor("#1D4ED8"))
                     background = GradientDrawable().apply {
@@ -649,7 +649,7 @@ class ReceptionistTabFragment : TabFragment() {
                     .create()
                 verifyButton.setOnClickListener {
                     verifyButton.isEnabled = false
-                    verifyButton.text = "Sprawdzam połączenie…"
+                    verifyButton.text = ReceptionistStrings.tr("Checking the call…", "Sprawdzam połączenie…", "A verificar a chamada…", "Comprobando la llamada…", "Anruf wird geprüft…", "Vérification de l’appel…", "Gesprek controleren…", "Verifica della chiamata…", "Проверка звонка…", "Arama kontrol ediliyor…", "通話を確認中…", "正在检查来电…", "正在檢查來電…", "Перевіряємо дзвінок…")
                     scope?.launch {
                         try {
                             val since = System.currentTimeMillis() - 15 * 60 * 1000L
@@ -660,11 +660,11 @@ class ReceptionistTabFragment : TabFragment() {
                                 kotlinx.coroutines.delay(5000L)
                             }
                             if (verified) {
-                                verifyButton.text = "Przekierowanie aktywne"
-                                Toast.makeText(ctx, "Połączenie testowe dotarło do AI Recepcjonistki.", Toast.LENGTH_LONG).show()
+                                verifyButton.text = ReceptionistStrings.tr("Forwarding active", "Przekierowanie aktywne", "Reencaminhamento ativo", "Desvío activo", "Weiterleitung aktiv", "Renvoi actif", "Doorschakeling actief", "Inoltro attivo", "Переадресация активна", "Yönlendirme etkin", "転送は有効です", "呼叫转接已启用", "通話轉接已啟用", "Переадресацію активовано")
+                                Toast.makeText(ctx, ReceptionistStrings.tr("The test call reached the AI Receptionist.", "Połączenie testowe dotarło do AI Recepcjonistki.", "A chamada de teste chegou à rececionista IA.", "La llamada de prueba llegó a la recepcionista IA.", "Der Testanruf hat die KI-Rezeption erreicht.", "L’appel de test est arrivé à la réceptionniste IA.", "De testoproep heeft de AI-receptionist bereikt.", "La chiamata di prova ha raggiunto la receptionist IA.", "Тестовый звонок поступил ИИ-администратору.", "Test araması yapay zekâ resepsiyonistine ulaştı.", "テスト通話がAI受付に届きました。", "测试来电已接通 AI 接待员。", "測試來電已接通 AI 接待員。", "Тестовий дзвінок надійшов до AI-адміністратора."), Toast.LENGTH_LONG).show()
                             } else {
-                                verifyButton.text = "Nie wykryto połączenia — spróbuj ponownie"
-                                Toast.makeText(ctx, "Nie wykryto jeszcze połączenia. Sprawdź kod operatora i zadzwoń ponownie z innego telefonu.", Toast.LENGTH_LONG).show()
+                                verifyButton.text = ReceptionistStrings.tr("No call detected — try again", "Nie wykryto połączenia — spróbuj ponownie", "Não foi detetada nenhuma chamada — tente novamente", "No se detectó ninguna llamada; inténtalo de nuevo", "Kein Anruf erkannt – bitte erneut versuchen", "Aucun appel détecté — réessayez", "Geen gesprek gedetecteerd — probeer opnieuw", "Nessuna chiamata rilevata — riprova", "Звонок не обнаружен — попробуйте снова", "Arama algılanmadı — tekrar deneyin", "通話が検出されません。もう一度お試しください", "未检测到来电，请重试", "未偵測到來電，請重試", "Не виявлено дзвінка — спробуйте ще раз")
+                                Toast.makeText(ctx, ReceptionistStrings.tr("No forwarded call detected yet. Check the carrier code and call again from another phone.", "Nie wykryto jeszcze połączenia. Sprawdź kod operatora i zadzwoń ponownie z innego telefonu.", "Ainda não foi detetada uma chamada reencaminhada. Verifique o código da operadora e ligue novamente de outro telefone.", "Aún no se ha detectado una llamada desviada. Comprueba el código del operador y vuelve a llamar desde otro teléfono.", "Noch kein weitergeleiteter Anruf erkannt. Prüfen Sie den Netzcode und rufen Sie erneut von einem anderen Telefon an.", "Aucun appel transféré détecté. Vérifiez le code opérateur et appelez à nouveau depuis un autre téléphone.", "Nog geen doorgeschakeld gesprek gedetecteerd. Controleer de provider-code en bel opnieuw vanaf een andere telefoon.", "Nessuna chiamata inoltrata rilevata. Controlla il codice dell’operatore e richiama da un altro telefono.", "Переадресованный звонок пока не обнаружен. Проверьте код оператора и позвоните снова с другого телефона.", "Henüz yönlendirilmiş arama algılanmadı. Operatör kodunu kontrol edin ve başka bir telefondan tekrar arayın.", "転送された通話がまだ検出されません。通信事業者コードを確認し、別の電話から再度おかけください。", "尚未检测到转接来电。请检查运营商代码，并使用另一部手机再次拨打。", "尚未偵測到轉接來電。請檢查電信業者代碼，並使用另一支手機再次撥打。", "Переадресований дзвінок ще не виявлено. Перевірте код оператора та зателефонуйте ще раз з іншого телефона。"), Toast.LENGTH_LONG).show()
                             }
                         } catch (e: Exception) {
                             verifyButton.text = "Sprawdź przekierowanie"
