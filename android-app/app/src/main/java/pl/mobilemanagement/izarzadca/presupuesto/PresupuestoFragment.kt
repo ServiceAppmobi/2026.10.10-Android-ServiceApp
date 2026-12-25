@@ -82,6 +82,9 @@ class PresupuestoFragment : Fragment() {
     private var chosenPackage: Package? = null
     private var sentChannels = mutableListOf<String>()
     private var transaction = ""
+    private var archivedQuote: PresupuestoApi.ArchiveItem? = null
+    private var archiveError: String? = null
+    private var isArchiving = false
 
     // Payment state.
     private var prices: PresupuestoApi.Prices? = null
@@ -626,6 +629,7 @@ class PresupuestoFragment : Fragment() {
         "labor" to number(labor), "materials" to number(materials),
         "discount" to number(discount), "paymentMethod" to paymentMethod,
         "country" to country.name, "countryLaw" to country.law,
+        "countryDescription" to country.desc,
         "trade" to trade,
         "services" to selected.map { mapOf("name" to it.name, "price" to it.price) },
         "total" to total
@@ -798,8 +802,21 @@ class PresupuestoFragment : Fragment() {
                     preparedPaymentIntent = null
                     preparedForPackage = null
                     transaction = result.transactionId ?: paymentIntentId
+                    isArchiving = true
+                    archiveError = null
+                    rebuild()
+                    try {
+                        archivedQuote = PresupuestoApi.archive(
+                            requireContext(), paymentIntentId, pkg.key, documentPayload()
+                        )
+                    } catch (archiveException: Exception) {
+                        archiveError = archiveException.message ?: "No se pudo guardar en el archivo en la nube."
+                        Timber.w(archiveException, "Presupuesto cloud archive failed")
+                    } finally {
+                        isArchiving = false
+                    }
                     go(4)
-                    toast("Pago confirmado")
+                    toast(if (archivedQuote != null) "Pago confirmado y documento archivado" else "Pago confirmado; el archivo en la nube necesita reintento")
                 } else {
                     rebuild()
                     toast(result.message ?: "El pago aún no está confirmado. Inténtalo de nuevo.")
@@ -865,6 +882,17 @@ class PresupuestoFragment : Fragment() {
             12f, color = MUTED
         ))
         send.addView(outlineButton("Abrir PDF") { ensurePdf()?.let { openPdf(it) } })
+        send.addView(label(
+            when {
+                isArchiving -> "Guardando en el archivo seguro…"
+                archivedQuote != null -> "Guardado en el archivo de tu cuenta: ${archivedQuote!!.fileName}"
+                archiveError != null -> "No se pudo sincronizar: $archiveError"
+                else -> "El documento todavía no está sincronizado con la nube."
+            }, 12f, color = MUTED
+        ))
+        if (archivedQuote == null && !isArchiving) {
+            send.addView(outlineButton("Reintentar archivo en la nube") { retryCloudArchive() })
+        }
         send.addView(outlineButton("Todos los presupuestos guardados") { showLocalArchive() })
         for (channel in listOf("SMS", "WhatsApp", "E-mail")) {
             send.addView(Button(requireContext()).apply {
@@ -895,6 +923,9 @@ class PresupuestoFragment : Fragment() {
             pendingPaymentIntentId = null
             paidPrice = null
             currentPdfFile = null
+            archivedQuote = null
+            archiveError = null
+            isArchiving = false
             go(1)
         })
     }
@@ -928,10 +959,63 @@ class PresupuestoFragment : Fragment() {
         }
     }
 
+    private fun retryCloudArchive() {
+        val paymentId = transaction.takeIf { it.startsWith("pi_") } ?: pendingPaymentIntentId
+        val pkg = chosenPackage ?: return
+        if (paymentId.isBlank() || isArchiving) {
+            toast("No hay una referencia de pago válida para reintentar el archivo.")
+            return
+        }
+        isArchiving = true
+        rebuild()
+        scope?.launch {
+            try {
+                archivedQuote = PresupuestoApi.archive(requireContext(), paymentId, pkg.key, documentPayload())
+                archiveError = null
+                toast("Documento guardado en el archivo de tu cuenta.")
+            } catch (e: Exception) {
+                archiveError = e.message ?: "No se pudo guardar en la nube."
+                toast(archiveError ?: "No se pudo guardar en la nube.")
+            } finally {
+                isArchiving = false
+                rebuild()
+            }
+        }
+    }
+
     private fun showLocalArchive() {
+        scope?.launch {
+            try {
+                val remote = PresupuestoApi.allQuotes(requireContext())
+                if (remote.isNotEmpty()) {
+                    AlertDialog.Builder(requireContext())
+                        .setTitle("Todos los presupuestos de tu cuenta")
+                        .setItems(remote.map { "${it.fileName} · ${it.customerName}" }.toTypedArray()) { _, index ->
+                            scope?.launch {
+                                try {
+                                    val file = PresupuestoApi.downloadQuote(requireContext(), remote[index].id)
+                                    openPdf(file)
+                                } catch (e: Exception) {
+                                    toast(e.message ?: "No se pudo descargar el documento.")
+                                }
+                            }
+                        }
+                        .setNegativeButton(PresupuestoStrings.tr("Cerrar"), null)
+                        .show()
+                    return@launch
+                }
+                showLocalArchiveFallback()
+            } catch (e: Exception) {
+                Timber.w(e, "Could not load cloud Presupuesto archive")
+                showLocalArchiveFallback()
+            }
+        }
+    }
+
+    private fun showLocalArchiveFallback() {
         val files = PresupuestoPdfArchive.list(requireContext())
         if (files.isEmpty()) {
-            toast("Todavía no hay presupuestos guardados en este dispositivo.")
+            toast("No hay presupuestos guardados en la nube ni en este dispositivo.")
             return
         }
         AlertDialog.Builder(requireContext())
