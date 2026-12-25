@@ -91,7 +91,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     ReceptionistApi.setGoogleCalendarConnected(this, false)
                     Toast.makeText(
                         this,
-                        "Otrzymano powrót z Google, ale serwer nie potwierdził jeszcze połączenia. Status pozostaje nieaktywny.",
+                        ReceptionistStrings.text("Google returned to the app, but the server has not confirmed the connection yet. Status remains inactive."),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -103,11 +103,11 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                             val active = usage.hasPaidPlan
                             Toast.makeText(
                                 this@ReceptionistSettingsActivity,
-                                if (active) "Subskrypcja AI Receptionist aktywna." else "Płatność oczekuje na potwierdzenie.",
+                                if (active) ReceptionistStrings.text("Subscription activated.") else ReceptionistStrings.text("Payment pending confirmation."),
                                 Toast.LENGTH_LONG
                             ).show()
                         } catch (e: Exception) {
-                            Toast.makeText(this@ReceptionistSettingsActivity, "Nie udało się sprawdzić płatności: ${e.message}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("Could not verify payment: ") + e.message, Toast.LENGTH_LONG).show()
                         }
                     }
                 }
@@ -291,7 +291,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                                 updatingCalendarMode = true
                                 control.isChecked = false
                                 updatingCalendarMode = false
-                                Toast.makeText(this@ReceptionistSettingsActivity, "Wymagana aktywna płatna subskrypcja AI Receptionist.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("AI Receptionist requires an active paid subscription."), Toast.LENGTH_LONG).show()
                                 return@launch
                             }
                         }
@@ -307,7 +307,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                         updatingCalendarMode = true
                         control.isChecked = !enabled
                         updatingCalendarMode = false
-                        Toast.makeText(this@ReceptionistSettingsActivity, "Kalendarz: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("Calendar error: ") + e.message, Toast.LENGTH_LONG).show()
                     } finally {
                         control.isEnabled = true
                     }
@@ -326,7 +326,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     val authUrl = ReceptionistApi.googleCalendarAuthUrl(this@ReceptionistSettingsActivity)
                     startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(authUrl)))
                 } catch (e: Exception) {
-                    Toast.makeText(this@ReceptionistSettingsActivity, "Google Calendar: ${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("Google Calendar error: ") + e.message, Toast.LENGTH_LONG).show()
                 }
             }
         })
@@ -336,7 +336,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         val deviceCalendarCard = makeCard()
         deviceCalendarCard.addView(makeLabel(ReceptionistStrings.tr("Phone calendar synchronization", "Synchronizacja z kalendarzem telefonu", "Sincronização com o calendário do telemóvel", "Sincronización con el calendario del teléfono", "Synchronisierung mit dem Telefonkalender", "Synchronisation avec le calendrier du téléphone", "Synchronisatie met de telefoonagenda", "Sincronizzazione con il calendario del telefono", "Синхронизация с календарём телефона", "Telefon takvimi senkronizasyonu", "スマートフォンのカレンダーと同期", "与手机日历同步", "與手機行事曆同步", "Синхронізація з календарем телефону"), 15f, true))
         deviceCalendarCard.addView(makeLabel(
-            "Dodawaj potwierdzone wizyty AI Recepcjonistki do domyślnego kalendarza urządzenia (Google, Outlook lub innego).",
+            ReceptionistStrings.text("Add confirmed AI Receptionist appointments to the device's default calendar (Google, Outlook or another)."),
             12f, false, "#6B7280"
         ).apply { setPadding(0, dp(4), 0, dp(8)) })
         if (ReceptionistApi.isDeviceCalendarSyncEnabled(this) && !ReceptionistCalendarSync.hasPermissions(this)) {
@@ -658,8 +658,8 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             updateEnabled()
         }
         val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Godziny pracy — tydzień")
-            .setMessage("Wybierz dni pracy i ustaw godziny rozpoczęcia oraz zakończenia.")
+            .setTitle(ReceptionistStrings.text("Weekly working hours"))
+            .setMessage(ReceptionistStrings.text("Choose working days and set start and end times."))
             .setView(scroll)
             .setNegativeButton("Anuluj", null)
             .setPositiveButton("Zapisz", null)
@@ -668,7 +668,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 weeklySchedule.forEach { day ->
                     if (day.enabled && day.endHour * 60 + day.endMinute <= day.startHour * 60 + day.startMinute) {
-                        Toast.makeText(this, "Godzina zakończenia musi być późniejsza niż rozpoczęcia.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, ReceptionistStrings.text("End time must be later than start time."), Toast.LENGTH_LONG).show()
                         return@setOnClickListener
                     }
                 }
@@ -727,7 +727,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     start()
                 }
             } catch (e: Exception) {
-                Toast.makeText(this@ReceptionistSettingsActivity, "Podgląd głosu: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("Voice preview error: ") + e.message, Toast.LENGTH_LONG).show()
             } finally {
                 previewBtn.isEnabled = true
                 previewBtn.text = ReceptionistStrings.tr("🔊 Preview natural Gemini voice", "🔊 Odsłuchaj naturalny głos Gemini", "🔊 Pré-visualizar a voz natural Gemini", "🔊 Escuchar voz natural de Gemini", "🔊 Natürliche Gemini-Stimme anhören", "🔊 Écouter la voix naturelle Gemini", "🔊 Natuurlijke Gemini-stem beluisteren", "🔊 Ascolta la voce naturale Gemini", "🔊 Прослушать естественный голос Gemini", "🔊 Doğal Gemini sesini dinle", "🔊 Geminiの自然な音声を試聴", "🔊 试听 Gemini 自然语音", "🔊 試聽 Gemini 自然語音", "🔊 Прослухати природний голос Gemini")
@@ -746,11 +746,11 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
     private fun saveSettings() {
         if (!businessProfileLoaded) {
-            Toast.makeText(this, "Poczekaj na pobranie ustawień firmy przed zapisem.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, ReceptionistStrings.text("Wait for the business profile to load before saving."), Toast.LENGTH_LONG).show()
             return
         }
         if (selectedLanguages.isEmpty()) {
-            Toast.makeText(this, "Wybierz co najmniej jeden język.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, ReceptionistStrings.text("Select at least one language."), Toast.LENGTH_LONG).show()
             return
         }
         ReceptionistApi.setAcceptedLanguages(this, selectedLanguages.joinToString(","))
@@ -773,10 +773,10 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 // Snapshot the user's edits before provisioning can re-apply server defaults.
                 ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
                 ReceptionistApi.saveConfig(this@ReceptionistSettingsActivity, editedConfig)
-                Toast.makeText(this@ReceptionistSettingsActivity, "Ustawienia zapisane na serwerze!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("Settings saved to server."), Toast.LENGTH_SHORT).show()
                 finish()
             } catch (e: Exception) {
-                Toast.makeText(this@ReceptionistSettingsActivity, "Zapisano lokalnie (serwer: ${e.message})", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("Saved locally (server: ") + e.message + ")", Toast.LENGTH_LONG).show()
                 finish()
             }
         }
