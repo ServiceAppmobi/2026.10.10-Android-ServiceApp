@@ -101,15 +101,16 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
         }
     }
 
-    /**
-     * The shared WebService has no Presupuesto/Prices endpoint. Match iOS:
-     * show the server-confirmed amount after CreatePaymentIntent returns it.
-     * The package screen already falls back to "Precio final en Stripe".
+    /** Fetches the authenticated provider's server-calculated package prices.
+     * The document country is intentionally not used for billing prices.
      */
-    @Suppress("UNUSED_PARAMETER")
     suspend fun fetchPrices(context: Context, country: String): Prices =
         withContext(Dispatchers.IO) {
-            Prices(inicio = null, completo = null)
+            val json = post(context, "Presupuesto/Prices", emptyMap())
+            Prices(
+                inicio = priceInfo(json.obj("inicio")),
+                completo = priceInfo(json.obj("completo"))
+            )
         }
 
     suspend fun createPaymentIntent(
