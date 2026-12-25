@@ -87,7 +87,7 @@ internal object PresupuestoStrings {
 
         "INICIO" to listOf("START", "START", "INÍCIO", "INICIO", "START", "DÉBUT", "START", "INIZIO", "СТАРТ", "BAŞLANGIÇ", "スタート", "入门", "入門", "СТАРТ"),
         "COMPLETO" to listOf("COMPLETE", "KOMPLETNY", "COMPLETO", "COMPLETO", "KOMPLETT", "COMPLET", "COMPLEET", "COMPLETO", "ПОЛНЫЙ", "TAM", "完全", "完整", "完整", "ПОВНИЙ"),
-        "1 presupuesto + garantía + manual" to listOf("1 quote + warranty + guide", "1 wycena + gwarancja + instrukcja", "1 orçamento + garantia + manual", "1 presupuesto + garantía + manual", "1 Angebot + Garantie + Anleitung", "1 devis + garantie + manuel", "1 offerte + garantie + handleiding", "1 preventivo + garanzia + manuale", "1 смета + гарантия + руководство", "1 teklif + garanti + kılavuz", "見積書1件＋保証＋説明書", "1 份报价单＋保修＋手册", "1 份報價單＋保固＋手冊", "1 кошторис + гарантія + посібник"),
+        "1 presupuesto" to listOf("1 quote", "1 wycena", "1 orçamento", "1 presupuesto", "1 Angebot", "1 devis", "1 offerte", "1 preventivo", "1 смета", "1 teklif", "見積書1件", "1 份报价单", "1 份報價單", "1 кошторис"),
         "Enviado ✓" to listOf("Sent ✓", "Wysłano ✓", "Enviado ✓", "Enviado ✓", "Gesendet ✓", "Envoyé ✓", "Verzonden ✓", "Inviato ✓", "Отправлено ✓", "Gönderildi ✓", "送信済み ✓", "已发送 ✓", "已傳送 ✓", "Надіслано ✓"),
         "Precio final en Stripe" to listOf("Final price in Stripe", "Cena końcowa w Stripe", "Preço final no Stripe", "Precio final en Stripe", "Endpreis bei Stripe", "Prix final sur Stripe", "Eindprijs in Stripe", "Prezzo finale su Stripe", "Итоговая цена в Stripe", "Stripe'taki son fiyat", "Stripeでの最終価格", "Stripe 最终价格", "Stripe 最終價格", "Кінцева ціна у Stripe")
 ,
