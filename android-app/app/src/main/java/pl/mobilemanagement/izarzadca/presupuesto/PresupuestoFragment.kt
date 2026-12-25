@@ -270,10 +270,17 @@ class PresupuestoFragment : Fragment() {
         Toast.makeText(requireContext(), PresupuestoStrings.tr(text), Toast.LENGTH_LONG).show()
 
     private fun go(to: Int) {
+        if (to == 1 && pendingPaymentIntentId == null) {
+            val oldId = preparedPaymentIntent?.paymentIntentId ?: createdPaymentIntentId
+            preparedPaymentIntent = null
+            preparedForPackage = null
+            createdPaymentIntentId = null
+            oldId?.let { id -> scope?.launch { PresupuestoApi.cancelPayment(requireContext(), id) } }
+        }
         step = to
         rebuild()
         scroll.scrollTo(0, 0)
-        if (to == 3) preparePaymentIntentForDisplay()
+        if (to == 3 && pendingPaymentIntentId == null) preparePaymentIntentForDisplay()
     }
 
     private fun rebuild() {
@@ -626,6 +633,7 @@ class PresupuestoFragment : Fragment() {
      */
     private fun preparePaymentIntentForDisplay() {
         val pkg = chosenPackage ?: return
+        if (pendingPaymentIntentId != null) return
         val companyMail = emailCompany.trim()
         val clientMail = emailClient.trim()
         if (!Patterns.EMAIL_ADDRESS.matcher(companyMail).matches() ||
