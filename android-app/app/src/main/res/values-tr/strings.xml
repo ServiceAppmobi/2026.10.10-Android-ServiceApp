@@ -396,4 +396,5 @@
     <string name="service_summary">hizmet özeti</string>
 
     <string name="principal">Müdür</string>
+    <string name="quotes_tax_exclusive">Paket fiyatlarına KDV, satış vergisi veya GST dahil değildir. Uygulanan vergiler ayrıca eklenir.</string>
 </resources>
