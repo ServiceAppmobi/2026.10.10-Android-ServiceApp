@@ -18,28 +18,26 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * Android client for the Presupuesto (Presupuesto + Garantía + Manual de Uso)
- * payment endpoints, at parity with iOS. The document is only generated/sent
- * by the backend after [confirmPayment] verifies a succeeded Stripe
- * PaymentIntent; amounts always come from the backend, which resolves the
- * existing Stripe product/price (the same catalogue docs.serviceapp.mobi
- * charges through) — the app never hardcodes a price.
+ * Android client for the Presupuesto package and cloud archive endpoints,
+ * aligned with the iOS client. The backend generates the PDF documents only
+ * after Stripe confirms a succeeded PaymentIntent and verifies its owner,
+ * purpose, amount, currency and paid package entitlement.
+ *
+ * Package prices are fetched from POST Presupuesto/Prices using the selected
+ * document country. CreatePaymentIntent resolves the same server-side price;
+ * the app never calculates or submits an authoritative amount.
  *
  * Contract (base = BuildConfig.BASE_URL, i.e. ".../api/"):
- *  POST Presupuesto/CreatePaymentIntent
- *    {plan, documentCount, country, countryCode, companyEmail, clientEmail,
- *     documentNumber, trade, ...document fields}
- *    -> {paymentIntentId, clientSecret, customerId, ephemeralKeySecret,
- *        publishableKey, amountMinor, currency, productId, priceId}
- *  POST Presupuesto/ConfirmPayment
- *    {paymentIntentId, plan, documentCount, country, countryCode,
- *     companyEmail, clientEmail, documentNumber, trade}
- *    -> {paid, status, paymentIntentId, entitlementToken, ...}
+ *  POST Presupuesto/Prices -> {inicio, completo, countryCode}
+ *  POST Presupuesto/CreatePaymentIntent -> {paymentIntentId, clientSecret,
+ *    customerId, ephemeralKeySecret, publishableKey, amountMinor, currency}
+ *  POST Presupuesto/ConfirmPayment -> {paid, status, paymentIntentId,
+ *    transactionId, plan, documentCount, countryCode}
+ *  POST Presupuesto/Archive -> {id, fileName, documents}
+ *  GET Presupuesto/AllQuotes -> {documents}
+ *  GET Presupuesto/Download/{id}?documentType=... -> application/pdf
  *
- * The shared WebService does not expose a Presupuesto/Prices endpoint. The
- * package screen therefore shows "Precio final en Stripe" until the server
- * returns the authoritative amount with CreatePaymentIntent.
- * The login Bearer token is sent exactly like ReceptionistApi does.
+ * The authenticated provider Bearer token is sent with the app API key.
  */
 object PresupuestoApi {
 
