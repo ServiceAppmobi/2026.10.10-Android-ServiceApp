@@ -88,6 +88,11 @@ class PresupuestoFragment : Fragment() {
     private var pendingPaymentIntentId: String? = null // sheet completed, confirm pending/failed
     private var createdPaymentIntentId: String? = null // intent behind the open sheet
     private var paidPrice: PresupuestoApi.PriceInfo? = null
+    private var preparedPaymentIntent: PresupuestoApi.PaymentIntentData? = null
+    private var preparedForPackage: Package? = null
+    private var preparedEmailCompany = ""
+    private var preparedEmailClient = ""
+    private var preparingPrice = false
 
     private lateinit var paymentSheet: PaymentSheet
     private lateinit var scroll: ScrollView
@@ -268,6 +273,7 @@ class PresupuestoFragment : Fragment() {
         step = to
         rebuild()
         scroll.scrollTo(0, 0)
+        if (to == 3) preparePaymentIntentForDisplay()
     }
 
     private fun rebuild() {
@@ -509,7 +515,6 @@ class PresupuestoFragment : Fragment() {
     }
 
     private fun packageStep() {
-        loadPrices()
         container.addView(label("Elige tu paquete", 18f, true).apply {
             setPadding(0, 0, 0, dp(10))
         })
@@ -561,10 +566,12 @@ class PresupuestoFragment : Fragment() {
 
     private fun paymentStep() {
         val pkg = chosenPackage ?: Package.INICIO
-        val amount = priceFor(pkg)?.display()
+        val amount = preparedPaymentIntent?.takeIf { preparedForPackage == pkg }?.price?.display()
+            ?: priceFor(pkg)?.display()
+        val priceText = amount ?: if (preparingPrice) "Calculating price..." else "Price will be calculated before payment"
         val summary = "Resumen: ${pkg.title} — " +
             (if (pkg == Package.COMPLETO) "3 documentos" else "1 documento") +
-            (amount?.let { " · $it" } ?: "")
+            " · $priceText"
         val payCard = card()
         payCard.addView(label("4 - Pagar para generar y enviar por e-mail", 16f, true))
         payCard.addView(label(
@@ -585,13 +592,18 @@ class PresupuestoFragment : Fragment() {
         container.addView(payCard)
 
         container.addView(outlineButton("Atrás", enabled = !isPaying) { go(2) })
+        val preparedMatches = preparedPaymentIntent != null &&
+            preparedForPackage == pkg &&
+            preparedEmailCompany == emailCompany.trim() &&
+            preparedEmailClient == emailClient.trim()
         val payText = when {
             isPaying -> "Procesando pago..."
             pendingPaymentIntentId != null -> "Confirmar pago y enviar documento"
-            amount != null -> "Pagar $amount"
-            else -> "Pagar con Stripe"
+            preparingPrice -> "Calculating price..."
+            preparedMatches && amount != null -> "Pagar $amount"
+            else -> "Update price"
         }
-        container.addView(primaryButton(payText, enabled = !isPaying) { pay() })
+        container.addView(primaryButton(payText, enabled = !isPaying && !preparingPrice) { pay() })
     }
 
     private fun documentPayload(): Map<String, Any?> = mapOf(
@@ -607,6 +619,61 @@ class PresupuestoFragment : Fragment() {
         "total" to total
     )
 
+    /**
+     * Create the server-priced PaymentIntent before the customer pays so the
+     * exact country/package amount is visible on the payment screen. Creating
+     * an intent does not charge the card; abandoned intents are cancelled.
+     */
+    private fun preparePaymentIntentForDisplay() {
+        val pkg = chosenPackage ?: return
+        val companyMail = emailCompany.trim()
+        val clientMail = emailClient.trim()
+        if (!Patterns.EMAIL_ADDRESS.matcher(companyMail).matches() ||
+            !Patterns.EMAIL_ADDRESS.matcher(clientMail).matches()) return
+        if (preparedPaymentIntent != null && preparedForPackage == pkg &&
+            preparedEmailCompany == companyMail && preparedEmailClient == clientMail) return
+        if (preparingPrice) return
+
+        val oldId = preparedPaymentIntent?.paymentIntentId ?: createdPaymentIntentId
+        preparedPaymentIntent = null
+        preparedForPackage = null
+        createdPaymentIntentId = null
+        preparingPrice = true
+        rebuild()
+        scope?.launch {
+            try {
+                if (!oldId.isNullOrBlank()) {
+                    PresupuestoApi.cancelPayment(requireContext(), oldId)
+                }
+                val intent = PresupuestoApi.createPaymentIntent(
+                    requireContext(), pkg.key, country.name,
+                    companyMail, clientMail, documentPayload()
+                )
+                val stillCurrent = step == 3 && chosenPackage == pkg &&
+                    emailCompany.trim() == companyMail && emailClient.trim() == clientMail
+                if (stillCurrent) {
+                    preparedPaymentIntent = intent
+                    preparedForPackage = pkg
+                    preparedEmailCompany = companyMail
+                    preparedEmailClient = clientMail
+                    paidPrice = intent.price
+                    createdPaymentIntentId = intent.paymentIntentId
+                } else {
+                    intent.paymentIntentId?.let { PresupuestoApi.cancelPayment(requireContext(), it) }
+                }
+            } catch (e: Exception) {
+                Timber.w(e, "Presupuesto price preflight failed")
+                toast(e.message ?: "Could not calculate the price. Try again.")
+            } finally {
+                preparingPrice = false
+                if (step == 3) rebuild()
+            }
+        } ?: run {
+            preparingPrice = false
+            toast("Could not calculate the price. Try again.")
+        }
+    }
+
     private fun pay() {
         val pkg = chosenPackage ?: Package.INICIO
         if (!Patterns.EMAIL_ADDRESS.matcher(emailCompany.trim()).matches()) {
@@ -619,38 +686,42 @@ class PresupuestoFragment : Fragment() {
         // confirm only — never charge the card a second time.
         pendingPaymentIntentId?.let { confirmWithBackend(it, pkg); return }
 
+        val intent = preparedPaymentIntent
+        val matches = intent != null && preparedForPackage == pkg &&
+            preparedEmailCompany == emailCompany.trim() &&
+            preparedEmailClient == emailClient.trim()
+        if (!matches) {
+            preparePaymentIntentForDisplay()
+            toast("The server price is being refreshed. Review it, then tap Pay again.")
+            return
+        }
+
         isPaying = true
+        paidPrice = intent!!.price
+        createdPaymentIntentId = intent.paymentIntentId
         rebuild()
-        scope?.launch {
-            try {
-                val intent = PresupuestoApi.createPaymentIntent(
-                    requireContext(), pkg.key, country.name,
-                    emailCompany.trim(), emailClient.trim(), documentPayload()
-                )
-                paidPrice = intent.price
-                createdPaymentIntentId = intent.paymentIntentId
-                intent.publishableKey?.takeIf { it.isNotBlank() }?.let { key ->
-                    PaymentConfiguration.init(requireContext(), key)
-                }
-                val configuration = if (
-                    !intent.customerId.isNullOrBlank() && !intent.ephemeralKeySecret.isNullOrBlank()
-                ) {
-                    PaymentSheet.Configuration(
-                        "ServiceApp",
-                        PaymentSheet.CustomerConfiguration(
-                            intent.customerId, intent.ephemeralKeySecret
-                        )
-                    )
-                } else {
-                    PaymentSheet.Configuration("ServiceApp")
-                }
-                paymentSheet.presentWithPaymentIntent(intent.clientSecret, configuration)
-            } catch (e: Exception) {
-                Timber.w(e, "Presupuesto create payment intent failed")
-                isPaying = false
-                rebuild()
-                toast(e.message ?: "No se pudo iniciar el pago. Inténtalo de nuevo.")
+        try {
+            intent.publishableKey?.takeIf { it.isNotBlank() }?.let { key ->
+                PaymentConfiguration.init(requireContext(), key)
             }
+            val configuration = if (
+                !intent.customerId.isNullOrBlank() && !intent.ephemeralKeySecret.isNullOrBlank()
+            ) {
+                PaymentSheet.Configuration(
+                    "ServiceApp",
+                    PaymentSheet.CustomerConfiguration(
+                        intent.customerId, intent.ephemeralKeySecret
+                    )
+                )
+            } else {
+                PaymentSheet.Configuration("ServiceApp")
+            }
+            paymentSheet.presentWithPaymentIntent(intent.clientSecret, configuration)
+        } catch (e: Exception) {
+            Timber.w(e, "Presupuesto PaymentSheet presentation failed")
+            isPaying = false
+            rebuild()
+            toast(e.message ?: "Could not open Stripe. Try again.")
         }
     }
 
@@ -662,6 +733,9 @@ class PresupuestoFragment : Fragment() {
                     scope?.launch { PresupuestoApi.cancelPayment(requireContext(), id) }
                 }
                 createdPaymentIntentId = null
+                preparedPaymentIntent = null
+                preparedForPackage = null
+                paidPrice = null
                 isPaying = false
                 rebuild()
                 toast("Pago cancelado. No se hizo ningún cargo.")
@@ -669,6 +743,9 @@ class PresupuestoFragment : Fragment() {
             is PaymentSheetResult.Failed -> {
                 Timber.w(result.error, "Presupuesto PaymentSheet failed")
                 createdPaymentIntentId = null
+                preparedPaymentIntent = null
+                preparedForPackage = null
+                paidPrice = null
                 isPaying = false
                 rebuild()
                 toast("El pago no se completó. Revisa tu tarjeta e inténtalo de nuevo.")
@@ -702,6 +779,8 @@ class PresupuestoFragment : Fragment() {
                 if (result.paid) {
                     pendingPaymentIntentId = null
                     createdPaymentIntentId = null
+                    preparedPaymentIntent = null
+                    preparedForPackage = null
                     transaction = result.transactionId ?: paymentIntentId
                     go(4)
                     toast("Pago confirmado")
