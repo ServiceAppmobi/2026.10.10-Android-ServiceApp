@@ -667,8 +667,8 @@ class ReceptionistTabFragment : TabFragment() {
                                 Toast.makeText(ctx, ReceptionistStrings.tr("No forwarded call detected yet. Check the carrier code and call again from another phone.", "Nie wykryto jeszcze połączenia. Sprawdź kod operatora i zadzwoń ponownie z innego telefonu.", "Ainda não foi detetada uma chamada reencaminhada. Verifique o código da operadora e ligue novamente de outro telefone.", "Aún no se ha detectado una llamada desviada. Comprueba el código del operador y vuelve a llamar desde otro teléfono.", "Noch kein weitergeleiteter Anruf erkannt. Prüfen Sie den Netzcode und rufen Sie erneut von einem anderen Telefon an.", "Aucun appel transféré détecté. Vérifiez le code opérateur et appelez à nouveau depuis un autre téléphone.", "Nog geen doorgeschakeld gesprek gedetecteerd. Controleer de provider-code en bel opnieuw vanaf een andere telefoon.", "Nessuna chiamata inoltrata rilevata. Controlla il codice dell’operatore e richiama da un altro telefono.", "Переадресованный звонок пока не обнаружен. Проверьте код оператора и позвоните снова с другого телефона.", "Henüz yönlendirilmiş arama algılanmadı. Operatör kodunu kontrol edin ve başka bir telefondan tekrar arayın.", "転送された通話がまだ検出されません。通信事業者コードを確認し、別の電話から再度おかけください。", "尚未检测到转接来电。请检查运营商代码，并使用另一部手机再次拨打。", "尚未偵測到轉接來電。請檢查電信業者代碼，並使用另一支手機再次撥打。", "Переадресований дзвінок ще не виявлено. Перевірте код оператора та зателефонуйте ще раз з іншого телефона。"), Toast.LENGTH_LONG).show()
                             }
                         } catch (e: Exception) {
-                            verifyButton.text = "Sprawdź przekierowanie"
-                            Toast.makeText(ctx, "Weryfikacja: ${e.message}", Toast.LENGTH_LONG).show()
+                            verifyButton.text = ReceptionistStrings.tr("Verify forwarding", "Sprawdź przekierowanie", "Verificar o reencaminhamento", "Verificar el desvío", "Weiterleitung prüfen", "Vérifier le renvoi", "Doorschakeling controleren", "Verifica inoltro", "Проверить переадресацию", "Yönlendirmeyi doğrula", "転送を確認", "检查呼叫转接", "檢查通話轉接", "Перевірити переадресацію")
+                            Toast.makeText(ctx, ReceptionistStrings.tr("Verification failed: ", "Weryfikacja nie powiodła się: ", "A verificação falhou: ", "La verificación falló: ", "Überprüfung fehlgeschlagen: ", "Échec de la vérification : ", "Controle mislukt: ", "Verifica non riuscita: ", "Проверка не удалась: ", "Doğrulama başarısız: ", "確認に失敗しました：", "验证失败：", "驗證失敗：", "Перевірка не вдалася: ") + (e.message ?: ""), Toast.LENGTH_LONG).show()
                         } finally {
                             verifyButton.isEnabled = true
                         }
@@ -676,7 +676,7 @@ class ReceptionistTabFragment : TabFragment() {
                 }
                 dialog.show()
             } catch (e: Exception) {
-                Toast.makeText(ctx, "Nie udało się pobrać kodów: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, ReceptionistStrings.tr("Could not load forwarding codes: ", "Nie udało się pobrać kodów przekierowania: ", "Não foi possível carregar os códigos de reencaminhamento: ", "No se pudieron cargar los códigos de desvío: ", "Weiterleitungscodes konnten nicht geladen werden: ", "Impossible de charger les codes de renvoi : ", "Doorschakelcodes konden niet worden geladen: ", "Impossibile caricare i codici di inoltro: ", "Не удалось загрузить коды переадресации: ", "Yönlendirme kodları yüklenemedi: ", "転送コードを読み込めませんでした：", "无法加载呼叫转接代码：", "無法載入通話轉接代碼：", "Не вдалося завантажити коди переадресації: ") + (e.message ?: ""), Toast.LENGTH_SHORT).show()
             }
         }
     }
