@@ -73,6 +73,18 @@ object PresupuestoApi {
         val message: String?
     )
 
+    data class ArchiveDocument(val type: String, val fileName: String)
+
+    data class ArchiveItem(
+        val id: String,
+        val fileName: String,
+        val customerName: String,
+        val serviceName: String,
+        val amount: Double,
+        val currency: String,
+        val documents: List<ArchiveDocument> = emptyList()
+    )
+
     class HttpException(val code: Int, message: String) : IOException(message)
 
     private val gson = Gson()
@@ -101,15 +113,17 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
         }
     }
 
-    /**
-     * The shared WebService has no Presupuesto/Prices endpoint. Match iOS:
-     * show the server-confirmed amount after CreatePaymentIntent returns it.
-     * The package screen already falls back to "Precio final en Stripe".
+    /** Fetches the authenticated provider's server-calculated package prices.
+     * The document country is intentionally not used for billing prices.
      */
-    @Suppress("UNUSED_PARAMETER")
     suspend fun fetchPrices(context: Context, country: String): Prices =
         withContext(Dispatchers.IO) {
-            Prices(inicio = null, completo = null)
+            val json = post(context, "Presupuesto/Prices",
+                mapOf("country" to country, "countryCode" to countryCode(country)))
+            Prices(
+                inicio = priceInfo(json.obj("inicio")),
+                completo = priceInfo(json.obj("completo"))
+            )
         }
 
     suspend fun createPaymentIntent(
@@ -228,6 +242,125 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
         else -> ""
     }
 
+    /** Archives the paid quote in the authenticated provider's SharePoint folder. */
+    suspend fun archive(
+        context: Context,
+        paymentIntentId: String,
+        packageName: String,
+        document: Map<String, Any?>
+    ): ArchiveItem = withContext(Dispatchers.IO) {
+        val country = document["country"]?.toString().orEmpty()
+        val code = countryCode(country)
+        val json = post(context, "Presupuesto/Archive", mapOf(
+            "paymentIntentId" to paymentIntentId,
+            "documentNumber" to document["docNumber"],
+            "customerName" to document["client"],
+            "customerEmail" to document["emailClient"],
+            "serviceName" to document["trade"],
+            "address" to document["address"],
+            "providerName" to document["company"],
+            "description" to "",
+            "amount" to ((document["total"] as? Number)?.toDouble() ?: 0.0),
+            "currency" to currencyForCountry(code),
+            "date" to document["date"],
+            "country" to country,
+            "countryCode" to code,
+            "countryLaw" to document["countryLaw"],
+            "countryDescription" to document["countryDescription"],
+            "taxId" to document["taxId"],
+            "providerPhone" to document["whatsapp"],
+            "providerEmail" to document["emailCompany"],
+            "installationDate" to document["installDate"],
+            "paymentMethod" to document["paymentMethod"],
+            "packageName" to packageName.uppercase(Locale.ROOT),
+            "labor" to document["labor"],
+            "materials" to document["materials"],
+            "discount" to document["discount"],
+            "services" to document["services"]
+        ))
+        ArchiveItem(
+            id = json.str("id") ?: throw IOException("El servidor no devolvió el identificador del archivo."),
+            fileName = json.str("fileName") ?: "Presupuesto.pdf",
+            customerName = json.str("customerName") ?: "",
+            serviceName = json.str("serviceName") ?: "",
+            amount = json.long("amount")?.toDouble() ?: 0.0,
+            currency = json.str("currency") ?: currencyForCountry(code),
+            documents = archiveDocuments(json)
+        )
+    }
+
+    suspend fun allQuotes(context: Context): List<ArchiveItem> = withContext(Dispatchers.IO) {
+        val json = getJson(context, "Presupuesto/AllQuotes")
+        val array = json.array("documents") ?: return@withContext emptyList()
+        array.mapNotNull { element ->
+            if (!element.isJsonObject) return@mapNotNull null
+            val item = element.asJsonObject
+            ArchiveItem(
+                id = item.str("id") ?: return@mapNotNull null,
+                fileName = item.str("fileName") ?: "Presupuesto.pdf",
+                customerName = item.str("customerName") ?: "",
+                serviceName = item.str("serviceName") ?: "",
+                amount = item.long("amount")?.toDouble() ?: 0.0,
+                currency = item.str("currency") ?: "",
+                documents = archiveDocuments(item)
+            )
+        }
+    }
+
+    suspend fun downloadQuote(context: Context, id: String, documentType: String = "presupuesto"): java.io.File =
+        withContext(Dispatchers.IO) {
+            val url = BuildConfig.BASE_URL.trimEnd('/') + "/Presupuesto/Download/" + id +
+                "?documentType=" + java.net.URLEncoder.encode(documentType, "UTF-8")
+            val builder = Request.Builder().url(url).get()
+                .header("Accept", "application/pdf")
+                .header("Api-Key", APP_API_KEY)
+            loginToken(context)?.let { builder.header("Authorization", "Bearer $it") }
+            httpClient.newCall(builder.build()).execute().use { response ->
+                if (!response.isSuccessful) throw HttpException(response.code, "No se pudo descargar el documento.")
+                val file = java.io.File(context.cacheDir, "Presupuesto-$id-$documentType.pdf")
+                response.body?.byteStream()?.use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                } ?: throw IOException("El servidor devolvió un documento vacío.")
+                file
+            }
+        }
+
+    // Each COMPLETO entitlement is represented by three separately downloadable PDFs.
+    private fun archiveDocuments(json: JsonObject): List<ArchiveDocument> =
+        json.array("documents")?.mapNotNull { element ->
+            if (!element.isJsonObject) return@mapNotNull null
+            val item = element.asJsonObject
+            ArchiveDocument(
+                type = item.str("type") ?: "presupuesto",
+                fileName = item.str("fileName") ?: "Presupuesto.pdf"
+            )
+        } ?: emptyList()
+
+    private fun currencyForCountry(code: String): String = when (code) {
+        "BR" -> "BRL"
+        "CL" -> "CLP"
+        "CO" -> "COP"
+        "PE" -> "PEN"
+        "UY" -> "UYU"
+        else -> "USD"
+    }
+
+    private fun getJson(context: Context, path: String): JsonObject {
+        val base = BuildConfig.BASE_URL.trimEnd('/') + "/"
+        val builder = Request.Builder().url(base + path).get()
+            .header("Accept", "application/json")
+            .header("Api-Key", APP_API_KEY)
+        loginToken(context)?.let { builder.header("Authorization", "Bearer $it") }
+        httpClient.newCall(builder.build()).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            val json = try { if (text.isBlank()) JsonObject() else JsonParser.parseString(text).asJsonObject }
+                catch (_: Exception) { JsonObject() }
+            if (!response.isSuccessful) throw HttpException(response.code,
+                json.str("message") ?: "No se pudo cargar el archivo de presupuestos.")
+            return json.obj("data") ?: json
+        }
+    }
+
     /** Best-effort cancel of an unpaid intent when PaymentSheet is abandoned. */
     suspend fun cancelPayment(context: Context, paymentIntentId: String) {
         withContext(Dispatchers.IO) {
@@ -239,6 +372,9 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
             }
         }
     }
+
+    private fun JsonObject.array(name: String) =
+        entry(name)?.takeIf { it.isJsonArray }?.asJsonArray
 
     private fun priceInfo(json: JsonObject?): PriceInfo? {
         if (json == null) return null
