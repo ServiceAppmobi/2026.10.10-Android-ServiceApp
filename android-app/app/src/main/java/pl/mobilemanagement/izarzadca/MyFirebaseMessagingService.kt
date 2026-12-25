@@ -21,6 +21,11 @@ import java.util.Locale
  */
 class MyFirebaseMessagingService : FirebaseMessagingService() {
 
+    private fun notificationTextWithoutBrand(value: String): String =
+        value.replace(Regex("(?i)\\bServiceApp\\b"), "")
+            .replace(Regex("\\s{2,}"), " ")
+            .trim { it.isWhitespace() || it in "•·—–:-|" }
+
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
 
@@ -66,9 +71,9 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         val channelId = channelFor(type)
         val notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentTitle(notificationTextWithoutBrand(title))
+            .setContentText(notificationTextWithoutBrand(body))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(notificationTextWithoutBrand(body)))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setContentIntent(pendingIntent)
