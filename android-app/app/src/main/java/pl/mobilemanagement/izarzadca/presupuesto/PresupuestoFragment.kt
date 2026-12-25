@@ -598,7 +598,7 @@ class PresupuestoFragment : Fragment() {
         ))
         container.addView(payCard)
 
-        container.addView(outlineButton("Atrás", enabled = !isPaying) { go(2) })
+        container.addView(outlineButton("Atrás", enabled = !isPaying && pendingPaymentIntentId == null) { go(2) })
         val preparedMatches = preparedPaymentIntent != null &&
             preparedForPackage == pkg &&
             preparedEmailCompany == emailCompany.trim() &&
