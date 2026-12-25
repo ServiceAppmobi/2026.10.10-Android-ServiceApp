@@ -400,4 +400,5 @@
         <string name="notification_channel_enquiries">ServiceApp — Demandes</string>
         <string name="notification_channel_promotions">ServiceApp — Promotions</string>
         <string name="notification_channel_receptionist">ServiceApp — Réceptionniste IA</string>
+    <string name="quotes_tax_exclusive">Les prix excluent la TVA, les taxes de vente ou la GST. Les taxes applicables sont ajoutées séparément.</string>
 </resources>
