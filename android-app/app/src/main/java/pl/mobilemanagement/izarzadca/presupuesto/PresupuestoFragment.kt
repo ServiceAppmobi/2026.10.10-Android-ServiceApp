@@ -935,11 +935,11 @@ class PresupuestoFragment : Fragment() {
             return
         }
         AlertDialog.Builder(requireContext())
-            .setTitle("Presupuestos guardados en este dispositivo")
+            .setTitle(PresupuestoStrings.tr("Presupuestos guardados en este dispositivo"))
             .setItems(files.map { PresupuestoPdfArchive.displayName(it) }.toTypedArray()) { _, index ->
                 openPdf(files[index])
             }
-            .setNegativeButton("Cerrar", null)
+            .setNegativeButton(PresupuestoStrings.tr("Cerrar"), null)
             .show()
     }
 
