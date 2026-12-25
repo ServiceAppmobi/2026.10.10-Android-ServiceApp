@@ -545,9 +545,10 @@ class PresupuestoFragment : Fragment() {
             listOf(
                 "Paquete Completo, 3 documentos", "Los 18 oficios",
                 "Ejemplos completados", "Guardar documentos",
-                "Países: AR BR BO CL CO PE EC PY UY VE GY SR"
+                "35 países de América"
             )
         ))
+        container.addView(label(getString(R.string.quotes_tax_exclusive), 11f, color = MUTED))
         container.addView(outlineButton("Atrás") { go(1) })
         container.addView(primaryButton("Continuar", enabled = chosenPackage != null) {
             if (chosenPackage != null) go(3)
