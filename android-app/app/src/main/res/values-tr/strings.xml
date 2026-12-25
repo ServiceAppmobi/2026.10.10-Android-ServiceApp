@@ -397,4 +397,5 @@
 
     <string name="principal">Müdür</string>
     <string name="quotes_tax_exclusive">Paket fiyatlarına KDV, satış vergisi veya GST dahil değildir. Uygulanan vergiler ayrıca eklenir.</string>
+    <string name="presupuesto_title">Teklifler ve fiyat teklifleri</string>
 </resources>
