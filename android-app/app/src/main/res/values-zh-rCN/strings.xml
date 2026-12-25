@@ -396,4 +396,5 @@
 
     <string name="principal">主要的</string>
     <string name="quotes_tax_exclusive">套餐价格不含增值税、销售税或GST。适用税费将另行添加。</string>
+    <string name="presupuesto_title">服务报价</string>
 </resources>
