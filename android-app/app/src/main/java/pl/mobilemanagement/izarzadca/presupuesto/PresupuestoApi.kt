@@ -111,9 +111,7 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
         }
     }
 
-    /** Fetches the authenticated provider's server-calculated package prices.
-     * The document country is intentionally not used for billing prices.
-     */
+    /** Fetches server-calculated package prices for the selected document country. */
     suspend fun fetchPrices(context: Context, country: String): Prices =
         withContext(Dispatchers.IO) {
             val json = post(context, "Presupuesto/Prices",
