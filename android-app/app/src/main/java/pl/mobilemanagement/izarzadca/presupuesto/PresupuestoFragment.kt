@@ -686,37 +686,37 @@ class PresupuestoFragment : Fragment() {
         // confirm only — never charge the card a second time.
         pendingPaymentIntentId?.let { confirmWithBackend(it, pkg); return }
 
-        val intent = preparedPaymentIntent
-        val matches = intent != null && preparedForPackage == pkg &&
+        val readyIntent = preparedPaymentIntent
+        val matches = readyIntent != null && preparedForPackage == pkg &&
             preparedEmailCompany == emailCompany.trim() &&
             preparedEmailClient == emailClient.trim()
-        if (!matches) {
+        if (!matches || readyIntent == null) {
             preparePaymentIntentForDisplay()
             toast("The server price is being refreshed. Review it, then tap Pay again.")
             return
         }
 
         isPaying = true
-        paidPrice = intent!!.price
-        createdPaymentIntentId = intent.paymentIntentId
+        paidPrice = readyIntent.price
+        createdPaymentIntentId = readyIntent.paymentIntentId
         rebuild()
         try {
-            intent.publishableKey?.takeIf { it.isNotBlank() }?.let { key ->
+            readyIntent.publishableKey?.takeIf { it.isNotBlank() }?.let { key ->
                 PaymentConfiguration.init(requireContext(), key)
             }
             val configuration = if (
-                !intent.customerId.isNullOrBlank() && !intent.ephemeralKeySecret.isNullOrBlank()
+                !readyIntent.customerId.isNullOrBlank() && !readyIntent.ephemeralKeySecret.isNullOrBlank()
             ) {
                 PaymentSheet.Configuration(
                     "ServiceApp",
                     PaymentSheet.CustomerConfiguration(
-                        intent.customerId, intent.ephemeralKeySecret
+                        readyIntent.customerId, readyIntent.ephemeralKeySecret
                     )
                 )
             } else {
                 PaymentSheet.Configuration("ServiceApp")
             }
-            paymentSheet.presentWithPaymentIntent(intent.clientSecret, configuration)
+            paymentSheet.presentWithPaymentIntent(readyIntent.clientSecret, configuration)
         } catch (e: Exception) {
             Timber.w(e, "Presupuesto PaymentSheet presentation failed")
             isPaying = false
@@ -742,6 +742,9 @@ class PresupuestoFragment : Fragment() {
             }
             is PaymentSheetResult.Failed -> {
                 Timber.w(result.error, "Presupuesto PaymentSheet failed")
+                createdPaymentIntentId?.let { id ->
+                    scope?.launch { PresupuestoApi.cancelPayment(requireContext(), id) }
+                }
                 createdPaymentIntentId = null
                 preparedPaymentIntent = null
                 preparedForPackage = null
