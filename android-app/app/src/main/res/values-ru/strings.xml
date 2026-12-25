@@ -395,4 +395,5 @@
     <string name="service_summary">Сводка по сервису</string>
 
     <string name="principal">Главный</string>
+    <string name="quotes_tax_exclusive">Цены не включают НДС, налог с продаж или GST. Применимые налоги добавляются отдельно.</string>
 </resources>
