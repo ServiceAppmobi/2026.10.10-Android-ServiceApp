@@ -954,13 +954,13 @@ class ReceptionistTabFragment : TabFragment() {
             try {
                 val plans = ReceptionistApi.listPlans(ctx).sortedBy { it.minutes }
                 if (plans.isEmpty()) {
-                    Toast.makeText(ctx, "Brak dostępnych pakietów PIX dla tego kraju.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, ReceptionistStrings.text("No PIX packages available for this country."), Toast.LENGTH_LONG).show()
                     return@launch
                 }
                 var selected = 0
                 val labels = plans.map { "${it.name} — ${it.minutes} min" }.toTypedArray()
                 AlertDialog.Builder(ctx)
-                    .setTitle("Wybierz pakiet do płatności PIX")
+                    .setTitle(ReceptionistStrings.text("Choose a PIX payment plan"))
                     .setSingleChoiceItems(labels, selected) { _, which -> selected = which }
                     .setPositiveButton("Kontynuuj") { _, _ ->
                         plans.getOrNull(selected)?.let { showPixPaymentForm(it) }
@@ -968,7 +968,7 @@ class ReceptionistTabFragment : TabFragment() {
                     .setNegativeButton("Anuluj", null)
                     .show()
             } catch (e: Exception) {
-                Toast.makeText(ctx, "Nie udało się pobrać pakietów: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Could not load subscription plans: ") + e.message, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1056,7 +1056,7 @@ class ReceptionistTabFragment : TabFragment() {
                 }
                 builder.show()
             } catch (e: Exception) {
-                Toast.makeText(ctx, "Błąd pobierania planów: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Could not load subscription plans: ") + e.message, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -1077,7 +1077,7 @@ class ReceptionistTabFragment : TabFragment() {
                         Toast.makeText(ctx, ReceptionistStrings.text("Subscription activated."), Toast.LENGTH_LONG).show()
                         loadRealData()
                     } else {
-                        Toast.makeText(ctx, "Status subskrypcji: ${verified.status}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, ReceptionistStrings.text("Subscription status: ") + verified.status, Toast.LENGTH_LONG).show()
                     }
                     return@launch
                 }
@@ -1380,7 +1380,7 @@ class ReceptionistTabFragment : TabFragment() {
             demoPlayingScenario = scenario
         } catch (e: Exception) {
             demoPlayingScenario = null
-            Toast.makeText(ctx, "Demo: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, ReceptionistStrings.text("Demo: ") + e.message, Toast.LENGTH_LONG).show()
         }
         rebuild()
     }
