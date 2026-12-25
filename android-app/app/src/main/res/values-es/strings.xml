@@ -395,7 +395,7 @@
     <string name="service_summary">Resumen del servicio</string>
 
     <string name="principal">Principal</string>
-    <string name="presupuesto_title">Presupuesto</string>
+    <string name="presupuesto_title">Ofertas y presupuestos</string>
     <string name="credit_card_secure_description">Los datos de tu tarjeta se introducen de forma segura a través de Stripe. ServiceApp no recibe ni almacena el número ni el código de seguridad.</string>
     <string name="credit_card_secure_button">Añadir tarjeta de forma segura</string>
     <string name="credit_card_added_successfully">Tarjeta añadida correctamente</string>
@@ -410,4 +410,5 @@
         <string name="notification_channel_enquiries">ServiceApp — Consultas</string>
         <string name="notification_channel_promotions">ServiceApp — Promociones</string>
         <string name="notification_channel_receptionist">ServiceApp — Recepcionista IA</string>
+    <string name="quotes_tax_exclusive">Los precios no incluyen IVA ni impuestos sobre ventas o GST. Los impuestos aplicables se añaden por separado.</string>
 </resources>
