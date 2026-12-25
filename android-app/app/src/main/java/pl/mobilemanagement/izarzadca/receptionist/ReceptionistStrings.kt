@@ -36,7 +36,10 @@ object ReceptionistStrings {
         en: String, pl: String, pt: String, es: String, de: String = en, fr: String = en,
         nl: String = en, it: String = en, ru: String = en, trText: String = en,
         ja: String = en, zhHans: String = en, zhHant: String = en, uk: String = en
-    ): String {\n        val current = lang()\n        supplemental[en]?.get(current)?.let { return it }\n        return when (current) {
+    ): String {
+        val current = lang()
+        supplemental[en]?.get(current)?.let { return it }
+        return when (current) {
         "pl" -> pl
         "pt" -> pt
         "es" -> es
