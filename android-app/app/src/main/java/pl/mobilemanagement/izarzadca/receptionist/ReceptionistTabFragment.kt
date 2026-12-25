@@ -530,58 +530,189 @@ class ReceptionistTabFragment : TabFragment() {
         val ctx = context ?: return
         val message = ReceptionistStrings.tr(
             """
-            1. Choose a call mode: I answer sends calls to your phone; Auto lets AI answer after the ring delay; Auto-Calendar lets AI book visits on your schedule and requires a paid plan.
+            1. Choose a mode: Manual sends calls to your phone. Auto answers after the ring delay. Auto-Calendar also books visits and requires a paid plan.
 
-            2. Configure the receptionist: select a Gemini voice and preview it, set the greeting, business services, prices, working hours and supported languages, then enter the transfer phone number.
+            2. Set your greeting, services, prices, working hours, supported languages and forwarding number in Settings.
 
-            3. Activate call forwarding: open Forwarding Codes, choose unanswered calls or all calls, dial the carrier code from your phone, then call your business number from another phone and use Verify Forwarding. Disable Forwarding shows the carrier deactivation code.
+            3. Enable carrier forwarding with the code shown, then call your business number from another phone. Use Verify to confirm; Disable shows the carrier deactivation code.
 
-            4. Calendar and notifications: connect Google Calendar for server-side bookings. Device calendar sync copies confirmed bookings to this phone. SMS confirmations, WhatsApp summaries and push alerts are controlled in Settings.
+            4. Connect Google Calendar for server bookings. Device calendar sync copies confirmed visits to this phone. Configure SMS, WhatsApp and push notifications in Settings.
 
-            5. Plans: card subscriptions use Stripe. PIX in Brazil is a one-time payment with manual renewal. Auto and Auto-Calendar require an active paid plan.
+            5. Card plans renew monthly through Stripe. PIX in Brazil is a one-time payment for one month and must be renewed manually.
 
-            Recent calls include caller details, summaries, transcripts and recordings when provided by the service. Open a call to play its recording or change its status.
+            Recent calls show caller details, summaries, transcripts and recordings when available.
             """.trimIndent(),
             """
-            1. Wybierz tryb: Odbieram sam przekazuje połączenia na Twój telefon; Automat pozwala AI odbierać po ustawionym opóźnieniu; Auto-Kalendarz pozwala AI rezerwować wizyty według grafiku i wymaga płatnego pakietu.
+            1. Wybierz tryb: Ręczny kieruje połączenia na Twój telefon. Automat odbiera po ustawionym czasie dzwonienia. Auto-Kalendarz dodatkowo rezerwuje wizyty i wymaga płatnego pakietu.
 
-            2. Skonfiguruj recepcjonistkę: wybierz i odsłuchaj głos Gemini, ustaw powitanie, usługi, ceny, godziny pracy i języki, a następnie podaj numer do przekierowania.
+            2. W Ustawieniach określ powitanie, usługi, ceny, godziny pracy, obsługiwane języki i numer do przekierowania.
 
-            3. Włącz przekierowanie: otwórz Kody przekierowania, wybierz brak odpowiedzi lub wszystkie połączenia, wybierz kod operatora na swoim telefonie, a potem zadzwoń na numer firmowy z innego telefonu i użyj opcji Sprawdź przekierowanie. Opcja Wyłącz przekierowanie pokazuje kod dezaktywacji.
+            3. Włącz przekierowanie u operatora za pomocą wyświetlonego kodu, a następnie zadzwoń na numer firmy z innego telefonu. Użyj opcji Sprawdź, aby potwierdzić; Wyłącz pokazuje kod dezaktywacji.
 
-            4. Kalendarz i powiadomienia: połącz Google Calendar dla rezerwacji serwerowych. Synchronizacja kalendarza telefonu kopiuje potwierdzone wizyty do tego urządzenia. Potwierdzenia SMS, podsumowania WhatsApp i powiadomienia push ustawisz w Ustawieniach.
+            4. Połącz Google Calendar, aby zapisywać rezerwacje na serwerze. Synchronizacja kalendarza telefonu kopiuje potwierdzone wizyty na to urządzenie. SMS, WhatsApp i powiadomienia push ustawisz w Ustawieniach.
 
-            5. Pakiety: subskrypcje kartą obsługuje Stripe. PIX w Brazylii jest płatnością jednorazową z ręcznym odnowieniem. Tryby Automat i Auto-Kalendarz wymagają aktywnego płatnego pakietu.
+            5. Płatności kartą przez Stripe odnawiają się co miesiąc. PIX w Brazylii to jednorazowa płatność za miesiąc, którą trzeba odnowić ręcznie.
 
-            Ostatnie połączenia zawierają dane klienta, podsumowania, transkrypcje i nagrania, jeśli usługa je udostępnia. Otwórz połączenie, aby odtworzyć nagranie lub zmienić status.
+            Ostatnie połączenia pokazują dane dzwoniącego, podsumowania, transkrypcje i nagrania, jeśli są dostępne.
             """.trimIndent(),
             """
-            1. Escolha o modo: Eu atendo encaminha as chamadas para seu telefone; Automático permite que a IA atenda após o atraso; Auto-Agenda permite reservas conforme o horário e exige plano pago.
+            1. Escolha um modo: Manual encaminha as chamadas para o seu telefone. Automático atende após o tempo de toque. Auto-Agenda também marca visitas e exige um plano pago.
 
-            2. Configure a recepcionista: escolha e ouça a voz Gemini, configure saudação, serviços, preços, horário, idiomas e telefone de transferência.
+            2. Nas Definições, configure a saudação, os serviços, os preços, o horário de funcionamento, os idiomas e o número de reencaminhamento.
 
-            3. Ative o encaminhamento: abra os códigos, escolha chamadas não atendidas ou todas as chamadas, disque o código da operadora e teste ligando de outro telefone. A opção Desativar mostra o código de cancelamento.
+            3. Ative o reencaminhamento na operadora com o código apresentado e ligue para o número da empresa a partir de outro telefone. Use Verificar para confirmar; Desativar mostra o código de cancelamento.
 
-            4. Calendário e notificações: conecte o Google Calendar para reservas no servidor. A sincronização do dispositivo copia reservas confirmadas para este telefone. SMS, WhatsApp e notificações push são controlados nas Configurações.
+            4. Ligue o Google Calendar para reservas no servidor. A sincronização do calendário do dispositivo copia as visitas confirmadas para este telefone. Configure SMS, WhatsApp e notificações push nas Definições.
 
-            5. Planos: cartões usam Stripe. PIX no Brasil é pagamento único com renovação manual. Automático e Auto-Agenda exigem plano pago ativo.
+            5. Os pagamentos com cartão via Stripe renovam mensalmente. O PIX no Brasil é um pagamento único de um mês e tem de ser renovado manualmente.
 
-            As chamadas recentes mostram dados, resumos, transcrições e gravações quando disponíveis. Abra uma chamada para reproduzir a gravação ou alterar o status.
+            As chamadas recentes mostram os dados do autor da chamada, resumos, transcrições e gravações quando disponíveis.
             """.trimIndent(),
             """
-            1. Elige el modo: Atiendo yo envía las llamadas a tu teléfono; Automático permite que la IA responda tras el retraso; Auto-Agenda permite reservar según el horario y requiere un plan de pago.
+            1. Elige un modo: Manual envía las llamadas a tu teléfono. Automático responde tras el tiempo de espera. Auto-Agenda también reserva visitas y requiere un plan de pago.
 
-            2. Configura la recepcionista: elige y escucha la voz Gemini, configura saludo, servicios, precios, horario, idiomas y teléfono de transferencia.
+            2. En Ajustes, configura el saludo, los servicios, los precios, el horario, los idiomas y el número de desvío.
 
-            3. Activa el desvío: abre los códigos, elige llamadas sin respuesta o todas las llamadas, marca el código del operador y prueba llamando desde otro teléfono. Desactivar muestra el código de cancelación.
+            3. Activa el desvío con el código de tu operador y llama a tu número de empresa desde otro teléfono. Usa Verificar para confirmar; Desactivar muestra el código para cancelar el desvío.
 
-            4. Calendario y notificaciones: conecta Google Calendar para reservas en el servidor. La sincronización del dispositivo copia las reservas confirmadas a este teléfono. SMS, WhatsApp y notificaciones push se controlan en Ajustes.
+            4. Conecta Google Calendar para las reservas en el servidor. La sincronización del calendario del dispositivo copia las visitas confirmadas a este teléfono. Configura SMS, WhatsApp y notificaciones push en Ajustes.
 
-            5. Planes: las tarjetas usan Stripe. PIX en Brasil es un pago único con renovación manual. Automático y Auto-Agenda requieren un plan de pago activo.
+            Los pagos con tarjeta mediante Stripe se renuevan cada mes. PIX en Brasil es un pago único de un mes y debe renovarse manualmente.
 
-            Las llamadas recientes muestran datos, resúmenes, transcripciones y grabaciones cuando están disponibles. Abre una llamada para reproducirla o cambiar su estado.
+            Las llamadas recientes muestran los datos del interlocutor, resúmenes, transcripciones y grabaciones cuando están disponibles.
+            """.trimIndent(),
+            """
+            1. Wählen Sie einen Modus: Manuell leitet Anrufe an Ihr Telefon weiter. Automatisch nimmt Anrufe nach der Klingelverzögerung an. Auto-Kalender bucht zusätzlich Termine und erfordert einen kostenpflichtigen Tarif.
+
+            2. Legen Sie in den Einstellungen Begrüßung, Leistungen, Preise, Arbeitszeiten, unterstützte Sprachen und Weiterleitungsnummer fest.
+
+            3. Aktivieren Sie die Rufumleitung mit dem angezeigten Netzcode und rufen Sie Ihre Geschäftsnummer von einem anderen Telefon aus an. Mit „Prüfen“ bestätigen Sie die Weiterleitung; „Deaktivieren“ zeigt den Abschaltcode.
+
+            4. Verbinden Sie Google Kalender für serverseitige Buchungen. Die Gerätesynchronisierung kopiert bestätigte Termine auf dieses Telefon. SMS, WhatsApp und Push-Mitteilungen konfigurieren Sie in den Einstellungen.
+
+            Kartenzahlungen über Stripe verlängern sich monatlich. PIX in Brasilien ist eine einmalige Zahlung für einen Monat und muss manuell erneuert werden.
+
+            Unter „Letzte Anrufe“ finden Sie Anruferdaten, Zusammenfassungen, Transkripte und verfügbare Aufzeichnungen.
+            """.trimIndent(),
+            """
+            1. Choisissez un mode : Manuel transfère les appels vers votre téléphone. Automatique répond après le délai de sonnerie. Auto-Calendrier réserve aussi les rendez-vous et nécessite un forfait payant.
+
+            2. Dans les paramètres, définissez le message d’accueil, les services, les tarifs, les horaires, les langues prises en charge et le numéro de renvoi.
+
+            3. Activez le renvoi auprès de votre opérateur avec le code affiché, puis appelez votre numéro professionnel depuis un autre téléphone. Utilisez Vérifier pour confirmer ; Désactiver affiche le code de désactivation.
+
+            4. Connectez Google Agenda pour les réservations sur le serveur. La synchronisation du calendrier de l’appareil copie les rendez-vous confirmés sur ce téléphone. Configurez les SMS, WhatsApp et notifications push dans les paramètres.
+
+            Les paiements par carte via Stripe sont renouvelés chaque mois. PIX au Brésil est un paiement unique pour un mois, à renouveler manuellement.
+
+            Les appels récents affichent les coordonnées de l’appelant, les résumés, les transcriptions et les enregistrements disponibles.
+            """.trimIndent(),
+            """
+            1. Kies een modus: Handmatig stuurt gesprekken door naar uw telefoon. Automatisch neemt op na de ingestelde belvertraging. Auto-agenda boekt ook afspraken en vereist een betaald abonnement.
+
+            2. Stel in Instellingen de begroeting, diensten, prijzen, werktijden, ondersteunde talen en het doorschakelnummer in.
+
+            3. Schakel doorschakelen bij uw provider in met de getoonde code en bel uw bedrijfsnummer vanaf een andere telefoon. Gebruik Controleren om te bevestigen; Uitschakelen toont de deactivatiecode.
+
+            4. Koppel Google Agenda voor boekingen op de server. Synchronisatie met de telefo agenda kopieert bevestigde afspraken naar dit toestel. Stel SMS, WhatsApp en pushmeldingen in via Instellingen.
+
+            Kaartbetalingen via Stripe worden maandelijks verlengd. PIX in Brazilië is een eenmalige betaling voor één maand en moet handmatig worden vernieuwd.
+
+            Recente gesprekken tonen bellergegevens, samenvattingen, transcripties en beschikbare opnamen.
+            """.trimIndent(),
+            """
+            1. Scegli una modalità: Manuale inoltra le chiamate al tuo telefono. Automatico risponde dopo il ritardo impostato. Auto-Calendario prenota anche gli appuntamenti e richiede un piano a pagamento.
+
+            2. Nelle Impostazioni configura il saluto, i servizi, i prezzi, gli orari di lavoro, le lingue supportate e il numero di inoltro.
+
+            3. Attiva l’inoltro con il codice mostrato dal tuo operatore, quindi chiama il numero aziendale da un altro telefono. Usa Verifica per confermare; Disattiva mostra il codice di disattivazione.
+
+            4. Collega Google Calendar per le prenotazioni sul server. La sincronizzazione del calendario del telefono copia gli appuntamenti confermati su questo dispositivo. Configura SMS, WhatsApp e notifiche push nelle Impostazioni.
+
+            I pagamenti con carta tramite Stripe si rinnovano ogni mese. PIX in Brasile è un pagamento singolo per un mese e deve essere rinnovato manualmente.
+
+            Le chiamate recenti mostrano i dati del chiamante, riepiloghi, trascrizioni e registrazioni disponibili.
+            """.trimIndent(),
+            """
+            1. Выберите режим: «Вручную» направляет звонки на ваш телефон. «Авто» отвечает после заданной задержки. «Авто-календарь» также записывает клиентов на приём и требует платный тариф.
+
+            2. В настройках задайте приветствие, услуги, цены, часы работы, поддерживаемые языки и номер переадресации.
+
+            3. Включите переадресацию кодом оператора, затем позвоните на рабочий номер с другого телефона. Нажмите «Проверить» для подтверждения; «Отключить» показывает код деактивации.
+
+            4. Подключите Google Calendar для серверных записей. Синхронизация календаря устройства копирует подтверждённые встречи на этот телефон. Настройте SMS, WhatsApp и push-уведомления в настройках.
+
+            Оплата картой через Stripe продлевается ежемесячно. PIX в Бразилии — разовый платёж за один месяц с ручным продлением.
+
+            В последних звонках доступны данные звонящего, сводки, расшифровки и записи, если они предоставлены.
+            """.trimIndent(),
+            """
+            1. Bir mod seçin: Manuel, aramaları telefonunuza yönlendirir. Otomatik, zil gecikmesinden sonra yanıtlar. Otomatik Takvim ayrıca randevu oluşturur ve ücretli plan gerektirir.
+
+            2. Ayarlarda karşılama mesajını, hizmetleri, fiyatları, çalışma saatlerini, desteklenen dilleri ve yönlendirme numarasını belirleyin.
+
+            3. Gösterilen operatör koduyla çağrı yönlendirmeyi etkinleştirin ve başka bir telefondan işletme numaranızı arayın. Onaylamak için Doğrula'yı kullanın; Kapat seçeneği devre dışı bırakma kodunu gösterir.
+
+            4. Sunucu rezervasyonları için Google Takvim'i bağlayın. Telefon takvimi eşitlemesi onaylanan randevuları bu cihaza kopyalar. SMS, WhatsApp ve anlık bildirimleri Ayarlardan yapılandırın.
+
+            Stripe kart ödemeleri her ay yenilenir. Brezilya'da PIX, manuel yenileme gerektiren tek seferlik bir aylık ödemedir.
+
+            Son aramalar, arayan bilgilerini, özetleri, dökümleri ve mevcut kayıtları gösterir.
+            """.trimIndent(),
+            """
+            1. モードを選択します。手動では通話を自分の電話に転送します。自動では呼び出し遅延後にAIが応答します。自動カレンダーは予約も行い、有料プランが必要です。
+
+            2. 設定で、挨拶、サービス、料金、営業時間、対応言語、転送先番号を設定します。
+
+            3. 表示された通信事業者コードで転送を有効にし、別の電話から会社の番号に発信します。「確認」で転送を検証できます。「無効化」には解除コードが表示されます。
+
+            4. サーバー予約にはGoogleカレンダーを接続します。端末カレンダー同期では、確定した予約がこの電話にコピーされます。SMS、WhatsApp、プッシュ通知は設定で構成します。
+
+            Stripeのカード決済は毎月自動更新されます。ブラジルのPIXは1か月分の一回払いで、更新は手動です。
+
+            最近の通話では、発信者情報、要約、文字起こし、利用可能な録音を確認できます。
+            """.trimIndent(),
+            """
+            1. 选择一种模式：手动模式会将来电转接到您的手机；自动模式会在响铃延迟后由 AI 接听；自动日历模式还会预约服务，需要付费套餐。
+
+            2. 在设置中配置问候语、服务项目、价格、工作时间、支持的语言和转接号码。
+
+            3. 使用显示的运营商代码启用呼叫转接，然后用另一部手机拨打您的公司号码。点击“验证”确认转接；“关闭”会显示停用代码。
+
+            4. 连接 Google 日历以使用服务器预约。设备日历同步会将已确认的预约复制到此手机。可在设置中配置短信、WhatsApp 和推送通知。
+
+            Stripe 银行卡订阅按月续费。巴西 PIX 是支付一个月费用的一次性付款，需要手动续订。
+
+            最近通话会显示来电者信息、摘要、转录文本以及可用的录音。
+            """.trimIndent(),
+            """
+            1. 選擇一種模式：手動模式會將來電轉接到您的手機；自動模式會在響鈴延遲後由 AI 接聽；自動行事曆模式也會預約服務，需要付費方案。
+
+            2. 在設定中配置問候語、服務項目、價格、工作時間、支援語言和轉接號碼。
+
+            3. 使用顯示的電信業者代碼啟用通話轉接，然後用另一支手機撥打您的公司號碼。點選「驗證」確認轉接；「關閉」會顯示停用代碼。
+
+            4. 連結 Google 日曆以使用伺服器預約。裝置行事曆同步會將已確認的預約複製到此手機。可在設定中配置簡訊、WhatsApp 和推播通知。
+
+            Stripe 信用卡訂閱按月續訂。巴西 PIX 是支付一個月費用的一次性付款，需要手動續訂。
+
+            最近通話會顯示來電者資訊、摘要、逐字稿以及可用的錄音。
+            """.trimIndent(),
+            """
+            1. Виберіть режим: «Вручну» спрямовує дзвінки на ваш телефон. «Автоматично» відповідає після затримки дзвінка. «Автокалендар» також бронює візити й потребує платного плану.
+
+            2. У налаштуваннях задайте привітання, послуги, ціни, робочі години, підтримувані мови та номер переадресації.
+
+            3. Увімкніть переадресацію кодом оператора, а потім зателефонуйте на робочий номер з іншого телефона. Натисніть «Перевірити», щоб підтвердити; «Вимкнути» показує код деактивації.
+
+            4. Підключіть Google Calendar для серверного бронювання. Синхронізація календаря телефона копіює підтверджені візити на цей пристрій. SMS, WhatsApp і push-сповіщення налаштовуються в параметрах.
+
+            Оплата карткою через Stripe поновлюється щомісяця. PIX у Бразилії — одноразова оплата за один місяць із ручним поновленням.
+
+            Останні дзвінки містять дані абонента, підсумки, транскрипції та доступні записи.
             """.trimIndent()
         )
+
         AlertDialog.Builder(ctx)
             .setTitle(ReceptionistStrings.tr("AI Receptionist — Help", "AI Recepcjonistka — pomoc", "Recepcionista IA — ajuda", "Recepcionista IA — ayuda"))
             .setMessage(message)
