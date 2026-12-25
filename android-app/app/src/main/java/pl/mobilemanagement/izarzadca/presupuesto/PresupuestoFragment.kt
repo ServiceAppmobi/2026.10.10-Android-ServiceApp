@@ -838,17 +838,19 @@ class PresupuestoFragment : Fragment() {
 
     private fun message(channel: String, includePdf: Boolean = true): String {
         val clientName = client.ifBlank { "Mariana Lopez" }
+        val documentNames = if (chosenPackage == Package.COMPLETO)
+            "Presupuesto + Garantía + Manual de Uso" else "Presupuesto"
         return if (channel == "E-mail") {
-            "Hola $clientName,\n\nTe envío tu Presupuesto + Garantía + Manual de Uso.\n\n" +
+            "Hola $clientName,\n\nTe envío tu $documentNames.\n\n" +
                 "Empresa: $company\nOficio: $trade\nPaís: ${country.name}\n" +
                 "N° documento: $docNumber\nDirección: $address\n" +
                 "Fecha de instalación: $installDate\nTotal: $${money(total)}\n\n" +
                 "${country.law}\n\n" +
-                (if (includePdf) "Adjunto: Presupuesto + Garantía + Manual de Uso (PDF).\n\n"
+                (if (includePdf) "Adjunto: $documentNames (PDF).\n\n"
                  else "El PDF no está disponible en este momento.\n\n") +
                 "Gracias,\n$company"
         } else {
-            "Hola $clientName, te envío tu Presupuesto + Garantía + Manual de Uso. " +
+            "Hola $clientName, te envío tu $documentNames. " +
                 "Total $${money(total)}. Empresa: $company · $trade · ${country.name}. " +
                 "N° $docNumber. ${country.law}. ¡Gracias!"
         }
