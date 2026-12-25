@@ -139,7 +139,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         rebuildVoiceButtons()
         voiceCard.addView(voiceButtonsContainer)
 
-        previewBtn = makeButton("🔊 Odsłuchaj naturalny głos Gemini", "#EFF6FF", "#1D4ED8") {
+        previewBtn = makeButton(ReceptionistStrings.tr("🔊 Preview natural Gemini voice", "🔊 Odsłuchaj naturalny głos Gemini", "🔊 Pré-visualizar a voz natural Gemini", "🔊 Escuchar voz natural de Gemini", "🔊 Natürliche Gemini-Stimme anhören", "🔊 Écouter la voix naturelle Gemini", "🔊 Natuurlijke Gemini-stem beluisteren", "🔊 Ascolta la voce naturale Gemini", "🔊 Прослушать естественный голос Gemini", "🔊 Doğal Gemini sesini dinle", "🔊 Geminiの自然な音声を試聴", "🔊 试听 Gemini 自然语音", "🔊 試聽 Gemini 自然語音", "🔊 Прослухати природний голос Gemini"), "#EFF6FF", "#1D4ED8") {
             playGeminiVoicePreview()
         }
         voiceCard.addView(previewBtn)
@@ -175,7 +175,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
         pricingInput = makeInput("", 3).apply {
-            hint = "Cennik, np. Hydraulika: R$100; Elektryka: R$150"
+            hint = ReceptionistStrings.tr("Price list, e.g. Plumbing: R$100; Electrical: R$150", "Cennik, np. Hydraulika: R$100; Elektryka: R$150", "Tabela de preços, ex.: Canalização: R$100; Eletricidade: R$150", "Lista de precios, p. ej., Fontanería: R$100; Electricidad: R$150", "Preisliste, z. B. Sanitär: R$100; Elektro: R$150", "Tarifs, ex. : Plomberie : R$100 ; Électricité : R$150", "Prijslijst, bijv. Loodgieter: R$100; Elektricien: R$150", "Listino prezzi, es. Idraulica: R$100; Elettricità: R$150", "Прайс-лист, например: Сантехника — R$100; Электрика — R$150", "Fiyat listesi, ör. Tesisat: R$100; Elektrik: R$150", "料金表（例：配管 R$100、電気工事 R$150）", "价目表，例如：管道维修 R$100；电气维修 R$150", "價目表，例如：水管維修 R$100；電工服務 R$150", "Прайс-лист, наприклад: Сантехніка — R$100; Електрика — R$150")
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
         businessNameInput.isEnabled = false
@@ -709,7 +709,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
     private fun playGeminiVoicePreview() {
         previewBtn.isEnabled = false
-        previewBtn.text = "Generowanie głosu Gemini..."
+        previewBtn.text = ReceptionistStrings.tr("Generating Gemini voice…", "Generowanie głosu Gemini...", "A gerar a voz Gemini…", "Generando voz de Gemini…", "Gemini-Stimme wird erstellt…", "Génération de la voix Gemini…", "Gemini-stem wordt gegenereerd…", "Generazione della voce Gemini…", "Создание голоса Gemini…", "Gemini sesi oluşturuluyor…", "Gemini音声を生成中…", "正在生成 Gemini 语音…", "正在產生 Gemini 語音…", "Створення голосу Gemini…")
         val text = greetingInput.text.toString().trim()
             .ifBlank { ReceptionistApi.standardGreeting(this) }
         val lang = ReceptionistApi.buildConfigFromPrefs(this).voiceLanguage ?: "pt-BR"
@@ -730,7 +730,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 Toast.makeText(this@ReceptionistSettingsActivity, "Podgląd głosu: ${e.message}", Toast.LENGTH_LONG).show()
             } finally {
                 previewBtn.isEnabled = true
-                previewBtn.text = "🔊 Odsłuchaj naturalny głos Gemini"
+                previewBtn.text = ReceptionistStrings.tr("🔊 Preview natural Gemini voice", "🔊 Odsłuchaj naturalny głos Gemini", "🔊 Pré-visualizar a voz natural Gemini", "🔊 Escuchar voz natural de Gemini", "🔊 Natürliche Gemini-Stimme anhören", "🔊 Écouter la voix naturelle Gemini", "🔊 Natuurlijke Gemini-stem beluisteren", "🔊 Ascolta la voce naturale Gemini", "🔊 Прослушать естественный голос Gemini", "🔊 Doğal Gemini sesini dinle", "🔊 Geminiの自然な音声を試聴", "🔊 试听 Gemini 自然语音", "🔊 試聽 Gemini 自然語音", "🔊 Прослухати природний голос Gemini")
             }
         }
     }
