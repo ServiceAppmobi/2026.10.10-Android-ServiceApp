@@ -327,4 +327,5 @@
     <string name="notifications_load_error">Unable to load notifications.</string>
     <string name="notifications_read_error">Unable to update notification.</string>
     <string name="quotes_tax_exclusive">Package prices exclude VAT, sales tax or GST. Applicable taxes are added separately.</string>
+    <string name="presupuesto_title">Offers &amp; Quotes</string>
 </resources>
