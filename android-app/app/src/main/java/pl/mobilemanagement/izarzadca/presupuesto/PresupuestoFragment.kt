@@ -845,6 +845,32 @@ class PresupuestoFragment : Fragment() {
             Country("Venezuela", "Ley Orgánica de Precios Justos y Defensa al Consumidor", "El documento incluye precio claro, garantía del servicio y derecho a reclamar."),
             Country("Guyana", "Consumer Affairs Act — Guyana", "El documento incluye información clara, garantía del servicio y derecho a reclamar."),
             Country("Suriname", "Wet Consumentenbescherming — Suriname", "El documento incluye información clara, garantía del servicio y derecho a reclamar."),
+            // North America
+            Country("Canadá", "Normativa federal y provincial de protección al consumidor", "Incluye campos para alcance, precio total, impuestos, condiciones, garantías y aceptación. Verifica los requisitos provinciales aplicables."),
+            Country("Estados Unidos", "Federal Trade Commission Act y normativa estatal aplicable", "Incluye campos para alcance, precio total, impuestos, condiciones, garantías y aceptación. Verifica los requisitos estatales y locales aplicables."),
+            Country("México", "Ley Federal de Protección al Consumidor", "Incluye alcance del servicio, precio, condiciones, vigencia y garantías conforme a la normativa aplicable."),
+            // Central America
+            Country("Belice", "Consumer Protection Act", "Incluye información clara sobre el servicio, precio, condiciones y garantías; verifica los requisitos locales."),
+            Country("Costa Rica", "Ley N.º 7472 — Promoción de la Competencia y Defensa Efectiva del Consumidor", "Incluye descripción, precio total, condiciones y garantías conforme a la normativa aplicable."),
+            Country("El Salvador", "Ley de Protección al Consumidor", "Incluye descripción, precio, condiciones, plazo y garantías conforme a la normativa aplicable."),
+            Country("Guatemala", "Ley de Protección al Consumidor y Usuario", "Incluye descripción, precio, condiciones y garantías conforme a la normativa aplicable."),
+            Country("Honduras", "Ley de Protección al Consumidor", "Incluye descripción, precio, condiciones y garantías conforme a la normativa aplicable."),
+            Country("Nicaragua", "Ley N.º 842 — Protección de los Derechos de las Personas Consumidoras y Usuarias", "Incluye descripción, precio, condiciones y garantías conforme a la normativa aplicable."),
+            Country("Panamá", "Ley N.º 45 de 2007 — Protección al Consumidor y Defensa de la Competencia", "Incluye descripción, precio, condiciones y garantías conforme a la normativa aplicable."),
+            // Caribbean
+            Country("Antigua y Barbuda", "Consumer Protection Act", "Incluye descripción, precio, condiciones y garantías; verifica la normativa local aplicable."),
+            Country("Bahamas", "Consumer Protection Act", "Incluye descripción, precio, condiciones y garantías; verifica la normativa local aplicable."),
+            Country("Barbados", "Consumer Protection Act", "Incluye descripción, precio, condiciones y garantías; verifica la normativa local aplicable."),
+            Country("Cuba", "Normativa cubana de protección al consumidor", "Incluye descripción, precio, condiciones y garantías; verifica la normativa local aplicable."),
+            Country("Dominica", "Consumer Protection Act", "Incluye descripción, precio, condiciones y garantías; verifica la normativa local aplicable."),
+            Country("República Dominicana", "Ley N.º 358-05 — Protección de los Derechos del Consumidor o Usuario", "Incluye descripción, precio, condiciones y garantías conforme a la normativa aplicable."),
+            Country("Granada", "Consumer Protection Act", "Incluye descripción, precio, condiciones y garantías; verifica la normativa local aplicable."),
+            Country("Haití", "Normativa haitiana de protección al consumidor", "Incluye descripción, precio, condiciones y garantías; verifica la normativa local aplicable."),
+            Country("Jamaica", "Consumer Protection Act", "Incluye descripción, precio, condiciones y garantías conforme a la normativa aplicable."),
+            Country("San Cristóbal y Nieves", "Consumer Protection Act", "Incluye descripción, precio, condiciones y garantías; verifica la normativa local aplicable."),
+            Country("Santa Lucía", "Consumer Protection Act", "Incluye descripción, precio, condiciones y garantías; verifica la normativa local aplicable."),
+            Country("San Vicente y las Granadinas", "Consumer Protection Act", "Incluye descripción, precio, condiciones y garantías; verifica la normativa local aplicable."),
+            Country("Trinidad y Tobago", "Consumer Protection and Safety Act", "Incluye descripción, precio, condiciones y garantías conforme a la normativa aplicable."),
             Country("Otro", "Normativa local de defensa del consumidor", "El documento se adapta a la normativa local de defensa del consumidor vigente en tu país.")
         )
 
