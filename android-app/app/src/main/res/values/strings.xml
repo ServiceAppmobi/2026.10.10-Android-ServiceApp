@@ -500,4 +500,8 @@
     <string name="notifications_unread">Unread</string>
     <string name="notifications_load_error">Unable to load notifications.</string>
     <string name="notifications_read_error">Unable to update notification.</string>
+    <string name="notification_channel_orders">ServiceApp — Orders</string>
+        <string name="notification_channel_enquiries">ServiceApp — Enquiries</string>
+        <string name="notification_channel_promotions">ServiceApp — Promotions</string>
+        <string name="notification_channel_receptionist">ServiceApp — AI Receptionist</string>
 </resources>

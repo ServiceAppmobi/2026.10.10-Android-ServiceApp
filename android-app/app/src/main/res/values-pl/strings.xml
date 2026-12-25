@@ -471,4 +471,8 @@
     <string name="credit_card_secure_button">Dodaj kartę bezpiecznie</string>
     <string name="credit_card_added_successfully">Karta została dodana</string>
     <string name="promotion_error_generic">Nie udało się dokończyć promocji. Spróbuj ponownie.</string>
+    <string name="notification_channel_orders">ServiceApp — Zlecenia</string>
+        <string name="notification_channel_enquiries">ServiceApp — Zapytania</string>
+        <string name="notification_channel_promotions">ServiceApp — Promocje</string>
+        <string name="notification_channel_receptionist">ServiceApp — Recepcjonistka AI</string>
 </resources>

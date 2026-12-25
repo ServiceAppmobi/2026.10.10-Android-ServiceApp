@@ -30,7 +30,7 @@ class ReceptionistCallSummaryActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = ReceptionistStrings.tr("Call summary", "Podsumowanie połączenia", "Resumo da chamada", "Resumen de llamada")
+        title = ReceptionistStrings.tr("Call summary", "Podsumowanie połączenia", "Resumo da chamada", "Resumen de llamada", "Anrufzusammenfassung", "Résumé de l’appel")
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         val restoredCallJson = savedInstanceState?.getString(STATE_CALL_JSON)
             ?: intent.getStringExtra(EXTRA_CALL_JSON)
@@ -39,7 +39,7 @@ class ReceptionistCallSummaryActivity : AppCompatActivity() {
         }.getOrNull()
         val record = call
         if (record == null) {
-            Toast.makeText(this, "Nie udało się otworzyć szczegółów połączenia.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, ReceptionistStrings.tr("Could not open call details.", "Nie udało się otworzyć szczegółów połączenia.", "Não foi possível abrir os detalhes da chamada.", "No se pudieron abrir los detalles de la llamada.", "Anrufdetails konnten nicht geöffnet werden.", "Impossible d’ouvrir les détails de l’appel."), Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -53,7 +53,7 @@ class ReceptionistCallSummaryActivity : AppCompatActivity() {
         setContentView(scroll)
 
         val header = card()
-        header.addView(label(record.name.ifBlank { record.phone ?: "Caller" }, 20f, true, "#111827"))
+        header.addView(label(record.name.ifBlank { record.phone ?: ReceptionistStrings.tr("Caller", "Dzwoniący", "Pessoa que ligou", "Persona que llama", "Anrufer", "Appelant") }, 20f, true, "#111827"))
         header.addView(label(
             listOf(record.service, record.dateLabel, record.time, record.duration)
                 .filterNotNull().filter { it.isNotBlank() }.joinToString(" • "),
@@ -66,33 +66,33 @@ class ReceptionistCallSummaryActivity : AppCompatActivity() {
 
         record.phone?.takeIf { it.isNotBlank() }?.let {
             val phone = card()
-            phone.addView(label("Telefon", 12f, false, "#6B7280"))
+            phone.addView(label(ReceptionistStrings.tr("Phone", "Telefon", "Telefone", "Teléfono", "Telefon", "Téléphone"), 12f, false, "#6B7280"))
             phone.addView(label(it, 16f, true, "#111827"))
             root.addView(phone)
         }
 
         record.summary?.takeIf { it.isNotBlank() }?.let {
             val summary = card()
-            summary.addView(label("Podsumowanie", 15f, true, "#111827"))
+            summary.addView(label(ReceptionistStrings.tr("Summary", "Podsumowanie", "Resumo", "Resumen", "Zusammenfassung", "Résumé"), 15f, true, "#111827"))
             summary.addView(label(it, 14f, false, "#374151"))
             root.addView(summary)
         }
 
         record.calendarNote?.takeIf { it.isNotBlank() }?.let {
             val calendar = card()
-            calendar.addView(label("Kalendarz", 15f, true, "#111827"))
+            calendar.addView(label(ReceptionistStrings.tr("Calendar", "Kalendarz", "Calendário", "Calendario", "Kalender", "Calendrier"), 15f, true, "#111827"))
             calendar.addView(label(it, 14f, false, "#374151"))
             root.addView(calendar)
         }
 
         val transcript = card()
-        transcript.addView(label("Transkrypcja rozmowy", 15f, true, "#111827"))
+        transcript.addView(label(ReceptionistStrings.tr("Call transcript", "Transkrypcja rozmowy", "Transcrição da chamada", "Transcripción de la llamada", "Gesprächstranskript", "Transcription de l’appel"), 15f, true, "#111827"))
         val lines = record.transcript.orEmpty()
         if (lines.isEmpty()) {
-            transcript.addView(label("Brak dostępnej transkrypcji.", 13f, false, "#6B7280"))
+            transcript.addView(label(ReceptionistStrings.tr("No transcript available.", "Brak dostępnej transkrypcji.", "Não há transcrição disponível.", "No hay transcripción disponible.", "Kein Transkript verfügbar.", "Aucune transcription disponible."), 13f, false, "#6B7280"))
         } else {
             lines.forEach { entry ->
-                val speaker = if (entry.speaker.equals("ai", true) || entry.role.equals("assistant", true)) "Sofia" else "Klient"
+                val speaker = if (entry.speaker.equals("ai", true) || entry.role.equals("assistant", true)) "Sofia" else ReceptionistStrings.tr("Customer", "Klient", "Cliente", "Cliente", "Kunde", "Client")
                 transcript.addView(label("Sofia/klient: " + entry.text, 13f, false, "#374151").apply {
                     text = "$speaker: " + entry.text
                     setPadding(0, dp(5), 0, dp(5))
@@ -102,7 +102,7 @@ class ReceptionistCallSummaryActivity : AppCompatActivity() {
         root.addView(transcript)
 
         recordingButton = button(
-            ReceptionistStrings.tr("Play call recording", "Odtwórz nagranie", "Reproduzir gravação", "Reproducir grabación"),
+            ReceptionistStrings.tr("Play call recording", "Odtwórz nagranie", "Reproduzir gravação", "Reproducir grabación", "Aufnahme abspielen", "Lire l’enregistrement"),
             "#EFF6FF", "#1D4ED8"
         ) { playRecording(record.recordingUrl) }
         recordingButton.isEnabled = !record.recordingUrl.isNullOrBlank()
@@ -110,16 +110,16 @@ class ReceptionistCallSummaryActivity : AppCompatActivity() {
         root.addView(recordingButton)
 
         statusButton = button(
-            ReceptionistStrings.tr("Change call status", "Zmień status połączenia", "Alterar status", "Cambiar estado"),
+            ReceptionistStrings.tr("Change call status", "Zmień status połączenia", "Alterar estado da chamada", "Cambiar estado de la llamada", "Anrufstatus ändern", "Modifier le statut de l’appel"),
             "#2563EB", "#FFFFFF"
         ) { changeStatus() }
         root.addView(statusButton)
     }
 
     private fun statusText(value: String): String = when (value.lowercase()) {
-        "answered", "booked" -> ReceptionistStrings.tr("Booked / answered", "Zarezerwowano / odebrano", "Agendada / atendida", "Reservada / atendida")
-        "callback" -> ReceptionistStrings.tr("Call back", "Do oddzwonienia", "Retornar ligação", "Devolver llamada")
-        "missed" -> ReceptionistStrings.tr("Missed", "Nieodebrane", "Perdida", "Perdida")
+        "answered", "booked" -> ReceptionistStrings.tr("Booked / answered", "Zarezerwowano / odebrano", "Agendada / atendida", "Reservada / atendida", "Gebucht / beantwortet", "Réservé / répondu")
+        "callback" -> ReceptionistStrings.tr("Call back", "Do oddzwonienia", "Retornar ligação", "Devolver llamada", "Rückruf", "À rappeler")
+        "missed" -> ReceptionistStrings.tr("Missed", "Nieodebrane", "Perdida", "Perdida", "Verpasst", "Manqué")
         else -> value
     }
 
@@ -136,9 +136,9 @@ class ReceptionistCallSummaryActivity : AppCompatActivity() {
                 ReceptionistApi.updateCallStatus(this@ReceptionistCallSummaryActivity, record.id, next)
                 record.status = next
                 statusLabel.text = statusText(next)
-                Toast.makeText(this@ReceptionistCallSummaryActivity, "Status zapisany.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@ReceptionistCallSummaryActivity, ReceptionistStrings.tr("Status saved.", "Status zapisany.", "Estado guardado.", "Estado guardado.", "Status gespeichert.", "Statut enregistré."), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Toast.makeText(this@ReceptionistCallSummaryActivity, "Nie udało się zmienić statusu: " + e.message, Toast.LENGTH_LONG).show()
+                Toast.makeText(this@ReceptionistCallSummaryActivity, ReceptionistStrings.tr("Could not change status: ", "Nie udało się zmienić statusu: ", "Não foi possível alterar o estado: ", "No se pudo cambiar el estado: ", "Status konnte nicht geändert werden: ", "Impossible de modifier le statut : ") + e.message, Toast.LENGTH_LONG).show()
             } finally {
                 statusButton.isEnabled = true
             }
@@ -150,19 +150,19 @@ class ReceptionistCallSummaryActivity : AppCompatActivity() {
         try {
             player?.release()
             recordingButton.isEnabled = false
-            recordingButton.text = ReceptionistStrings.tr("Loading recording…", "Ładowanie nagrania…", "Carregando gravação…", "Cargando grabación…")
+            recordingButton.text = ReceptionistStrings.tr("Loading recording…", "Ładowanie nagrania…", "A carregar a gravação…", "Cargando grabación…", "Aufnahme wird geladen…", "Chargement de l’enregistrement…")
             player = MediaPlayer().apply {
                 setDataSource(this@ReceptionistCallSummaryActivity, Uri.parse(url))
                 setOnPreparedListener {
                     it.start()
-                    recordingButton.text = ReceptionistStrings.tr("Playing recording", "Odtwarzanie nagrania", "Reproduzindo gravação", "Reproduciendo grabación")
+                    recordingButton.text = ReceptionistStrings.tr("Playing recording", "Odtwarzanie nagrania", "A reproduzir a gravação", "Reproduciendo grabación", "Aufnahme wird abgespielt", "Lecture de l’enregistrement")
                     recordingButton.isEnabled = true
                 }
                 setOnCompletionListener {
-                    recordingButton.text = ReceptionistStrings.tr("Play call recording", "Odtwórz nagranie", "Reproduzir gravação", "Reproducir grabación")
+                    recordingButton.text = ReceptionistStrings.tr("Play call recording", "Odtwórz nagranie", "Reproduzir gravação", "Reproducir grabación", "Aufnahme abspielen", "Lire l’enregistrement")
                 }
                 setOnErrorListener { _, _, _ ->
-                    recordingButton.text = ReceptionistStrings.tr("Recording unavailable", "Nagranie niedostępne", "Gravação indisponível", "Grabación no disponible")
+                    recordingButton.text = ReceptionistStrings.tr("Recording unavailable", "Nagranie niedostępne", "Gravação indisponível", "Grabación no disponible", "Aufnahme nicht verfügbar", "Enregistrement indisponible")
                     recordingButton.isEnabled = true
                     true
                 }
@@ -170,8 +170,8 @@ class ReceptionistCallSummaryActivity : AppCompatActivity() {
             }
         } catch (e: Exception) {
             recordingButton.isEnabled = true
-            recordingButton.text = ReceptionistStrings.tr("Play call recording", "Odtwórz nagranie", "Reproduzir gravação", "Reproducir grabación")
-            Toast.makeText(this, "Nagranie: " + e.message, Toast.LENGTH_LONG).show()
+            recordingButton.text = ReceptionistStrings.tr("Play call recording", ReceptionistStrings.tr("Play recording", "Odtwórz nagranie", "Reproduzir gravação", "Reproducir grabación", "Aufnahme abspielen", "Lire l’enregistrement"), "Reproduzir gravação", "Reproducir grabación")
+            Toast.makeText(this, ReceptionistStrings.tr("Recording error: ", "Błąd nagrania: ", "Erro na gravação: ", "Error de grabación: ", "Aufnahmefehler: ", "Erreur d’enregistrement : ") + e.message, Toast.LENGTH_LONG).show()
         }
     }
 

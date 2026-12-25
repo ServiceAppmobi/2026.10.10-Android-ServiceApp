@@ -258,7 +258,7 @@ class ReceptionistTabFragment : TabFragment() {
                 ).show()
             } else {
                 rebuild()
-                Toast.makeText(ctx, "A paid AI Receptionist subscription is required", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("A paid AI Receptionist subscription is required"), Toast.LENGTH_LONG).show()
                 showPlansDialog()
             }
         }
@@ -442,7 +442,7 @@ class ReceptionistTabFragment : TabFragment() {
         val addCalendar = makeActionButton("Dodaj do kalendarza", "#EFF6FF", "#1D4ED8") {
             val start = parseBookingTime(booking.startsAt)
             if (start == null) {
-                Toast.makeText(ctx, "Nieprawidłowa data rezerwacji.", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Invalid booking date."), Toast.LENGTH_LONG).show()
             } else {
                 val duration = ReceptionistApi.getVisitDuration(ctx).coerceAtLeast(15)
                 val intent = Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI)
@@ -455,7 +455,7 @@ class ReceptionistTabFragment : TabFragment() {
                 try {
                     startActivity(intent)
                 } catch (_: Exception) {
-                    Toast.makeText(ctx, "Brak aplikacji kalendarza.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, ReceptionistStrings.text("No calendar app is available."), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -530,58 +530,189 @@ class ReceptionistTabFragment : TabFragment() {
         val ctx = context ?: return
         val message = ReceptionistStrings.tr(
             """
-            1. Choose a call mode: I answer sends calls to your phone; Auto lets AI answer after the ring delay; Auto-Calendar lets AI book visits on your schedule and requires a paid plan.
+            1. Choose a mode: Manual sends calls to your phone. Auto answers after the ring delay. Auto-Calendar also books visits and requires a paid plan.
 
-            2. Configure the receptionist: select a Gemini voice and preview it, set the greeting, business services, prices, working hours and supported languages, then enter the transfer phone number.
+            2. Set your greeting, services, prices, working hours, supported languages and forwarding number in Settings.
 
-            3. Activate call forwarding: open Forwarding Codes, choose unanswered calls or all calls, dial the carrier code from your phone, then call your business number from another phone and use Verify Forwarding. Disable Forwarding shows the carrier deactivation code.
+            3. Enable carrier forwarding with the code shown, then call your business number from another phone. Use Verify to confirm; Disable shows the carrier deactivation code.
 
-            4. Calendar and notifications: connect Google Calendar for server-side bookings. Device calendar sync copies confirmed bookings to this phone. SMS confirmations, WhatsApp summaries and push alerts are controlled in Settings.
+            4. Connect Google Calendar for server bookings. Device calendar sync copies confirmed visits to this phone. Configure SMS, WhatsApp and push notifications in Settings.
 
-            5. Plans: card subscriptions use Stripe. PIX in Brazil is a one-time payment with manual renewal. Auto and Auto-Calendar require an active paid plan.
+            5. Card plans renew monthly through Stripe. PIX in Brazil is a one-time payment for one month and must be renewed manually.
 
-            Recent calls include caller details, summaries, transcripts and recordings when provided by the service. Open a call to play its recording or change its status.
+            Recent calls show caller details, summaries, transcripts and recordings when available.
             """.trimIndent(),
             """
-            1. Wybierz tryb: Odbieram sam przekazuje połączenia na Twój telefon; Automat pozwala AI odbierać po ustawionym opóźnieniu; Auto-Kalendarz pozwala AI rezerwować wizyty według grafiku i wymaga płatnego pakietu.
+            1. Wybierz tryb: Ręczny kieruje połączenia na Twój telefon. Automat odbiera po ustawionym czasie dzwonienia. Auto-Kalendarz dodatkowo rezerwuje wizyty i wymaga płatnego pakietu.
 
-            2. Skonfiguruj recepcjonistkę: wybierz i odsłuchaj głos Gemini, ustaw powitanie, usługi, ceny, godziny pracy i języki, a następnie podaj numer do przekierowania.
+            2. W Ustawieniach określ powitanie, usługi, ceny, godziny pracy, obsługiwane języki i numer do przekierowania.
 
-            3. Włącz przekierowanie: otwórz Kody przekierowania, wybierz brak odpowiedzi lub wszystkie połączenia, wybierz kod operatora na swoim telefonie, a potem zadzwoń na numer firmowy z innego telefonu i użyj opcji Sprawdź przekierowanie. Opcja Wyłącz przekierowanie pokazuje kod dezaktywacji.
+            3. Włącz przekierowanie u operatora za pomocą wyświetlonego kodu, a następnie zadzwoń na numer firmy z innego telefonu. Użyj opcji Sprawdź, aby potwierdzić; Wyłącz pokazuje kod dezaktywacji.
 
-            4. Kalendarz i powiadomienia: połącz Google Calendar dla rezerwacji serwerowych. Synchronizacja kalendarza telefonu kopiuje potwierdzone wizyty do tego urządzenia. Potwierdzenia SMS, podsumowania WhatsApp i powiadomienia push ustawisz w Ustawieniach.
+            4. Połącz Google Calendar, aby zapisywać rezerwacje na serwerze. Synchronizacja kalendarza telefonu kopiuje potwierdzone wizyty na to urządzenie. SMS, WhatsApp i powiadomienia push ustawisz w Ustawieniach.
 
-            5. Pakiety: subskrypcje kartą obsługuje Stripe. PIX w Brazylii jest płatnością jednorazową z ręcznym odnowieniem. Tryby Automat i Auto-Kalendarz wymagają aktywnego płatnego pakietu.
+            5. Płatności kartą przez Stripe odnawiają się co miesiąc. PIX w Brazylii to jednorazowa płatność za miesiąc, którą trzeba odnowić ręcznie.
 
-            Ostatnie połączenia zawierają dane klienta, podsumowania, transkrypcje i nagrania, jeśli usługa je udostępnia. Otwórz połączenie, aby odtworzyć nagranie lub zmienić status.
+            Ostatnie połączenia pokazują dane dzwoniącego, podsumowania, transkrypcje i nagrania, jeśli są dostępne.
             """.trimIndent(),
             """
-            1. Escolha o modo: Eu atendo encaminha as chamadas para seu telefone; Automático permite que a IA atenda após o atraso; Auto-Agenda permite reservas conforme o horário e exige plano pago.
+            1. Escolha um modo: Manual encaminha as chamadas para o seu telefone. Automático atende após o tempo de toque. Auto-Agenda também marca visitas e exige um plano pago.
 
-            2. Configure a recepcionista: escolha e ouça a voz Gemini, configure saudação, serviços, preços, horário, idiomas e telefone de transferência.
+            2. Nas Definições, configure a saudação, os serviços, os preços, o horário de funcionamento, os idiomas e o número de reencaminhamento.
 
-            3. Ative o encaminhamento: abra os códigos, escolha chamadas não atendidas ou todas as chamadas, disque o código da operadora e teste ligando de outro telefone. A opção Desativar mostra o código de cancelamento.
+            3. Ative o reencaminhamento na operadora com o código apresentado e ligue para o número da empresa a partir de outro telefone. Use Verificar para confirmar; Desativar mostra o código de cancelamento.
 
-            4. Calendário e notificações: conecte o Google Calendar para reservas no servidor. A sincronização do dispositivo copia reservas confirmadas para este telefone. SMS, WhatsApp e notificações push são controlados nas Configurações.
+            4. Ligue o Google Calendar para reservas no servidor. A sincronização do calendário do dispositivo copia as visitas confirmadas para este telefone. Configure SMS, WhatsApp e notificações push nas Definições.
 
-            5. Planos: cartões usam Stripe. PIX no Brasil é pagamento único com renovação manual. Automático e Auto-Agenda exigem plano pago ativo.
+            5. Os pagamentos com cartão via Stripe renovam mensalmente. O PIX no Brasil é um pagamento único de um mês e tem de ser renovado manualmente.
 
-            As chamadas recentes mostram dados, resumos, transcrições e gravações quando disponíveis. Abra uma chamada para reproduzir a gravação ou alterar o status.
+            As chamadas recentes mostram os dados do autor da chamada, resumos, transcrições e gravações quando disponíveis.
             """.trimIndent(),
             """
-            1. Elige el modo: Atiendo yo envía las llamadas a tu teléfono; Automático permite que la IA responda tras el retraso; Auto-Agenda permite reservar según el horario y requiere un plan de pago.
+            1. Elige un modo: Manual envía las llamadas a tu teléfono. Automático responde tras el tiempo de espera. Auto-Agenda también reserva visitas y requiere un plan de pago.
 
-            2. Configura la recepcionista: elige y escucha la voz Gemini, configura saludo, servicios, precios, horario, idiomas y teléfono de transferencia.
+            2. En Ajustes, configura el saludo, los servicios, los precios, el horario, los idiomas y el número de desvío.
 
-            3. Activa el desvío: abre los códigos, elige llamadas sin respuesta o todas las llamadas, marca el código del operador y prueba llamando desde otro teléfono. Desactivar muestra el código de cancelación.
+            3. Activa el desvío con el código de tu operador y llama a tu número de empresa desde otro teléfono. Usa Verificar para confirmar; Desactivar muestra el código para cancelar el desvío.
 
-            4. Calendario y notificaciones: conecta Google Calendar para reservas en el servidor. La sincronización del dispositivo copia las reservas confirmadas a este teléfono. SMS, WhatsApp y notificaciones push se controlan en Ajustes.
+            4. Conecta Google Calendar para las reservas en el servidor. La sincronización del calendario del dispositivo copia las visitas confirmadas a este teléfono. Configura SMS, WhatsApp y notificaciones push en Ajustes.
 
-            5. Planes: las tarjetas usan Stripe. PIX en Brasil es un pago único con renovación manual. Automático y Auto-Agenda requieren un plan de pago activo.
+            Los pagos con tarjeta mediante Stripe se renuevan cada mes. PIX en Brasil es un pago único de un mes y debe renovarse manualmente.
 
-            Las llamadas recientes muestran datos, resúmenes, transcripciones y grabaciones cuando están disponibles. Abre una llamada para reproducirla o cambiar su estado.
+            Las llamadas recientes muestran los datos del interlocutor, resúmenes, transcripciones y grabaciones cuando están disponibles.
+            """.trimIndent(),
+            """
+            1. Wählen Sie einen Modus: Manuell leitet Anrufe an Ihr Telefon weiter. Automatisch nimmt Anrufe nach der Klingelverzögerung an. Auto-Kalender bucht zusätzlich Termine und erfordert einen kostenpflichtigen Tarif.
+
+            2. Legen Sie in den Einstellungen Begrüßung, Leistungen, Preise, Arbeitszeiten, unterstützte Sprachen und Weiterleitungsnummer fest.
+
+            3. Aktivieren Sie die Rufumleitung mit dem angezeigten Netzcode und rufen Sie Ihre Geschäftsnummer von einem anderen Telefon aus an. Mit „Prüfen“ bestätigen Sie die Weiterleitung; „Deaktivieren“ zeigt den Abschaltcode.
+
+            4. Verbinden Sie Google Kalender für serverseitige Buchungen. Die Gerätesynchronisierung kopiert bestätigte Termine auf dieses Telefon. SMS, WhatsApp und Push-Mitteilungen konfigurieren Sie in den Einstellungen.
+
+            Kartenzahlungen über Stripe verlängern sich monatlich. PIX in Brasilien ist eine einmalige Zahlung für einen Monat und muss manuell erneuert werden.
+
+            Unter „Letzte Anrufe“ finden Sie Anruferdaten, Zusammenfassungen, Transkripte und verfügbare Aufzeichnungen.
+            """.trimIndent(),
+            """
+            1. Choisissez un mode : Manuel transfère les appels vers votre téléphone. Automatique répond après le délai de sonnerie. Auto-Calendrier réserve aussi les rendez-vous et nécessite un forfait payant.
+
+            2. Dans les paramètres, définissez le message d’accueil, les services, les tarifs, les horaires, les langues prises en charge et le numéro de renvoi.
+
+            3. Activez le renvoi auprès de votre opérateur avec le code affiché, puis appelez votre numéro professionnel depuis un autre téléphone. Utilisez Vérifier pour confirmer ; Désactiver affiche le code de désactivation.
+
+            4. Connectez Google Agenda pour les réservations sur le serveur. La synchronisation du calendrier de l’appareil copie les rendez-vous confirmés sur ce téléphone. Configurez les SMS, WhatsApp et notifications push dans les paramètres.
+
+            Les paiements par carte via Stripe sont renouvelés chaque mois. PIX au Brésil est un paiement unique pour un mois, à renouveler manuellement.
+
+            Les appels récents affichent les coordonnées de l’appelant, les résumés, les transcriptions et les enregistrements disponibles.
+            """.trimIndent(),
+            """
+            1. Kies een modus: Handmatig stuurt gesprekken door naar uw telefoon. Automatisch neemt op na de ingestelde belvertraging. Auto-agenda boekt ook afspraken en vereist een betaald abonnement.
+
+            2. Stel in Instellingen de begroeting, diensten, prijzen, werktijden, ondersteunde talen en het doorschakelnummer in.
+
+            3. Schakel doorschakelen bij uw provider in met de getoonde code en bel uw bedrijfsnummer vanaf een andere telefoon. Gebruik Controleren om te bevestigen; Uitschakelen toont de deactivatiecode.
+
+            4. Koppel Google Agenda voor boekingen op de server. Synchronisatie met de telefo agenda kopieert bevestigde afspraken naar dit toestel. Stel SMS, WhatsApp en pushmeldingen in via Instellingen.
+
+            Kaartbetalingen via Stripe worden maandelijks verlengd. PIX in Brazilië is een eenmalige betaling voor één maand en moet handmatig worden vernieuwd.
+
+            Recente gesprekken tonen bellergegevens, samenvattingen, transcripties en beschikbare opnamen.
+            """.trimIndent(),
+            """
+            1. Scegli una modalità: Manuale inoltra le chiamate al tuo telefono. Automatico risponde dopo il ritardo impostato. Auto-Calendario prenota anche gli appuntamenti e richiede un piano a pagamento.
+
+            2. Nelle Impostazioni configura il saluto, i servizi, i prezzi, gli orari di lavoro, le lingue supportate e il numero di inoltro.
+
+            3. Attiva l’inoltro con il codice mostrato dal tuo operatore, quindi chiama il numero aziendale da un altro telefono. Usa Verifica per confermare; Disattiva mostra il codice di disattivazione.
+
+            4. Collega Google Calendar per le prenotazioni sul server. La sincronizzazione del calendario del telefono copia gli appuntamenti confermati su questo dispositivo. Configura SMS, WhatsApp e notifiche push nelle Impostazioni.
+
+            I pagamenti con carta tramite Stripe si rinnovano ogni mese. PIX in Brasile è un pagamento singolo per un mese e deve essere rinnovato manualmente.
+
+            Le chiamate recenti mostrano i dati del chiamante, riepiloghi, trascrizioni e registrazioni disponibili.
+            """.trimIndent(),
+            """
+            1. Выберите режим: «Вручную» направляет звонки на ваш телефон. «Авто» отвечает после заданной задержки. «Авто-календарь» также записывает клиентов на приём и требует платный тариф.
+
+            2. В настройках задайте приветствие, услуги, цены, часы работы, поддерживаемые языки и номер переадресации.
+
+            3. Включите переадресацию кодом оператора, затем позвоните на рабочий номер с другого телефона. Нажмите «Проверить» для подтверждения; «Отключить» показывает код деактивации.
+
+            4. Подключите Google Calendar для серверных записей. Синхронизация календаря устройства копирует подтверждённые встречи на этот телефон. Настройте SMS, WhatsApp и push-уведомления в настройках.
+
+            Оплата картой через Stripe продлевается ежемесячно. PIX в Бразилии — разовый платёж за один месяц с ручным продлением.
+
+            В последних звонках доступны данные звонящего, сводки, расшифровки и записи, если они предоставлены.
+            """.trimIndent(),
+            """
+            1. Bir mod seçin: Manuel, aramaları telefonunuza yönlendirir. Otomatik, zil gecikmesinden sonra yanıtlar. Otomatik Takvim ayrıca randevu oluşturur ve ücretli plan gerektirir.
+
+            2. Ayarlarda karşılama mesajını, hizmetleri, fiyatları, çalışma saatlerini, desteklenen dilleri ve yönlendirme numarasını belirleyin.
+
+            3. Gösterilen operatör koduyla çağrı yönlendirmeyi etkinleştirin ve başka bir telefondan işletme numaranızı arayın. Onaylamak için Doğrula'yı kullanın; Kapat seçeneği devre dışı bırakma kodunu gösterir.
+
+            4. Sunucu rezervasyonları için Google Takvim'i bağlayın. Telefon takvimi eşitlemesi onaylanan randevuları bu cihaza kopyalar. SMS, WhatsApp ve anlık bildirimleri Ayarlardan yapılandırın.
+
+            Stripe kart ödemeleri her ay yenilenir. Brezilya'da PIX, manuel yenileme gerektiren tek seferlik bir aylık ödemedir.
+
+            Son aramalar, arayan bilgilerini, özetleri, dökümleri ve mevcut kayıtları gösterir.
+            """.trimIndent(),
+            """
+            1. モードを選択します。手動では通話を自分の電話に転送します。自動では呼び出し遅延後にAIが応答します。自動カレンダーは予約も行い、有料プランが必要です。
+
+            2. 設定で、挨拶、サービス、料金、営業時間、対応言語、転送先番号を設定します。
+
+            3. 表示された通信事業者コードで転送を有効にし、別の電話から会社の番号に発信します。「確認」で転送を検証できます。「無効化」には解除コードが表示されます。
+
+            4. サーバー予約にはGoogleカレンダーを接続します。端末カレンダー同期では、確定した予約がこの電話にコピーされます。SMS、WhatsApp、プッシュ通知は設定で構成します。
+
+            Stripeのカード決済は毎月自動更新されます。ブラジルのPIXは1か月分の一回払いで、更新は手動です。
+
+            最近の通話では、発信者情報、要約、文字起こし、利用可能な録音を確認できます。
+            """.trimIndent(),
+            """
+            1. 选择一种模式：手动模式会将来电转接到您的手机；自动模式会在响铃延迟后由 AI 接听；自动日历模式还会预约服务，需要付费套餐。
+
+            2. 在设置中配置问候语、服务项目、价格、工作时间、支持的语言和转接号码。
+
+            3. 使用显示的运营商代码启用呼叫转接，然后用另一部手机拨打您的公司号码。点击“验证”确认转接；“关闭”会显示停用代码。
+
+            4. 连接 Google 日历以使用服务器预约。设备日历同步会将已确认的预约复制到此手机。可在设置中配置短信、WhatsApp 和推送通知。
+
+            Stripe 银行卡订阅按月续费。巴西 PIX 是支付一个月费用的一次性付款，需要手动续订。
+
+            最近通话会显示来电者信息、摘要、转录文本以及可用的录音。
+            """.trimIndent(),
+            """
+            1. 選擇一種模式：手動模式會將來電轉接到您的手機；自動模式會在響鈴延遲後由 AI 接聽；自動行事曆模式也會預約服務，需要付費方案。
+
+            2. 在設定中配置問候語、服務項目、價格、工作時間、支援語言和轉接號碼。
+
+            3. 使用顯示的電信業者代碼啟用通話轉接，然後用另一支手機撥打您的公司號碼。點選「驗證」確認轉接；「關閉」會顯示停用代碼。
+
+            4. 連結 Google 日曆以使用伺服器預約。裝置行事曆同步會將已確認的預約複製到此手機。可在設定中配置簡訊、WhatsApp 和推播通知。
+
+            Stripe 信用卡訂閱按月續訂。巴西 PIX 是支付一個月費用的一次性付款，需要手動續訂。
+
+            最近通話會顯示來電者資訊、摘要、逐字稿以及可用的錄音。
+            """.trimIndent(),
+            """
+            1. Виберіть режим: «Вручну» спрямовує дзвінки на ваш телефон. «Автоматично» відповідає після затримки дзвінка. «Автокалендар» також бронює візити й потребує платного плану.
+
+            2. У налаштуваннях задайте привітання, послуги, ціни, робочі години, підтримувані мови та номер переадресації.
+
+            3. Увімкніть переадресацію кодом оператора, а потім зателефонуйте на робочий номер з іншого телефона. Натисніть «Перевірити», щоб підтвердити; «Вимкнути» показує код деактивації.
+
+            4. Підключіть Google Calendar для серверного бронювання. Синхронізація календаря телефона копіює підтверджені візити на цей пристрій. SMS, WhatsApp і push-сповіщення налаштовуються в параметрах.
+
+            Оплата карткою через Stripe поновлюється щомісяця. PIX у Бразилії — одноразова оплата за один місяць із ручним поновленням.
+
+            Останні дзвінки містять дані абонента, підсумки, транскрипції та доступні записи.
             """.trimIndent()
         )
+
         AlertDialog.Builder(ctx)
             .setTitle(ReceptionistStrings.tr("AI Receptionist — Help", "AI Recepcjonistka — pomoc", "Recepcionista IA — ajuda", "Recepcionista IA — ayuda"))
             .setMessage(message)
@@ -599,7 +730,7 @@ class ReceptionistTabFragment : TabFragment() {
                     setPadding(24, 8, 24, 0)
                 }
                 content.addView(TextView(ctx).apply {
-                    text = "Numer AI Recepcjonistki: ${info.forwardingNumber}\n\n" +
+                    text = ReceptionistStrings.tr("AI Receptionist number: ", "Numer AI Recepcjonistki: ", "Número da rececionista IA: ", "Número de la recepcionista IA: ", "KI-Rezeption: ", "Numéro de la réceptionniste IA : ", "AI-receptionistnummer: ", "Numero receptionist IA: ", "Номер ИИ-администратора: ", "Yapay zekâ resepsiyonist numarası: ", "AI受付番号：", "AI 接待员号码：", "AI 接待員號碼：", "Номер AI-адміністратора: ") + "${info.forwardingNumber}\n\n" +
                         "Gdy nie odbierasz: ${info.codeWhenNoAnswer}\n" +
                         "Wszystkie połączenia: ${info.codeAlways}\n" +
                         "Wyłączenie: ${info.disableCode}\n\n" +
@@ -608,7 +739,7 @@ class ReceptionistTabFragment : TabFragment() {
                     setTextColor(Color.parseColor("#1F2937"))
                 })
                 val verifyButton = Button(ctx).apply {
-                    text = "Sprawdź przekierowanie"
+                    text = ReceptionistStrings.tr("Verify forwarding", "Sprawdź przekierowanie", "Verificar o reencaminhamento", "Verificar el desvío", "Weiterleitung prüfen", "Vérifier le renvoi", "Doorschakeling controleren", "Verifica inoltro", "Проверить переадресацию", "Yönlendirmeyi doğrula", "転送を確認", "检查呼叫转接", "檢查通話轉接", "Перевірити переадресацію")
                     isAllCaps = false
                     setTextColor(Color.WHITE)
                     background = GradientDrawable().apply {
@@ -618,7 +749,7 @@ class ReceptionistTabFragment : TabFragment() {
                 }
                 content.addView(verifyButton)
                 val disableButton = Button(ctx).apply {
-                    text = "Wyłącz przekierowanie"
+                    text = ReceptionistStrings.tr("Turn off forwarding", "Wyłącz przekierowanie", "Desativar o reencaminhamento", "Desactivar el desvío", "Weiterleitung deaktivieren", "Désactiver le renvoi", "Doorschakeling uitschakelen", "Disattiva inoltro", "Отключить переадресацию", "Yönlendirmeyi kapat", "転送をオフにする", "关闭呼叫转接", "關閉通話轉接", "Вимкнути переадресацію")
                     isAllCaps = false
                     setTextColor(Color.parseColor("#1D4ED8"))
                     background = GradientDrawable().apply {
@@ -633,7 +764,7 @@ class ReceptionistTabFragment : TabFragment() {
                     startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(info.disableCode)}")))
                 }
                 val dialog = AlertDialog.Builder(ctx)
-                    .setTitle("Przekierowanie połączeń Twilio")
+                    .setTitle(ReceptionistStrings.text("Call forwarding to Twilio"))
                     .setView(content)
                     .setPositiveButton("Ustaw przekierowanie, gdy nie odbierasz") { _, _ ->
                         val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -649,7 +780,7 @@ class ReceptionistTabFragment : TabFragment() {
                     .create()
                 verifyButton.setOnClickListener {
                     verifyButton.isEnabled = false
-                    verifyButton.text = "Sprawdzam połączenie…"
+                    verifyButton.text = ReceptionistStrings.tr("Checking the call…", "Sprawdzam połączenie…", "A verificar a chamada…", "Comprobando la llamada…", "Anruf wird geprüft…", "Vérification de l’appel…", "Gesprek controleren…", "Verifica della chiamata…", "Проверка звонка…", "Arama kontrol ediliyor…", "通話を確認中…", "正在检查来电…", "正在檢查來電…", "Перевіряємо дзвінок…")
                     scope?.launch {
                         try {
                             val since = System.currentTimeMillis() - 15 * 60 * 1000L
@@ -660,15 +791,15 @@ class ReceptionistTabFragment : TabFragment() {
                                 kotlinx.coroutines.delay(5000L)
                             }
                             if (verified) {
-                                verifyButton.text = "Przekierowanie aktywne"
-                                Toast.makeText(ctx, "Połączenie testowe dotarło do AI Recepcjonistki.", Toast.LENGTH_LONG).show()
+                                verifyButton.text = ReceptionistStrings.tr("Forwarding active", "Przekierowanie aktywne", "Reencaminhamento ativo", "Desvío activo", "Weiterleitung aktiv", "Renvoi actif", "Doorschakeling actief", "Inoltro attivo", "Переадресация активна", "Yönlendirme etkin", "転送は有効です", "呼叫转接已启用", "通話轉接已啟用", "Переадресацію активовано")
+                                Toast.makeText(ctx, ReceptionistStrings.tr("The test call reached the AI Receptionist.", "Połączenie testowe dotarło do AI Recepcjonistki.", "A chamada de teste chegou à rececionista IA.", "La llamada de prueba llegó a la recepcionista IA.", "Der Testanruf hat die KI-Rezeption erreicht.", "L’appel de test est arrivé à la réceptionniste IA.", "De testoproep heeft de AI-receptionist bereikt.", "La chiamata di prova ha raggiunto la receptionist IA.", "Тестовый звонок поступил ИИ-администратору.", "Test araması yapay zekâ resepsiyonistine ulaştı.", "テスト通話がAI受付に届きました。", "测试来电已接通 AI 接待员。", "測試來電已接通 AI 接待員。", "Тестовий дзвінок надійшов до AI-адміністратора."), Toast.LENGTH_LONG).show()
                             } else {
-                                verifyButton.text = "Nie wykryto połączenia — spróbuj ponownie"
-                                Toast.makeText(ctx, "Nie wykryto jeszcze połączenia. Sprawdź kod operatora i zadzwoń ponownie z innego telefonu.", Toast.LENGTH_LONG).show()
+                                verifyButton.text = ReceptionistStrings.tr("No call detected — try again", "Nie wykryto połączenia — spróbuj ponownie", "Não foi detetada nenhuma chamada — tente novamente", "No se detectó ninguna llamada; inténtalo de nuevo", "Kein Anruf erkannt – bitte erneut versuchen", "Aucun appel détecté — réessayez", "Geen gesprek gedetecteerd — probeer opnieuw", "Nessuna chiamata rilevata — riprova", "Звонок не обнаружен — попробуйте снова", "Arama algılanmadı — tekrar deneyin", "通話が検出されません。もう一度お試しください", "未检测到来电，请重试", "未偵測到來電，請重試", "Не виявлено дзвінка — спробуйте ще раз")
+                                Toast.makeText(ctx, ReceptionistStrings.tr("No forwarded call detected yet. Check the carrier code and call again from another phone.", "Nie wykryto jeszcze połączenia. Sprawdź kod operatora i zadzwoń ponownie z innego telefonu.", "Ainda não foi detetada uma chamada reencaminhada. Verifique o código da operadora e ligue novamente de outro telefone.", "Aún no se ha detectado una llamada desviada. Comprueba el código del operador y vuelve a llamar desde otro teléfono.", "Noch kein weitergeleiteter Anruf erkannt. Prüfen Sie den Netzcode und rufen Sie erneut von einem anderen Telefon an.", "Aucun appel transféré détecté. Vérifiez le code opérateur et appelez à nouveau depuis un autre téléphone.", "Nog geen doorgeschakeld gesprek gedetecteerd. Controleer de provider-code en bel opnieuw vanaf een andere telefoon.", "Nessuna chiamata inoltrata rilevata. Controlla il codice dell’operatore e richiama da un altro telefono.", "Переадресованный звонок пока не обнаружен. Проверьте код оператора и позвоните снова с другого телефона.", "Henüz yönlendirilmiş arama algılanmadı. Operatör kodunu kontrol edin ve başka bir telefondan tekrar arayın.", "転送された通話がまだ検出されません。通信事業者コードを確認し、別の電話から再度おかけください。", "尚未检测到转接来电。请检查运营商代码，并使用另一部手机再次拨打。", "尚未偵測到轉接來電。請檢查電信業者代碼，並使用另一支手機再次撥打。", "Переадресований дзвінок ще не виявлено. Перевірте код оператора та зателефонуйте ще раз з іншого телефона。"), Toast.LENGTH_LONG).show()
                             }
                         } catch (e: Exception) {
-                            verifyButton.text = "Sprawdź przekierowanie"
-                            Toast.makeText(ctx, "Weryfikacja: ${e.message}", Toast.LENGTH_LONG).show()
+                            verifyButton.text = ReceptionistStrings.tr("Verify forwarding", "Sprawdź przekierowanie", "Verificar o reencaminhamento", "Verificar el desvío", "Weiterleitung prüfen", "Vérifier le renvoi", "Doorschakeling controleren", "Verifica inoltro", "Проверить переадресацию", "Yönlendirmeyi doğrula", "転送を確認", "检查呼叫转接", "檢查通話轉接", "Перевірити переадресацію")
+                            Toast.makeText(ctx, ReceptionistStrings.tr("Verification failed: ", "Weryfikacja nie powiodła się: ", "A verificação falhou: ", "La verificación falló: ", "Überprüfung fehlgeschlagen: ", "Échec de la vérification : ", "Controle mislukt: ", "Verifica non riuscita: ", "Проверка не удалась: ", "Doğrulama başarısız: ", "確認に失敗しました：", "验证失败：", "驗證失敗：", "Перевірка не вдалася: ") + (e.message ?: ""), Toast.LENGTH_LONG).show()
                         } finally {
                             verifyButton.isEnabled = true
                         }
@@ -676,7 +807,7 @@ class ReceptionistTabFragment : TabFragment() {
                 }
                 dialog.show()
             } catch (e: Exception) {
-                Toast.makeText(ctx, "Nie udało się pobrać kodów: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, ReceptionistStrings.tr("Could not load forwarding codes: ", "Nie udało się pobrać kodów przekierowania: ", "Não foi possível carregar os códigos de reencaminhamento: ", "No se pudieron cargar los códigos de desvío: ", "Weiterleitungscodes konnten nicht geladen werden: ", "Impossible de charger les codes de renvoi : ", "Doorschakelcodes konden niet worden geladen: ", "Impossibile caricare i codici di inoltro: ", "Не удалось загрузить коды переадресации: ", "Yönlendirme kodları yüklenemedi: ", "転送コードを読み込めませんでした：", "无法加载呼叫转接代码：", "無法載入通話轉接代碼：", "Не вдалося завантажити коди переадресації: ") + (e.message ?: ""), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -701,8 +832,8 @@ class ReceptionistTabFragment : TabFragment() {
         form.addView(email)
         form.addView(taxId)
         val dialog = AlertDialog.Builder(ctx)
-            .setTitle("Brazil PIX payment")
-            .setMessage("Enter the payer details to create a one-time PIX QR code.")
+            .setTitle(ReceptionistStrings.text("Brazil PIX payment"))
+            .setMessage(ReceptionistStrings.text("Enter the payer details to create a one-time PIX QR code."))
             .setView(form)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Create PIX", null)
@@ -713,7 +844,7 @@ class ReceptionistTabFragment : TabFragment() {
                 val payerEmail = email.text.toString().trim()
                 val normalizedTaxId = ReceptionistApi.normalizeBrazilianTaxId(taxId.text.toString())
                 if (payerName.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(payerEmail).matches() || normalizedTaxId == null) {
-                    Toast.makeText(ctx, "Enter a name, valid email and valid CPF/CNPJ.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, ReceptionistStrings.text("Enter a name, valid email and valid CPF/CNPJ."), Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
                 if (creatingReceptionistPix) return@setOnClickListener
@@ -727,10 +858,10 @@ class ReceptionistTabFragment : TabFragment() {
                         if (paymentStatus == "paid" || paymentStatus == "succeeded") {
                             val verified = ReceptionistApi.verifyReceptionistPayment(ctx, session.paymentIntentId, null, plan)
                             if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
-                                Toast.makeText(ctx, "Płatność PIX potwierdzona — pakiet aktywny.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(ctx, ReceptionistStrings.text("Payment confirmed — plan activated."), Toast.LENGTH_LONG).show()
                                 loadRealData()
                             } else {
-                                Toast.makeText(ctx, "Płatność PIX oczekuje na potwierdzenie.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(ctx, ReceptionistStrings.text("PIX payment pending confirmation."), Toast.LENGTH_LONG).show()
                             }
                         } else if (session.pixCode.isBlank()) {
                             throw IllegalStateException("Serwer nie zwrócił kodu PIX QR.")
@@ -738,7 +869,7 @@ class ReceptionistTabFragment : TabFragment() {
                             showPixPaymentSession(plan, session)
                         }
                     } catch (e: Exception) {
-                        Toast.makeText(ctx, "PIX payment failed: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, ReceptionistStrings.text("PIX payment failed: ") + e.message, Toast.LENGTH_LONG).show()
                     } finally {
                         creatingReceptionistPix = false
                     }
@@ -780,7 +911,7 @@ class ReceptionistTabFragment : TabFragment() {
                 }
                 qr.setImageBitmap(bitmap)
             } catch (e: Exception) {
-                Toast.makeText(ctx, "Could not generate PIX QR code: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Could not generate PIX QR code: ") + e.message, Toast.LENGTH_LONG).show()
             }
         }
         val code = TextView(ctx).apply {
@@ -792,7 +923,7 @@ class ReceptionistTabFragment : TabFragment() {
         content.addView(code)
         val dialog = AlertDialog.Builder(ctx)
             .setTitle("PIX — ${plan.name}")
-            .setMessage("Scan the QR code or copy the PIX code. Payment status is checked automatically.")
+            .setMessage(ReceptionistStrings.text("Scan the QR code or copy the PIX code. Payment status is checked automatically."))
             .setView(ScrollView(ctx).apply { addView(content) })
             .setNegativeButton("Close", null)
             .setPositiveButton("Copy PIX code", null)
@@ -803,7 +934,7 @@ class ReceptionistTabFragment : TabFragment() {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp PIX", session.pixCode))
-                Toast.makeText(ctx, "PIX code copied", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("PIX code copied"), Toast.LENGTH_SHORT).show()
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 verifyReceptionistPix(true)
@@ -823,13 +954,13 @@ class ReceptionistTabFragment : TabFragment() {
             try {
                 val plans = ReceptionistApi.listPlans(ctx).sortedBy { it.minutes }
                 if (plans.isEmpty()) {
-                    Toast.makeText(ctx, "Brak dostępnych pakietów PIX dla tego kraju.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, ReceptionistStrings.text("No PIX packages available for this country."), Toast.LENGTH_LONG).show()
                     return@launch
                 }
                 var selected = 0
                 val labels = plans.map { "${it.name} — ${it.minutes} min" }.toTypedArray()
                 AlertDialog.Builder(ctx)
-                    .setTitle("Wybierz pakiet do płatności PIX")
+                    .setTitle(ReceptionistStrings.text("Choose a PIX payment plan"))
                     .setSingleChoiceItems(labels, selected) { _, which -> selected = which }
                     .setPositiveButton("Kontynuuj") { _, _ ->
                         plans.getOrNull(selected)?.let { showPixPaymentForm(it) }
@@ -837,7 +968,7 @@ class ReceptionistTabFragment : TabFragment() {
                     .setNegativeButton("Anuluj", null)
                     .show()
             } catch (e: Exception) {
-                Toast.makeText(ctx, "Nie udało się pobrać pakietów: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Could not load subscription plans: ") + e.message, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -848,7 +979,7 @@ class ReceptionistTabFragment : TabFragment() {
             try {
                 val plans = ReceptionistApi.listPlans(ctx).sortedBy { it.minutes }
                 if (plans.isEmpty()) {
-                    Toast.makeText(ctx, "No subscription plans available for your country yet.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, ReceptionistStrings.text("No subscription plans available for your country yet."), Toast.LENGTH_LONG).show()
                     return@launch
                 }
                 // Backend region languages become the default unless user picked their own.
@@ -925,7 +1056,7 @@ class ReceptionistTabFragment : TabFragment() {
                 }
                 builder.show()
             } catch (e: Exception) {
-                Toast.makeText(ctx, "Błąd pobierania planów: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Could not load subscription plans: ") + e.message, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -943,10 +1074,10 @@ class ReceptionistTabFragment : TabFragment() {
                     val verified = ReceptionistApi.verifyReceptionistPayment(ctx, null, subscription.subscriptionId, plan)
                     nativeSubscriptionCheckoutInProgress = false
                     if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
-                        Toast.makeText(ctx, "Subskrypcja aktywowana.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, ReceptionistStrings.text("Subscription activated."), Toast.LENGTH_LONG).show()
                         loadRealData()
                     } else {
-                        Toast.makeText(ctx, "Status subskrypcji: ${verified.status}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, ReceptionistStrings.text("Subscription status: ") + verified.status, Toast.LENGTH_LONG).show()
                     }
                     return@launch
                 }
@@ -964,7 +1095,7 @@ class ReceptionistTabFragment : TabFragment() {
                     ?: throw IllegalStateException("Stripe PaymentSheet is not ready.")
             } catch (e: Exception) {
                 nativeSubscriptionCheckoutInProgress = false
-                Toast.makeText(ctx, "Stripe checkout failed: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Payment failed: ") + e.message, Toast.LENGTH_LONG).show()
             }
         } ?: run { nativeSubscriptionCheckoutInProgress = false }
     }
@@ -979,15 +1110,15 @@ class ReceptionistTabFragment : TabFragment() {
                     try {
                         val verified = ReceptionistApi.verifyReceptionistPayment(ctx, null, subscription.subscriptionId, plan)
                         if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
-                            Toast.makeText(ctx, "Płatność potwierdzona — pakiet aktywny.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(ctx, ReceptionistStrings.text("Payment confirmed — plan activated."), Toast.LENGTH_LONG).show()
                             pendingSubscriptionPlan = null
                             pendingNativeSubscription = null
                             loadRealData()
                         } else {
-                            Toast.makeText(ctx, "Płatność oczekuje na potwierdzenie: ${verified.status}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(ctx, ReceptionistStrings.text("Payment pending confirmation.") + " ${verified.status}", Toast.LENGTH_LONG).show()
                         }
                     } catch (e: Exception) {
-                        Toast.makeText(ctx, "Nie udało się potwierdzić płatności: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, ReceptionistStrings.text("Could not verify payment: ") + e.message, Toast.LENGTH_LONG).show()
                     } finally {
                         nativeSubscriptionCheckoutInProgress = false
                     }
@@ -997,13 +1128,13 @@ class ReceptionistTabFragment : TabFragment() {
                 nativeSubscriptionCheckoutInProgress = false
                 pendingSubscriptionPlan = null
                 pendingNativeSubscription = null
-                Toast.makeText(ctx, "Płatność anulowana.", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Payment cancelled."), Toast.LENGTH_LONG).show()
             }
             is PaymentSheetResult.Failed -> {
                 nativeSubscriptionCheckoutInProgress = false
                 pendingSubscriptionPlan = null
                 pendingNativeSubscription = null
-                Toast.makeText(ctx, "Płatność nie powiodła się: ${result.error.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Payment failed: ") + result.error.message, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1026,13 +1157,13 @@ class ReceptionistTabFragment : TabFragment() {
                     receptionistPixDialog?.dismiss()
                     receptionistPixPlan = null
                     receptionistPixSession = null
-                    Toast.makeText(ctx, "Payment confirmed — plan activated.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, ReceptionistStrings.text("Payment confirmed — plan activated."), Toast.LENGTH_LONG).show()
                     loadRealData()
                 } else if (showMessage) {
-                    Toast.makeText(ctx, "Payment status: ${result.status}. Try again after payment.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, ReceptionistStrings.text("Payment pending confirmation.") + " ${result.status}", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
-                if (showMessage) Toast.makeText(ctx, "Could not verify PIX payment: ${e.message}", Toast.LENGTH_LONG).show()
+                if (showMessage) Toast.makeText(ctx, ReceptionistStrings.text("Could not verify payment: ") + e.message, Toast.LENGTH_LONG).show()
             } finally {
                 if (verifyingReceptionistPixIntentId == session.paymentIntentId) {
                     verifyingReceptionistPix = false
@@ -1067,7 +1198,7 @@ class ReceptionistTabFragment : TabFragment() {
                             Toast.LENGTH_LONG).show()
                         loadRealData()
                     } catch (e: Exception) {
-                        Toast.makeText(ctx, "Cancel failed: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, ReceptionistStrings.text("Cancel failed: ") + e.message, Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -1249,7 +1380,7 @@ class ReceptionistTabFragment : TabFragment() {
             demoPlayingScenario = scenario
         } catch (e: Exception) {
             demoPlayingScenario = null
-            Toast.makeText(ctx, "Demo: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, ReceptionistStrings.text("Demo: ") + e.message, Toast.LENGTH_LONG).show()
         }
         rebuild()
     }

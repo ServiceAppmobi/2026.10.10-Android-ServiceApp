@@ -63,7 +63,15 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     private var deviceCalendarSwitch: Switch? = null
     private val deviceCalendarPermissionRequest = 7304
     private data class WorkingDay(var enabled: Boolean, var startHour: Int, var startMinute: Int, var endHour: Int, var endMinute: Int)
-    private val dayNames = listOf("Pon", "Wt", "Śr", "Czw", "Pt", "Sob", "Niedz")
+    private val dayNames = listOf(
+        ReceptionistStrings.tr("Mon", "Pon", "Seg", "Lun", "Mo", "Lun", "Ma", "Lun", "Пн", "Pzt", "月", "周一", "週一", "Пн"),
+        ReceptionistStrings.tr("Tue", "Wt", "Ter", "Mar", "Di", "Mar", "Di", "Mar", "Вт", "Sal", "火", "周二", "週二", "Вт"),
+        ReceptionistStrings.tr("Wed", "Śr", "Qua", "Mié", "Mi", "Mer", "Wo", "Mer", "Ср", "Çar", "水", "周三", "週三", "Ср"),
+        ReceptionistStrings.tr("Thu", "Czw", "Qui", "Jue", "Do", "Jeu", "Do", "Gio", "Чт", "Per", "木", "周四", "週四", "Чт"),
+        ReceptionistStrings.tr("Fri", "Pt", "Sex", "Vie", "Fr", "Ven", "Vr", "Ven", "Пт", "Cum", "金", "周五", "週五", "Пт"),
+        ReceptionistStrings.tr("Sat", "Sob", "Sáb", "Sáb", "Sa", "Sam", "Za", "Sab", "Сб", "Cmt", "土", "周六", "週六", "Сб"),
+        ReceptionistStrings.tr("Sun", "Niedz", "Dom", "Dom", "So", "Dim", "Zo", "Dom", "Вс", "Paz", "日", "周日", "週日", "Нд")
+    )
     private val weeklySchedule = mutableListOf<WorkingDay>()
     // If server hours use a format the weekly editor cannot safely parse,
     // keep the server text intact and require direct text editing instead.
@@ -74,14 +82,14 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         if (!ReceptionistApi.hasAuthenticatedLogin(this)) {
             Toast.makeText(
                 this,
-                "Zaloguj się, aby otworzyć ustawienia AI Recepcjonistki.",
+                ReceptionistStrings.tr("Sign in to open AI Receptionist settings.", "Zaloguj się, aby otworzyć ustawienia AI Recepcjonistki.", "Inicie sessão para abrir as definições da rececionista IA.", "Inicia sesión para abrir los ajustes de la recepcionista IA.", "Melden Sie sich an, um die Einstellungen der KI-Rezeption zu öffnen.", "Connectez-vous pour ouvrir les paramètres de la réceptionniste IA.", "Log in om de instellingen van de AI-receptionist te openen.", "Accedi per aprire le impostazioni della receptionist IA.", "Войдите, чтобы открыть настройки ИИ-администратора.", "Yapay zekâ resepsiyonist ayarlarını açmak için giriş yapın.", "AI受付の設定を開くにはログインしてください。", "请登录以打开 AI 接待员设置。", "請登入以開啟 AI 接待員設定。", "Увійдіть, щоб відкрити налаштування ШІ-адміністратора."),
                 Toast.LENGTH_LONG
             ).show()
             startActivity(Intent(this, LoginOrRegisterActivity::class.java))
             finish()
             return
         }
-        title = "Ustawienia AI Recepcjonistki"
+        title = ReceptionistStrings.tr("AI Receptionist settings", "Ustawienia AI Recepcjonistki", "Definições da rececionista IA", "Ajustes de la recepcionista IA", "Einstellungen der KI-Rezeption", "Paramètres de la réceptionniste IA", "Instellingen AI-receptionist", "Impostazioni receptionist IA", "Настройки ИИ-администратора", "Yapay zekâ resepsiyonist ayarları", "AI受付の設定", "AI 接待员设置", "AI 接待員設定", "Налаштування ШІ-адміністратора")
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         if (intent?.data?.scheme == "serviceapp") {
             when (intent.data?.host) {
@@ -91,23 +99,23 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     ReceptionistApi.setGoogleCalendarConnected(this, false)
                     Toast.makeText(
                         this,
-                        "Otrzymano powrót z Google, ale serwer nie potwierdził jeszcze połączenia. Status pozostaje nieaktywny.",
+                        ReceptionistStrings.text("Google returned to the app, but the server has not confirmed the connection yet. Status remains inactive."),
                         Toast.LENGTH_LONG
                     ).show()
                 }
                 "billing-success" -> {
-                    Toast.makeText(this, "Weryfikuję płatność Stripe…", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, ReceptionistStrings.tr("Verifying Stripe payment…", "Weryfikuję płatność Stripe…", "A verificar o pagamento Stripe…", "Verificando el pago de Stripe…", "Stripe-Zahlung wird überprüft…", "Vérification du paiement Stripe…", "Stripe-betaling controleren…", "Verifica del pagamento Stripe…", "Проверка платежа Stripe…", "Stripe ödemesi doğrulanıyor…", "Stripeの支払いを確認中…", "正在验证 Stripe 付款…", "正在驗證 Stripe 付款…", "Перевірка платежу Stripe…"), Toast.LENGTH_LONG).show()
                     scope.launch {
                         try {
                             val usage = ReceptionistApi.getUsage(this@ReceptionistSettingsActivity)
                             val active = usage.hasPaidPlan
                             Toast.makeText(
                                 this@ReceptionistSettingsActivity,
-                                if (active) "Subskrypcja AI Receptionist aktywna." else "Płatność oczekuje na potwierdzenie.",
+                                if (active) ReceptionistStrings.text("Subscription activated.") else ReceptionistStrings.text("Payment pending confirmation."),
                                 Toast.LENGTH_LONG
                             ).show()
                         } catch (e: Exception) {
-                            Toast.makeText(this@ReceptionistSettingsActivity, "Nie udało się sprawdzić płatności: ${e.message}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("Could not verify payment: ") + e.message, Toast.LENGTH_LONG).show()
                         }
                     }
                 }
@@ -130,7 +138,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
         // 1. Natural Gemini 4 Live Voice Card
         val voiceCard = makeCard()
-        voiceCard.addView(makeLabel("Naturalny głos (Gemini 4 Live)", 16f, true))
+        voiceCard.addView(makeLabel(ReceptionistStrings.tr("Natural voice (Gemini 4 Live)", "Naturalny głos (Gemini 4 Live)", "Voz natural (Gemini 4 Live)", "Voz natural (Gemini 4 Live)", "Natürliche Stimme (Gemini 4 Live)", "Voix naturelle (Gemini 4 Live)", "Natuurlijke stem (Gemini 4 Live)", "Voce naturale (Gemini 4 Live)", "Естественный голос (Gemini 4 Live)", "Doğal ses (Gemini 4 Live)", "自然な音声 (Gemini 4 Live)", "自然语音 (Gemini 4 Live)", "自然語音 (Gemini 4 Live)", "Природний голос (Gemini 4 Live)"), 16f, true))
         voiceCard.addView(makeLabel("Wybierz ludzki głos używany w połączeniach Twilio i testach na żywo.", 12f, false, "#6B7280"))
         voiceButtonsContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -139,7 +147,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         rebuildVoiceButtons()
         voiceCard.addView(voiceButtonsContainer)
 
-        previewBtn = makeButton("🔊 Odsłuchaj naturalny głos Gemini", "#EFF6FF", "#1D4ED8") {
+        previewBtn = makeButton(ReceptionistStrings.tr("🔊 Preview natural Gemini voice", "🔊 Odsłuchaj naturalny głos Gemini", "🔊 Pré-visualizar a voz natural Gemini", "🔊 Escuchar voz natural de Gemini", "🔊 Natürliche Gemini-Stimme anhören", "🔊 Écouter la voix naturelle Gemini", "🔊 Natuurlijke Gemini-stem beluisteren", "🔊 Ascolta la voce naturale Gemini", "🔊 Прослушать естественный голос Gemini", "🔊 Doğal Gemini sesini dinle", "🔊 Geminiの自然な音声を試聴", "🔊 试听 Gemini 自然语音", "🔊 試聽 Gemini 自然語音", "🔊 Прослухати природний голос Gemini"), "#EFF6FF", "#1D4ED8") {
             playGeminiVoicePreview()
         }
         voiceCard.addView(previewBtn)
@@ -147,35 +155,35 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
         // 2. Greeting & Hours & Transfer Phone
         val cfgCard = makeCard()
-        cfgCard.addView(makeLabel("Powitanie Recepcjonistki", 15f, true))
+        cfgCard.addView(makeLabel(ReceptionistStrings.tr("Receptionist greeting", "Powitanie Recepcjonistki", "Saudação da rececionista", "Saludo de la recepcionista", "Begrüßung der Rezeption", "Message d’accueil de la réceptionniste", "Begroeting receptionist", "Saluto della receptionist", "Приветствие администратора", "Resepsiyonist selamlaması", "受付の挨拶", "接待员问候语", "接待員問候語", "Привітання адміністратора"), 15f, true))
         greetingInput = makeInput(ReceptionistApi.getGreeting(this), 3)
         greetingInput.hint = ReceptionistStrings.greetingHint
         cfgCard.addView(greetingInput)
         cfgCard.addView(makeLabel(ReceptionistStrings.greetingHelp, 12f, false, "#6B7280")
             .apply { setPadding(0, dp(6), 0, 0) })
 
-        cfgCard.addView(makeLabel("Godziny pracy", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
+        cfgCard.addView(makeLabel(ReceptionistStrings.tr("Working hours", "Godziny pracy", "Horário de funcionamento", "Horario laboral", "Arbeitszeiten", "Heures de travail", "Werktijden", "Orari di lavoro", "Рабочие часы", "Çalışma saatleri", "営業時間", "工作时间", "工作時間", "Робочі години"), 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         hoursInput = makeInput(ReceptionistApi.getWorkHours(this), 1)
         cfgCard.addView(hoursInput)
-        cfgCard.addView(makeButton("Edytuj tygodniowy grafik", "#EFF6FF", "#1D4ED8") {
+        cfgCard.addView(makeButton(ReceptionistStrings.tr("Edit weekly schedule", "Edytuj tygodniowy grafik", "Editar horário semanal", "Editar horario semanal", "Wochenplan bearbeiten", "Modifier le planning hebdomadaire", "Weekrooster bewerken", "Modifica orario settimanale", "Изменить недельное расписание", "Haftalık programı düzenle", "週間スケジュールを編集", "编辑每周时间表", "編輯每週時間表", "Редагувати тижневий графік"), "#EFF6FF", "#1D4ED8") {
             showWeeklyScheduleDialog()
         })
 
-        cfgCard.addView(makeLabel("Numer przekierowania (Twój telefon)", 15f, true).apply { setPadding(0, dp(12), 0, 0) })
+        cfgCard.addView(makeLabel(ReceptionistStrings.tr("Forwarding number (your phone)", "Numer przekierowania (Twój telefon)", "Número de reencaminhamento (o seu telefone)", "Número de desvío (tu teléfono)", "Weiterleitungsnummer (Ihr Telefon)", "Numéro de transfert (votre téléphone)", "Doorschakelnummer (uw telefoon)", "Numero di inoltro (il tuo telefono)", "Номер переадресации (ваш телефон)", "Yönlendirme numarası (telefonunuz)", "転送先番号（あなたの電話）", "转接号码（您的电话）", "轉接號碼（您的電話）", "Номер переадресації (ваш телефон)"), 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         transferInput = makeInput(ReceptionistApi.getTransferPhone(this), 1)
         cfgCard.addView(transferInput)
 
         val businessCard = makeCard()
-        businessCard.addView(makeLabel("Firma i usługi", 15f, true))
-        businessCard.addView(makeLabel("Te informacje pomagają AI odpowiadać na pytania klientów o ofertę i ceny.", 12f, false, "#6B7280"))
-        businessNameInput = makeInput("ServiceApp", 1).apply { hint = "Nazwa firmy" }
-        receptionistNameInput = makeInput("Sofia", 1).apply { hint = "Imię recepcjonistki" }
+        businessCard.addView(makeLabel(ReceptionistStrings.tr("Business and services", "Firma i usługi", "Empresa e serviços", "Empresa y servicios", "Unternehmen und Leistungen", "Entreprise et services", "Bedrijf en diensten", "Azienda e servizi", "Компания и услуги", "Şirket ve hizmetler", "会社とサービス", "企业和服务", "企業與服務", "Компанія та послуги"), 15f, true))
+        businessCard.addView(makeLabel(ReceptionistStrings.tr("This information helps the AI answer customer questions about your services and prices.", "Te informacje pomagają AI odpowiadać na pytania klientów o ofertę i ceny.", "Estas informações ajudam a IA a responder a perguntas dos clientes sobre serviços e preços.", "Esta información ayuda a la IA a responder preguntas de los clientes sobre servicios y precios.", "Diese Angaben helfen der KI, Kundenfragen zu Leistungen und Preisen zu beantworten.", "Ces informations aident l’IA à répondre aux questions des clients sur les services et les prix.", "Deze informatie helpt de AI vragen van klanten over diensten en prijzen te beantwoorden.", "Queste informazioni aiutano l’IA a rispondere alle domande dei clienti su servizi e prezzi.", "Эта информация помогает ИИ отвечать на вопросы клиентов об услугах и ценах.", "Bu bilgiler yapay zekânın müşterilerin hizmetler ve fiyatlar hakkındaki sorularını yanıtlamasına yardımcı olur.", "この情報は、サービスや料金に関するお客様の質問にAIが回答するために役立ちます。", "这些信息可帮助 AI 回答客户有关服务和价格的问题。", "這些資訊可協助 AI 回答客戶關於服務與價格的問題。", "Ця інформація допомагає ШІ відповідати на запитання клієнтів про послуги та ціни。"), 12f, false, "#6B7280"))
+        businessNameInput = makeInput("ServiceApp", 1).apply { hint = ReceptionistStrings.tr("Business name", "Nazwa firmy", "Nome da empresa", "Nombre de la empresa", "Firmenname", "Nom de l’entreprise", "Bedrijfsnaam", "Nome azienda", "Название компании", "Şirket adı", "会社名", "企业名称", "企業名稱", "Назва компанії") }
+        receptionistNameInput = makeInput("Sofia", 1).apply { hint = ReceptionistStrings.tr("Receptionist name", "Imię recepcjonistki", "Nome da rececionista", "Nombre de la recepcionista", "Name der Rezeption", "Nom de la réceptionniste", "Naam receptionist", "Nome receptionist", "Имя администратора", "Resepsiyonist adı", "受付担当者名", "接待员姓名", "接待員姓名", "Ім’я адміністратора") }
         servicesInput = makeInput("", 3).apply {
-            hint = "Usługi, np. hydraulika, elektryka, sprzątanie"
+            hint = ReceptionistStrings.tr("Services, e.g. plumbing, electrical, cleaning", "Usługi, np. hydraulika, elektryka, sprzątanie", "Serviços, por exemplo canalização, eletricidade, limpeza", "Servicios, p. ej., fontanería, electricidad, limpieza", "Leistungen, z. B. Sanitär, Elektro, Reinigung", "Services, p. ex. plomberie, électricité, nettoyage", "Diensten, bijv. loodgieterij, elektra, schoonmaak", "Servizi, ad es. idraulica, elettricità, pulizie", "Услуги, например сантехника, электрика, уборка", "Hizmetler, ör. tesisat, elektrik, temizlik", "サービス（例：配管、電気、清掃）", "服务，例如管道、电气、清洁", "服務，例如水管、電工、清潔", "Послуги, наприклад сантехніка, електрика, прибирання")
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
         pricingInput = makeInput("", 3).apply {
-            hint = "Cennik, np. Hydraulika: R$100; Elektryka: R$150"
+            hint = ReceptionistStrings.tr("Price list, e.g. Plumbing: R$100; Electrical: R$150", "Cennik, np. Hydraulika: R$100; Elektryka: R$150", "Tabela de preços, ex.: Canalização: R$100; Eletricidade: R$150", "Lista de precios, p. ej., Fontanería: R$100; Electricidad: R$150", "Preisliste, z. B. Sanitär: R$100; Elektro: R$150", "Tarifs, ex. : Plomberie : R$100 ; Électricité : R$150", "Prijslijst, bijv. Loodgieter: R$100; Elektricien: R$150", "Listino prezzi, es. Idraulica: R$100; Elettricità: R$150", "Прайс-лист, например: Сантехника — R$100; Электрика — R$150", "Fiyat listesi, ör. Tesisat: R$100; Elektrik: R$150", "料金表（例：配管 R$100、電気工事 R$150）", "价目表，例如：管道维修 R$100；电气维修 R$150", "價目表，例如：水管維修 R$100；電工服務 R$150", "Прайс-лист, наприклад: Сантехніка — R$100; Електрика — R$150")
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
         businessNameInput.isEnabled = false
@@ -212,7 +220,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             listOf(30, 45, 60, 90).forEach { minutes ->
                 val option = RadioButton(this@ReceptionistSettingsActivity).apply {
                     id = minutes
-                    text = "${minutes} min"
+                    text = "${minutes} ${ReceptionistStrings.tr("min", "min", "min", "min", "Min.", "min", "min", "min", "мин", "dk", "分", "分钟", "分鐘", "хв")}"
                     isChecked = ReceptionistApi.getVisitDuration(this@ReceptionistSettingsActivity) == minutes
                     textSize = 12f
                 }
@@ -227,19 +235,19 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
         // 3. Notifications Card
         val notifCard = makeCard()
-        notifCard.addView(makeLabel("Powiadomienia", 15f, true))
+        notifCard.addView(makeLabel(ReceptionistStrings.tr("Notifications", "Powiadomienia", "Notificações", "Notificaciones", "Benachrichtigungen", "Notifications", "Meldingen", "Notifiche", "Уведомления", "Bildirimler", "通知", "通知", "通知", "Сповіщення"), 15f, true))
         smsSwitch = Switch(this).apply {
-            text = "Potwierdzenie SMS dla klienta"
+            text = ReceptionistStrings.tr("SMS confirmation for the customer", "Potwierdzenie SMS dla klienta", "Confirmação por SMS para o cliente", "Confirmación por SMS para el cliente", "SMS-Bestätigung für den Kunden", "Confirmation SMS pour le client", "Sms-bevestiging voor de klant", "Conferma SMS per il cliente", "SMS-подтверждение для клиента", "Müşteri için SMS onayı", "お客様へのSMS確認", "向客户发送短信确认", "向客戶傳送簡訊確認", "SMS-підтвердження для клієнта")
             isChecked = ReceptionistApi.isSmsEnabled(this@ReceptionistSettingsActivity)
             setPadding(0, dp(8), 0, dp(8))
         }
         waSwitch = Switch(this).apply {
-            text = "Podsumowania WhatsApp"
+            text = ReceptionistStrings.tr("WhatsApp summaries", "Podsumowania WhatsApp", "Resumos por WhatsApp", "Resúmenes de WhatsApp", "WhatsApp-Zusammenfassungen", "Résumés WhatsApp", "WhatsApp-samenvattingen", "Riepiloghi WhatsApp", "Сводки WhatsApp", "WhatsApp özetleri", "WhatsApp の要約", "WhatsApp 摘要", "WhatsApp 摘要", "Підсумки WhatsApp")
             isChecked = ReceptionistApi.isWhatsappEnabled(this@ReceptionistSettingsActivity)
             setPadding(0, dp(8), 0, dp(8))
         }
         pushSwitch = Switch(this).apply {
-            text = "Powiadomienia push"
+            text = ReceptionistStrings.tr("Push notifications", "Powiadomienia push", "Notificações push", "Notificaciones push", "Push-Benachrichtigungen", "Notifications push", "Pushmeldingen", "Notifiche push", "Push-уведомления", "Anlık bildirimler", "プッシュ通知", "推送通知", "推播通知", "Push-сповіщення")
             isChecked = ReceptionistApi.isPushEnabled(this@ReceptionistSettingsActivity)
             setPadding(0, dp(8), 0, dp(8))
         }
@@ -277,7 +285,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         ).apply { setPadding(0, dp(4), 0, dp(8)) })
         var updatingCalendarMode = false
         val automaticBooking = Switch(this).apply {
-            text = "Automatyczna rezerwacja wizyt"
+            text = ReceptionistStrings.tr("Automatic appointment booking", "Automatyczna rezerwacja wizyt", "Marcação automática de consultas", "Reserva automática de citas", "Automatische Terminbuchung", "Réservation automatique de rendez-vous", "Automatisch afspraken boeken", "Prenotazione automatica degli appuntamenti", "Автоматическое бронирование встреч", "Otomatik randevu rezervasyonu", "予約の自動登録", "自动预约", "自動預約", "Автоматичне бронювання зустрічей")
             isChecked = ReceptionistApi.getMode(this@ReceptionistSettingsActivity) == "calendar"
             setPadding(0, dp(8), 0, dp(8))
             setOnCheckedChangeListener { control, enabled ->
@@ -291,7 +299,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                                 updatingCalendarMode = true
                                 control.isChecked = false
                                 updatingCalendarMode = false
-                                Toast.makeText(this@ReceptionistSettingsActivity, "Wymagana aktywna płatna subskrypcja AI Receptionist.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("AI Receptionist requires an active paid subscription."), Toast.LENGTH_LONG).show()
                                 return@launch
                             }
                         }
@@ -307,7 +315,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                         updatingCalendarMode = true
                         control.isChecked = !enabled
                         updatingCalendarMode = false
-                        Toast.makeText(this@ReceptionistSettingsActivity, "Kalendarz: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("Calendar error: ") + e.message, Toast.LENGTH_LONG).show()
                     } finally {
                         control.isEnabled = true
                     }
@@ -326,7 +334,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     val authUrl = ReceptionistApi.googleCalendarAuthUrl(this@ReceptionistSettingsActivity)
                     startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(authUrl)))
                 } catch (e: Exception) {
-                    Toast.makeText(this@ReceptionistSettingsActivity, "Google Calendar: ${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("Google Calendar error: ") + e.message, Toast.LENGTH_LONG).show()
                 }
             }
         })
@@ -334,16 +342,16 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
         // Native device-calendar sync mirrors the iOS EventKit integration.
         val deviceCalendarCard = makeCard()
-        deviceCalendarCard.addView(makeLabel("Synchronizacja z kalendarzem telefonu", 15f, true))
+        deviceCalendarCard.addView(makeLabel(ReceptionistStrings.tr("Phone calendar synchronization", "Synchronizacja z kalendarzem telefonu", "Sincronização com o calendário do telemóvel", "Sincronización con el calendario del teléfono", "Synchronisierung mit dem Telefonkalender", "Synchronisation avec le calendrier du téléphone", "Synchronisatie met de telefoonagenda", "Sincronizzazione con il calendario del telefono", "Синхронизация с календарём телефона", "Telefon takvimi senkronizasyonu", "スマートフォンのカレンダーと同期", "与手机日历同步", "與手機行事曆同步", "Синхронізація з календарем телефону"), 15f, true))
         deviceCalendarCard.addView(makeLabel(
-            "Dodawaj potwierdzone wizyty AI Recepcjonistki do domyślnego kalendarza urządzenia (Google, Outlook lub innego).",
+            ReceptionistStrings.text("Add confirmed AI Receptionist appointments to the device's default calendar (Google, Outlook or another)."),
             12f, false, "#6B7280"
         ).apply { setPadding(0, dp(4), 0, dp(8)) })
         if (ReceptionistApi.isDeviceCalendarSyncEnabled(this) && !ReceptionistCalendarSync.hasPermissions(this)) {
             ReceptionistApi.setDeviceCalendarSyncEnabled(this, false)
         }
         deviceCalendarSwitch = Switch(this).apply {
-            text = "Synchronizuj nowe wizyty automatycznie"
+            text = ReceptionistStrings.tr("Automatically sync new appointments", "Synchronizuj nowe wizyty automatycznie", "Sincronizar automaticamente novas marcações", "Sincronizar automáticamente las nuevas citas", "Neue Termine automatisch synchronisieren", "Synchroniser automatiquement les nouveaux rendez-vous", "Nieuwe afspraken automatisch synchroniseren", "Sincronizza automaticamente i nuovi appuntamenti", "Автоматически синхронизировать новые встречи", "Yeni randevuları otomatik senkronize et", "新しい予約を自動同期", "自动同步新预约", "自動同步新預約", "Автоматично синхронізувати нові зустрічі")
             isChecked = ReceptionistApi.isDeviceCalendarSyncEnabled(this@ReceptionistSettingsActivity)
             setOnCheckedChangeListener { control, enabled ->
                 if (!control.isEnabled) return@setOnCheckedChangeListener
@@ -658,8 +666,8 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             updateEnabled()
         }
         val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Godziny pracy — tydzień")
-            .setMessage("Wybierz dni pracy i ustaw godziny rozpoczęcia oraz zakończenia.")
+            .setTitle(ReceptionistStrings.text("Weekly working hours"))
+            .setMessage(ReceptionistStrings.text("Choose working days and set start and end times."))
             .setView(scroll)
             .setNegativeButton("Anuluj", null)
             .setPositiveButton("Zapisz", null)
@@ -668,7 +676,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 weeklySchedule.forEach { day ->
                     if (day.enabled && day.endHour * 60 + day.endMinute <= day.startHour * 60 + day.startMinute) {
-                        Toast.makeText(this, "Godzina zakończenia musi być późniejsza niż rozpoczęcia.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, ReceptionistStrings.text("End time must be later than start time."), Toast.LENGTH_LONG).show()
                         return@setOnClickListener
                     }
                 }
@@ -709,7 +717,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
     private fun playGeminiVoicePreview() {
         previewBtn.isEnabled = false
-        previewBtn.text = "Generowanie głosu Gemini..."
+        previewBtn.text = ReceptionistStrings.tr("Generating Gemini voice…", "Generowanie głosu Gemini...", "A gerar a voz Gemini…", "Generando voz de Gemini…", "Gemini-Stimme wird erstellt…", "Génération de la voix Gemini…", "Gemini-stem wordt gegenereerd…", "Generazione della voce Gemini…", "Создание голоса Gemini…", "Gemini sesi oluşturuluyor…", "Gemini音声を生成中…", "正在生成 Gemini 语音…", "正在產生 Gemini 語音…", "Створення голосу Gemini…")
         val text = greetingInput.text.toString().trim()
             .ifBlank { ReceptionistApi.standardGreeting(this) }
         val lang = ReceptionistApi.buildConfigFromPrefs(this).voiceLanguage ?: "pt-BR"
@@ -727,10 +735,10 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                     start()
                 }
             } catch (e: Exception) {
-                Toast.makeText(this@ReceptionistSettingsActivity, "Podgląd głosu: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("Voice preview error: ") + e.message, Toast.LENGTH_LONG).show()
             } finally {
                 previewBtn.isEnabled = true
-                previewBtn.text = "🔊 Odsłuchaj naturalny głos Gemini"
+                previewBtn.text = ReceptionistStrings.tr("🔊 Preview natural Gemini voice", "🔊 Odsłuchaj naturalny głos Gemini", "🔊 Pré-visualizar a voz natural Gemini", "🔊 Escuchar voz natural de Gemini", "🔊 Natürliche Gemini-Stimme anhören", "🔊 Écouter la voix naturelle Gemini", "🔊 Natuurlijke Gemini-stem beluisteren", "🔊 Ascolta la voce naturale Gemini", "🔊 Прослушать естественный голос Gemini", "🔊 Doğal Gemini sesini dinle", "🔊 Geminiの自然な音声を試聴", "🔊 试听 Gemini 自然语音", "🔊 試聽 Gemini 自然語音", "🔊 Прослухати природний голос Gemini")
             }
         }
     }
@@ -746,11 +754,11 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
 
     private fun saveSettings() {
         if (!businessProfileLoaded) {
-            Toast.makeText(this, "Poczekaj na pobranie ustawień firmy przed zapisem.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, ReceptionistStrings.text("Wait for the business profile to load before saving."), Toast.LENGTH_LONG).show()
             return
         }
         if (selectedLanguages.isEmpty()) {
-            Toast.makeText(this, "Wybierz co najmniej jeden język.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, ReceptionistStrings.text("Select at least one language."), Toast.LENGTH_LONG).show()
             return
         }
         ReceptionistApi.setAcceptedLanguages(this, selectedLanguages.joinToString(","))
@@ -773,10 +781,10 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 // Snapshot the user's edits before provisioning can re-apply server defaults.
                 ReceptionistApi.provisionTenantIfNeeded(this@ReceptionistSettingsActivity)
                 ReceptionistApi.saveConfig(this@ReceptionistSettingsActivity, editedConfig)
-                Toast.makeText(this@ReceptionistSettingsActivity, "Ustawienia zapisane na serwerze!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("Settings saved to server."), Toast.LENGTH_SHORT).show()
                 finish()
             } catch (e: Exception) {
-                Toast.makeText(this@ReceptionistSettingsActivity, "Zapisano lokalnie (serwer: ${e.message})", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@ReceptionistSettingsActivity, ReceptionistStrings.text("Saved locally (server: ") + e.message + ")", Toast.LENGTH_LONG).show()
                 finish()
             }
         }

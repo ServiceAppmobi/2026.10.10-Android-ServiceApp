@@ -126,10 +126,10 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
                 val manager = context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
                 listOf(
                     NotificationChannel(DEFAULT_CHANNEL_ID, DEFAULT_CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH),
-                    NotificationChannel(ORDERS_CHANNEL_ID, "ServiceApp — Orders", NotificationManager.IMPORTANCE_HIGH),
-                    NotificationChannel(ENQUIRIES_CHANNEL_ID, "ServiceApp — Enquiries", NotificationManager.IMPORTANCE_HIGH),
-                    NotificationChannel(PROMOTIONS_CHANNEL_ID, "ServiceApp — Promotions", NotificationManager.IMPORTANCE_DEFAULT),
-                    NotificationChannel(RECEPTIONIST_CHANNEL_ID, "ServiceApp — AI Receptionist", NotificationManager.IMPORTANCE_HIGH)
+                    NotificationChannel(ORDERS_CHANNEL_ID, context.getString(R.string.notification_channel_orders), NotificationManager.IMPORTANCE_HIGH),
+                    NotificationChannel(ENQUIRIES_CHANNEL_ID, context.getString(R.string.notification_channel_enquiries), NotificationManager.IMPORTANCE_HIGH),
+                    NotificationChannel(PROMOTIONS_CHANNEL_ID, context.getString(R.string.notification_channel_promotions), NotificationManager.IMPORTANCE_DEFAULT),
+                    NotificationChannel(RECEPTIONIST_CHANNEL_ID, context.getString(R.string.notification_channel_receptionist), NotificationManager.IMPORTANCE_HIGH)
                 ).forEach(manager::createNotificationChannel)
             }
         }

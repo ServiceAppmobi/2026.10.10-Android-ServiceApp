@@ -406,4 +406,8 @@
     <string name="notifications_unread">Sin leer</string>
     <string name="notifications_load_error">No se pudieron cargar las notificaciones.</string>
     <string name="notifications_read_error">No se pudo actualizar la notificación.</string>
+    <string name="notification_channel_orders">ServiceApp — Pedidos</string>
+        <string name="notification_channel_enquiries">ServiceApp — Consultas</string>
+        <string name="notification_channel_promotions">ServiceApp — Promociones</string>
+        <string name="notification_channel_receptionist">ServiceApp — Recepcionista IA</string>
 </resources>

@@ -396,4 +396,8 @@
     <string name="service_summary">Résumé des services</string>
 
     <string name="principal">Principal</string>
+    <string name="notification_channel_orders">ServiceApp — Commandes</string>
+        <string name="notification_channel_enquiries">ServiceApp — Demandes</string>
+        <string name="notification_channel_promotions">ServiceApp — Promotions</string>
+        <string name="notification_channel_receptionist">ServiceApp — Réceptionniste IA</string>
 </resources>

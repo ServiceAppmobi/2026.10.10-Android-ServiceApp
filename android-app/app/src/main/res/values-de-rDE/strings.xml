@@ -316,4 +316,8 @@
     <string name="remove_account_text">Are you sure you want to remove your account from ServiceApp System?</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
+    <string name="notification_channel_orders">ServiceApp — Aufträge</string>
+        <string name="notification_channel_enquiries">ServiceApp — Anfragen</string>
+        <string name="notification_channel_promotions">ServiceApp — Aktionen</string>
+        <string name="notification_channel_receptionist">ServiceApp — KI-Rezeption</string>
 </resources>
