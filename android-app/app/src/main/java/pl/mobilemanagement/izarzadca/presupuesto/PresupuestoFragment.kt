@@ -4,6 +4,7 @@ import pl.mobilemanagement.izarzadca.R
 
 import android.content.Intent
 import android.content.ClipData
+import android.app.AlertDialog
 import android.graphics.Color
 import android.net.Uri
 import android.graphics.Typeface
@@ -45,12 +46,10 @@ import kotlin.math.max
  * PresupuestoViewController (data → package → payment → send).
  *
  * Payment is real Stripe: the backend creates a PaymentIntent for the
- * existing Stripe price of the chosen package/country (the docs.serviceapp.mobi
- * catalogue), this screen presents Stripe PaymentSheet (no raw card fields
- * ever touch the app), and only after the backend confirms the succeeded
- * PaymentIntent (Presupuesto/ConfirmPayment, which generates and e-mails the
- * document) does the wizard advance to the send step. Cancel/failure stays
- * on the payment step and releases nothing.
+ * existing Stripe price of the chosen package/country, this screen presents
+ * Stripe PaymentSheet, and only after backend confirmation does the app
+ * generate and archive the PDF locally. Cloud archive sync is not claimed
+ * until the existing WebService exposes the archive endpoints.
  */
 class PresupuestoFragment : Fragment() {
 
@@ -820,14 +819,16 @@ class PresupuestoFragment : Fragment() {
 
     // MARK: - Step 4: send (only reachable after backend-confirmed payment)
 
-    private fun message(channel: String): String {
+    private fun message(channel: String, includePdf: Boolean = true): String {
         val clientName = client.ifBlank { "Mariana Lopez" }
         return if (channel == "E-mail") {
             "Hola $clientName,\n\nTe envío tu Presupuesto + Garantía + Manual de Uso.\n\n" +
                 "Empresa: $company\nOficio: $trade\nPaís: ${country.name}\n" +
                 "N° documento: $docNumber\nDirección: $address\n" +
                 "Fecha de instalación: $installDate\nTotal: $${money(total)}\n\n" +
-                "${country.law}\n\nAdjunto: Presupuesto + Garantía + Manual de Uso (PDF).\n\n" +
+                "${country.law}\n\n" +
+                (if (includePdf) "Adjunto: Presupuesto + Garantía + Manual de Uso (PDF).\n\n"
+                 else "El PDF no está disponible en este momento.\n\n") +
                 "Gracias,\n$company"
         } else {
             "Hola $clientName, te envío tu Presupuesto + Garantía + Manual de Uso. " +
@@ -946,7 +947,7 @@ class PresupuestoFragment : Fragment() {
         val file = ensurePdf()
         val intent = Intent(Intent.ACTION_SEND).apply {
             putExtra(Intent.EXTRA_SUBJECT, PresupuestoStrings.tr("Presupuesto + Garantía + Manual de Uso."))
-            putExtra(Intent.EXTRA_TEXT, message(channel))
+            putExtra(Intent.EXTRA_TEXT, message(channel, includePdf = file != null && channel != "SMS"))
             if (channel == "E-mail") putExtra(Intent.EXTRA_EMAIL, arrayOf(emailClient))
             if (channel == "SMS" || file == null) {
                 type = "text/plain"
