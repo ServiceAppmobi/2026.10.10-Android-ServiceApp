@@ -960,7 +960,7 @@ class PresupuestoFragment : Fragment() {
     }
 
     private fun retryCloudArchive() {
-        val paymentId = transaction.takeIf { it.startsWith("pi_") } ?: pendingPaymentIntentId
+        val paymentId = transaction.takeIf { it.startsWith("pi_") } ?: pendingPaymentIntentId.orEmpty()
         val pkg = chosenPackage ?: return
         if (paymentId.isBlank() || isArchiving) {
             toast("No hay una referencia de pago válida para reintentar el archivo.")
@@ -974,8 +974,9 @@ class PresupuestoFragment : Fragment() {
                 archiveError = null
                 toast("Documento guardado en el archivo de tu cuenta.")
             } catch (e: Exception) {
-                archiveError = e.message ?: "No se pudo guardar en la nube."
-                toast(archiveError ?: "No se pudo guardar en la nube.")
+                val message = e.message ?: "No se pudo guardar en la nube."
+                archiveError = message
+                toast(message)
             } finally {
                 isArchiving = false
                 rebuild()
