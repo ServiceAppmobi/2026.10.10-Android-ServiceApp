@@ -475,4 +475,5 @@
         <string name="notification_channel_enquiries">ServiceApp — Zapytania</string>
         <string name="notification_channel_promotions">ServiceApp — Promocje</string>
         <string name="notification_channel_receptionist">ServiceApp — Recepcjonistka AI</string>
+    <string name="presupuesto_title">Oferty i wyceny</string>
 </resources>
