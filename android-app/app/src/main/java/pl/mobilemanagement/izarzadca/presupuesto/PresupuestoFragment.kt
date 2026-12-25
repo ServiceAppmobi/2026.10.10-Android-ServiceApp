@@ -560,7 +560,7 @@ class PresupuestoFragment : Fragment() {
         }
         container.addView(packageCard(
             Package.INICIO, "1 documento",
-            listOf("1 presupuesto + garantía + manual", "Los 18 oficios")
+            listOf("1 presupuesto", "Los 18 oficios")
         ))
         container.addView(packageCard(
             Package.COMPLETO, "Paquete Completo, 3 documentos",
