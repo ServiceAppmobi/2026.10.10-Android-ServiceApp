@@ -395,4 +395,5 @@
   <string name="different_address">別の住所</string>
   <string name="service_summary">サービス概要</string>
     <string name="quotes_tax_exclusive">パッケージ価格にはVAT、売上税、GSTは含まれません。該当する税金は別途加算されます。</string>
+    <string name="presupuesto_title">オファーと見積もり</string>
 </resources>
