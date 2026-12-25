@@ -1084,7 +1084,9 @@ class PresupuestoFragment : Fragment() {
         val multiple = uris.size > 1
         val intent = Intent(if (multiple) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND).apply {
             type = "application/pdf"
-            putExtra(Intent.EXTRA_SUBJECT, PresupuestoStrings.tr("Presupuesto + Garantía + Manual de Uso."))
+            putExtra(Intent.EXTRA_SUBJECT, PresupuestoStrings.tr(
+                if (chosenPackage == Package.COMPLETO) "Presupuesto + Garantía + Manual de Uso." else "Presupuesto."
+            ))
             putExtra(Intent.EXTRA_TEXT, message(channel, includePdf = true))
             if (channel == "E-mail") putExtra(Intent.EXTRA_EMAIL, arrayOf(emailClient))
             if (multiple) putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
