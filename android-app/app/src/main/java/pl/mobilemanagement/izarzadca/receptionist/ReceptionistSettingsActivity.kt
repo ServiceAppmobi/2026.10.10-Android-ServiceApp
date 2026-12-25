@@ -63,7 +63,15 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     private var deviceCalendarSwitch: Switch? = null
     private val deviceCalendarPermissionRequest = 7304
     private data class WorkingDay(var enabled: Boolean, var startHour: Int, var startMinute: Int, var endHour: Int, var endMinute: Int)
-    private val dayNames = listOf("Pon", "Wt", "Śr", "Czw", "Pt", "Sob", "Niedz")
+    private val dayNames = listOf(
+        ReceptionistStrings.tr("Mon", "Pon", "Seg", "Lun", "Mo", "Lun", "Ma", "Lun", "Пн", "Pzt", "月", "周一", "週一", "Пн"),
+        ReceptionistStrings.tr("Tue", "Wt", "Ter", "Mar", "Di", "Mar", "Di", "Mar", "Вт", "Sal", "火", "周二", "週二", "Вт"),
+        ReceptionistStrings.tr("Wed", "Śr", "Qua", "Mié", "Mi", "Mer", "Wo", "Mer", "Ср", "Çar", "水", "周三", "週三", "Ср"),
+        ReceptionistStrings.tr("Thu", "Czw", "Qui", "Jue", "Do", "Jeu", "Do", "Gio", "Чт", "Per", "木", "周四", "週四", "Чт"),
+        ReceptionistStrings.tr("Fri", "Pt", "Sex", "Vie", "Fr", "Ven", "Vr", "Ven", "Пт", "Cum", "金", "周五", "週五", "Пт"),
+        ReceptionistStrings.tr("Sat", "Sob", "Sáb", "Sáb", "Sa", "Sam", "Za", "Sab", "Сб", "Cmt", "土", "周六", "週六", "Сб"),
+        ReceptionistStrings.tr("Sun", "Niedz", "Dom", "Dom", "So", "Dim", "Zo", "Dom", "Вс", "Paz", "日", "周日", "週日", "Нд")
+    )
     private val weeklySchedule = mutableListOf<WorkingDay>()
     // If server hours use a format the weekly editor cannot safely parse,
     // keep the server text intact and require direct text editing instead.
