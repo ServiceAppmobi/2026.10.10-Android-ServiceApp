@@ -1,5 +1,7 @@
 package pl.mobilemanagement.izarzadca.presupuesto
 
+import pl.mobilemanagement.izarzadca.R
+
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
