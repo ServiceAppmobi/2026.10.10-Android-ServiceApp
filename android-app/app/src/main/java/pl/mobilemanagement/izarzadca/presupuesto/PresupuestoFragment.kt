@@ -1036,20 +1036,61 @@ class PresupuestoFragment : Fragment() {
     }
 
     private fun share(channel: String) {
-        val file = ensurePdf()
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            putExtra(Intent.EXTRA_SUBJECT, PresupuestoStrings.tr("Presupuesto + Garantía + Manual de Uso."))
-            putExtra(Intent.EXTRA_TEXT, message(channel, includePdf = file != null && channel != "SMS"))
-            if (channel == "E-mail") putExtra(Intent.EXTRA_EMAIL, arrayOf(emailClient))
-            if (channel == "SMS" || file == null) {
+        if (channel == "SMS") {
+            val textIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
-            } else {
-                val uri = pdfUri(file)
-                type = "application/pdf"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                clipData = ClipData.newUri(requireContext().contentResolver, "PDF", uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                putExtra(Intent.EXTRA_TEXT, message(channel, includePdf = false))
             }
+            startActivity(Intent.createChooser(textIntent, PresupuestoStrings.tr("Enviar por $channel")))
+            toast("Elige la aplicación y confirma el envío.")
+            return
+        }
+
+        val quote = archivedQuote
+        if (quote == null) {
+            val local = ensurePdf()
+            if (local == null) {
+                toast("El documento todavía no está archivado. Reintenta el archivo antes de compartirlo.")
+                return
+            }
+            shareFiles(channel, listOf(local))
+            return
+        }
+
+        val types = quote.documents.map { it.type }.ifEmpty { listOf("presupuesto") }
+        scope?.launch {
+            try {
+                val files = types.map { type ->
+                    PresupuestoApi.downloadQuote(requireContext(), quote.id, type)
+                }
+                shareFiles(channel, files)
+            } catch (e: Exception) {
+                Timber.w(e, "Could not download Presupuesto archive attachments")
+                val local = ensurePdf()
+                if (local != null) shareFiles(channel, listOf(local))
+                else toast(e.message ?: "No se pudieron descargar los documentos.")
+            }
+        }
+    }
+
+    private fun shareFiles(channel: String, files: List<File>) {
+        if (files.isEmpty()) {
+            toast("No hay documentos para compartir.")
+            return
+        }
+        val uris = files.map { pdfUri(it) }
+        val multiple = uris.size > 1
+        val intent = Intent(if (multiple) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_SUBJECT, PresupuestoStrings.tr("Presupuesto + Garantía + Manual de Uso."))
+            putExtra(Intent.EXTRA_TEXT, message(channel, includePdf = true))
+            if (channel == "E-mail") putExtra(Intent.EXTRA_EMAIL, arrayOf(emailClient))
+            if (multiple) putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+            else putExtra(Intent.EXTRA_STREAM, uris.first())
+            clipData = ClipData.newUri(requireContext().contentResolver, "PDF", uris.first()).apply {
+                uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+            }
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(Intent.createChooser(intent, PresupuestoStrings.tr("Enviar por $channel")))
         toast("Elige la aplicación y confirma el envío.")
