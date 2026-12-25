@@ -73,13 +73,16 @@ object PresupuestoApi {
         val message: String?
     )
 
+    data class ArchiveDocument(val type: String, val fileName: String)
+
     data class ArchiveItem(
         val id: String,
         val fileName: String,
         val customerName: String,
         val serviceName: String,
         val amount: Double,
-        val currency: String
+        val currency: String,
+        val documents: List<ArchiveDocument> = emptyList()
     )
 
     class HttpException(val code: Int, message: String) : IOException(message)
@@ -281,7 +284,8 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
             customerName = json.str("customerName") ?: "",
             serviceName = json.str("serviceName") ?: "",
             amount = json.long("amount")?.toDouble() ?: 0.0,
-            currency = json.str("currency") ?: currencyForCountry(code)
+            currency = json.str("currency") ?: currencyForCountry(code),
+            documents = archiveDocuments(json)
         )
     }
 
@@ -297,27 +301,39 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
                 customerName = item.str("customerName") ?: "",
                 serviceName = item.str("serviceName") ?: "",
                 amount = item.long("amount")?.toDouble() ?: 0.0,
-                currency = item.str("currency") ?: ""
+                currency = item.str("currency") ?: "",
+                documents = archiveDocuments(item)
             )
         }
     }
 
-    suspend fun downloadQuote(context: Context, id: String): java.io.File =
+    suspend fun downloadQuote(context: Context, id: String, documentType: String = "presupuesto"): java.io.File =
         withContext(Dispatchers.IO) {
-            val url = BuildConfig.BASE_URL.trimEnd('/') + "/Presupuesto/Download/" + id
+            val url = BuildConfig.BASE_URL.trimEnd('/') + "/Presupuesto/Download/" + id +
+                "?documentType=" + java.net.URLEncoder.encode(documentType, "UTF-8")
             val builder = Request.Builder().url(url).get()
                 .header("Accept", "application/pdf")
                 .header("Api-Key", APP_API_KEY)
             loginToken(context)?.let { builder.header("Authorization", "Bearer $it") }
             httpClient.newCall(builder.build()).execute().use { response ->
                 if (!response.isSuccessful) throw HttpException(response.code, "No se pudo descargar el documento.")
-                val file = java.io.File(context.cacheDir, "Presupuesto-$id.pdf")
+                val file = java.io.File(context.cacheDir, "Presupuesto-$id-$documentType.pdf")
                 response.body?.byteStream()?.use { input ->
                     file.outputStream().use { output -> input.copyTo(output) }
                 } ?: throw IOException("El servidor devolvió un documento vacío.")
                 file
             }
         }
+
+    private fun archiveDocuments(json: JsonObject): List<ArchiveDocument> =
+        json.array("documents")?.mapNotNull { element ->
+            if (!element.isJsonObject) return@mapNotNull null
+            val item = element.asJsonObject
+            ArchiveDocument(
+                type = item.str("type") ?: "presupuesto",
+                fileName = item.str("fileName") ?: "Presupuesto.pdf"
+            )
+        } ?: emptyList()
 
     private fun currencyForCountry(code: String): String = when (code) {
         "BR" -> "BRL"
