@@ -325,6 +325,7 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
             }
         }
 
+    // Each COMPLETO entitlement is represented by three separately downloadable PDFs.
     private fun archiveDocuments(json: JsonObject): List<ArchiveDocument> =
         json.array("documents")?.mapNotNull { element ->
             if (!element.isJsonObject) return@mapNotNull null
