@@ -3,7 +3,9 @@ package pl.mobilemanagement.izarzadca.presupuesto
 import pl.mobilemanagement.izarzadca.R
 
 import android.content.Intent
+import android.content.ClipData
 import android.graphics.Color
+import android.net.Uri
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -22,6 +24,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.core.content.FileProvider
 import com.stripe.android.PaymentConfiguration
 import com.stripe.android.paymentsheet.PaymentSheet
 import com.stripe.android.paymentsheet.PaymentSheetResult
@@ -32,6 +35,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.text.NumberFormat
+import java.io.File
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -88,6 +92,7 @@ class PresupuestoFragment : Fragment() {
     private var pendingPaymentIntentId: String? = null // sheet completed, confirm pending/failed
     private var createdPaymentIntentId: String? = null // intent behind the open sheet
     private var paidPrice: PresupuestoApi.PriceInfo? = null
+    private var currentPdfFile: File? = null
     private var preparedPaymentIntent: PresupuestoApi.PaymentIntentData? = null
     private var preparedForPackage: Package? = null
     private var preparedEmailCompany = ""
@@ -357,6 +362,7 @@ class PresupuestoFragment : Fragment() {
     // MARK: - Step 1: data
 
     private fun dataStep() {
+        container.addView(outlineButton("Todos los presupuestos guardados") { showLocalArchive() })
         val countryCard = card()
         countryCard.addView(label("1 · Completa los datos", 16f, true))
         countryCard.addView(label("País", 12f, true, MUTED))
@@ -832,6 +838,7 @@ class PresupuestoFragment : Fragment() {
 
     private fun sendStep() {
         val pkg = chosenPackage ?: Package.INICIO
+        val pdfFile = ensurePdf()
         val paid = card()
         paid.addView(label("✓", 28f, true, EMERALD, Gravity.CENTER))
         paid.addView(label("Pago confirmado", 18f, true, gravity = Gravity.CENTER))
@@ -844,7 +851,8 @@ class PresupuestoFragment : Fragment() {
             12f, true, gravity = Gravity.CENTER
         ))
         paid.addView(label(
-            "El documento se generó y se envió por e-mail a $emailCompany y $emailClient.",
+            if (pdfFile != null) "PDF generado y guardado en este dispositivo."
+            else "El pago está confirmado, pero no se pudo guardar el PDF. Inténtalo de nuevo.",
             12f, color = MUTED, gravity = Gravity.CENTER
         ))
         container.addView(paid)
@@ -852,18 +860,18 @@ class PresupuestoFragment : Fragment() {
         val send = card()
         send.addView(label("Enviar documento", 16f, true))
         send.addView(label(
-            "Enviados: ${sentChannels.size}" +
-                if (sentChannels.isEmpty()) "" else " · ${sentChannels.joinToString(", ")}",
+            "Elige un canal para compartir el PDF. La entrega se confirma en la otra aplicación.",
             12f, color = MUTED
         ))
+        send.addView(outlineButton("Abrir PDF") { ensurePdf()?.let { openPdf(it) } })
+        send.addView(outlineButton("Todos los presupuestos guardados") { showLocalArchive() })
         for (channel in listOf("SMS", "WhatsApp", "E-mail")) {
-            val sent = sentChannels.contains(channel)
             send.addView(Button(requireContext()).apply {
-                text = PresupuestoStrings.tr("Enviar por $channel") + if (sent) " · " + PresupuestoStrings.tr("Enviado ✓") else ""
+                text = PresupuestoStrings.tr("Enviar por $channel")
                 isAllCaps = false
                 textSize = 14f
-                setTextColor(if (sent) EMERALD else DEEP_BLUE)
-                background = rounded(if (sent) GREEN_SOFT else BLUE_SOFT, 14)
+                setTextColor(DEEP_BLUE)
+                background = rounded(BLUE_SOFT, 14)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(50)
                 ).apply { topMargin = dp(8) }
@@ -885,23 +893,73 @@ class PresupuestoFragment : Fragment() {
             transaction = ""
             pendingPaymentIntentId = null
             paidPrice = null
+            currentPdfFile = null
             go(1)
         })
     }
 
+    private fun ensurePdf(): File? {
+        currentPdfFile?.takeIf { it.exists() }?.let { return it }
+        return try {
+            PresupuestoPdfArchive.create(
+                requireContext(), documentPayload(), chosenPackage?.title ?: "INICIO", transaction
+            ).also { currentPdfFile = it }
+        } catch (e: Exception) {
+            Timber.e(e, "Could not generate local Presupuesto PDF")
+            toast("No se pudo guardar el PDF. Inténtalo de nuevo.")
+            null
+        }
+    }
+
+    private fun pdfUri(file: File): Uri =
+        FileProvider.getUriForFile(requireContext(), "${requireContext().packageName}.provider", file)
+
+    private fun openPdf(file: File) {
+        try {
+            val uri = pdfUri(file)
+            val view = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/pdf")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(view)
+        } catch (e: Exception) {
+            toast("No hay una aplicación disponible para abrir el PDF.")
+        }
+    }
+
+    private fun showLocalArchive() {
+        val files = PresupuestoPdfArchive.list(requireContext())
+        if (files.isEmpty()) {
+            toast("Todavía no hay presupuestos guardados en este dispositivo.")
+            return
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle("Presupuestos guardados en este dispositivo")
+            .setItems(files.map { PresupuestoPdfArchive.displayName(it) }.toTypedArray()) { _, index ->
+                openPdf(files[index])
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
     private fun share(channel: String) {
+        val file = ensurePdf()
         val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, PresupuestoStrings.tr("Presupuesto + Garantía + Manual de Uso."))
             putExtra(Intent.EXTRA_TEXT, message(channel))
-            if (channel == "E-mail") {
-                putExtra(Intent.EXTRA_EMAIL, arrayOf(emailClient))
+            if (channel == "E-mail") putExtra(Intent.EXTRA_EMAIL, arrayOf(emailClient))
+            if (channel == "SMS" || file == null) {
+                type = "text/plain"
+            } else {
+                val uri = pdfUri(file)
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newUri(requireContext().contentResolver, "PDF", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }
         startActivity(Intent.createChooser(intent, PresupuestoStrings.tr("Enviar por $channel")))
-        if (!sentChannels.contains(channel)) sentChannels.add(channel)
-        rebuild()
-        toast("Enviado por $channel")
+        toast("Elige la aplicación y confirma el envío.")
     }
 
     companion object {
