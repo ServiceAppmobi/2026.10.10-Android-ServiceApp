@@ -212,7 +212,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             listOf(30, 45, 60, 90).forEach { minutes ->
                 val option = RadioButton(this@ReceptionistSettingsActivity).apply {
                     id = minutes
-                    text = "${minutes} min"
+                    text = "${minutes} ${ReceptionistStrings.tr("min", "min", "min", "min", "Min.", "min", "min", "min", "мин", "dk", "分", "分钟", "分鐘", "хв")}"
                     isChecked = ReceptionistApi.getVisitDuration(this@ReceptionistSettingsActivity) == minutes
                     textSize = 12f
                 }
