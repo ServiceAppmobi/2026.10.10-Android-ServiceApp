@@ -317,4 +317,5 @@
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="quotes_tax_exclusive">I prezzi escludono IVA, imposte sulle vendite o GST. Le imposte applicabili vengono aggiunte separatamente.</string>
+    <string name="presupuesto_title">Offerte e preventivi</string>
 </resources>
