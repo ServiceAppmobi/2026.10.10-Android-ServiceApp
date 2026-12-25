@@ -54,6 +54,7 @@ object ReceptionistStrings {
         "zh-Hant" -> zhHant
         "uk" -> uk
         else -> en
+        }
     }
 
     val liveCallTitle get() = tr("Live call (Gemini 4 Live)", "Połączenie na żywo (Gemini 4 Live)", "Chamada ao vivo (Gemini 4 Live)", "Llamada en vivo (Gemini 4 Live)", "Live-Anruf (Gemini 4 Live)", "Appel en direct (Gemini 4 Live)")
