@@ -858,10 +858,10 @@ class ReceptionistTabFragment : TabFragment() {
                         if (paymentStatus == "paid" || paymentStatus == "succeeded") {
                             val verified = ReceptionistApi.verifyReceptionistPayment(ctx, session.paymentIntentId, null, plan)
                             if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
-                                Toast.makeText(ctx, "Płatność PIX potwierdzona — pakiet aktywny.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(ctx, ReceptionistStrings.text("Payment confirmed — plan activated."), Toast.LENGTH_LONG).show()
                                 loadRealData()
                             } else {
-                                Toast.makeText(ctx, "Płatność PIX oczekuje na potwierdzenie.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(ctx, ReceptionistStrings.text("PIX payment pending confirmation."), Toast.LENGTH_LONG).show()
                             }
                         } else if (session.pixCode.isBlank()) {
                             throw IllegalStateException("Serwer nie zwrócił kodu PIX QR.")
@@ -1074,7 +1074,7 @@ class ReceptionistTabFragment : TabFragment() {
                     val verified = ReceptionistApi.verifyReceptionistPayment(ctx, null, subscription.subscriptionId, plan)
                     nativeSubscriptionCheckoutInProgress = false
                     if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
-                        Toast.makeText(ctx, "Subskrypcja aktywowana.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, ReceptionistStrings.text("Subscription activated."), Toast.LENGTH_LONG).show()
                         loadRealData()
                     } else {
                         Toast.makeText(ctx, "Status subskrypcji: ${verified.status}", Toast.LENGTH_LONG).show()
@@ -1095,7 +1095,7 @@ class ReceptionistTabFragment : TabFragment() {
                     ?: throw IllegalStateException("Stripe PaymentSheet is not ready.")
             } catch (e: Exception) {
                 nativeSubscriptionCheckoutInProgress = false
-                Toast.makeText(ctx, "Stripe checkout failed: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Payment failed: ") + e.message, Toast.LENGTH_LONG).show()
             }
         } ?: run { nativeSubscriptionCheckoutInProgress = false }
     }
@@ -1110,15 +1110,15 @@ class ReceptionistTabFragment : TabFragment() {
                     try {
                         val verified = ReceptionistApi.verifyReceptionistPayment(ctx, null, subscription.subscriptionId, plan)
                         if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
-                            Toast.makeText(ctx, "Płatność potwierdzona — pakiet aktywny.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(ctx, ReceptionistStrings.text("Payment confirmed — plan activated."), Toast.LENGTH_LONG).show()
                             pendingSubscriptionPlan = null
                             pendingNativeSubscription = null
                             loadRealData()
                         } else {
-                            Toast.makeText(ctx, "Płatność oczekuje na potwierdzenie: ${verified.status}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(ctx, ReceptionistStrings.text("Payment pending confirmation.") + " ${verified.status}", Toast.LENGTH_LONG).show()
                         }
                     } catch (e: Exception) {
-                        Toast.makeText(ctx, "Nie udało się potwierdzić płatności: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, ReceptionistStrings.text("Could not verify payment: ") + e.message, Toast.LENGTH_LONG).show()
                     } finally {
                         nativeSubscriptionCheckoutInProgress = false
                     }
@@ -1128,13 +1128,13 @@ class ReceptionistTabFragment : TabFragment() {
                 nativeSubscriptionCheckoutInProgress = false
                 pendingSubscriptionPlan = null
                 pendingNativeSubscription = null
-                Toast.makeText(ctx, "Płatność anulowana.", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Payment cancelled."), Toast.LENGTH_LONG).show()
             }
             is PaymentSheetResult.Failed -> {
                 nativeSubscriptionCheckoutInProgress = false
                 pendingSubscriptionPlan = null
                 pendingNativeSubscription = null
-                Toast.makeText(ctx, "Płatność nie powiodła się: ${result.error.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Payment failed: ") + result.error.message, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1157,13 +1157,13 @@ class ReceptionistTabFragment : TabFragment() {
                     receptionistPixDialog?.dismiss()
                     receptionistPixPlan = null
                     receptionistPixSession = null
-                    Toast.makeText(ctx, "Payment confirmed — plan activated.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, ReceptionistStrings.text("Payment confirmed — plan activated."), Toast.LENGTH_LONG).show()
                     loadRealData()
                 } else if (showMessage) {
-                    Toast.makeText(ctx, "Payment status: ${result.status}. Try again after payment.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, ReceptionistStrings.text("Payment pending confirmation.") + " ${result.status}", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
-                if (showMessage) Toast.makeText(ctx, "Could not verify PIX payment: ${e.message}", Toast.LENGTH_LONG).show()
+                if (showMessage) Toast.makeText(ctx, ReceptionistStrings.text("Could not verify payment: ") + e.message, Toast.LENGTH_LONG).show()
             } finally {
                 if (verifyingReceptionistPixIntentId == session.paymentIntentId) {
                     verifyingReceptionistPix = false
@@ -1198,7 +1198,7 @@ class ReceptionistTabFragment : TabFragment() {
                             Toast.LENGTH_LONG).show()
                         loadRealData()
                     } catch (e: Exception) {
-                        Toast.makeText(ctx, "Cancel failed: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, ReceptionistStrings.text("Cancel failed: ") + e.message, Toast.LENGTH_LONG).show()
                     }
                 }
             }
