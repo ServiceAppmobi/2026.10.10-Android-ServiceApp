@@ -32,6 +32,25 @@
         <item name="android:textColor">@color/text1</item>
     </style>
 
+    <!-- Shared typography for every page in the multi-step order flow. -->
+    <style name="OrderStepDescription">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/text1</item>
+    </style>
+
+    <style name="OrderStepFieldLabel">
+        <item name="android:fontFamily">@font/poppins_medium</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/text1</item>
+    </style>
+
+    <style name="OrderStepProgressPercent">
+        <item name="android:fontFamily">@font/poppins_medium</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/bt_text_blue</item>
+    </style>
+
     <style name="StandardTextFieldStyle">
         <item name="boxBackgroundColor">#F8F8FC</item>
         <item name="boxStrokeWidth">0dp</item>

@@ -7,10 +7,11 @@
     android:theme="@style/HomeScreenTheme">
 
     <TextView
+        style="@style/OrderStepDescription"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/order_service_attach_photo_subtitle"
-        android:textColor="@color/text1" />
+        android:layout_marginBottom="@dimen/medium_space"
+        android:text="@string/order_service_attach_photo_subtitle" />
 
     <RadioGroup
         android:layout_width="match_parent"
@@ -24,9 +25,10 @@
             android:layout_height="wrap_content"
             android:layout_gravity="start"
             android:layoutDirection="rtl"
+            android:fontFamily="@font/poppins"
             android:paddingHorizontal="20dp"
             android:paddingVertical="8dp"
-            android:textSize="12sp"
+            android:textSize="14sp"
             android:buttonTint="@color/main"
             android:background="@drawable/bg_radiobutton"
             android:text="@string/my_location"
@@ -39,9 +41,10 @@
             android:layout_marginTop="@dimen/medium_space"
             android:layout_gravity="start"
             android:layoutDirection="rtl"
+            android:fontFamily="@font/poppins"
             android:paddingHorizontal="20dp"
             android:paddingVertical="8dp"
-            android:textSize="12sp"
+            android:textSize="14sp"
             android:buttonTint="@color/main"
             android:background="@drawable/bg_radiobutton"
             android:text="@string/my_location"
@@ -61,6 +64,7 @@
         android:background="@drawable/bg_radiobutton"
         android:fontFamily="@font/poppins_medium"
         android:textColor="@color/main"
+        android:textSize="14sp"
         android:text="@string/different_address" />
 
 </LinearLayout>

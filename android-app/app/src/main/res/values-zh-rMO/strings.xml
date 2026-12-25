@@ -383,7 +383,7 @@
     <string name="rate_service_provider">费率服务商</string>
     <string name="skip">跳过</string>
 
-    <string name="step_x_of_y">第 %d 步，共 %d 步</string>
+    <string name="step_x_of_y">第 %1$d 步，共 %2$d 步</string>
 
     <string name="from">从</string>
     <string name="to">到</string>
