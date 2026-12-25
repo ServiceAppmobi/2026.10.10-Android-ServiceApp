@@ -19,8 +19,6 @@
             android:layout_height="wrap_content"
             android:fontFamily="@font/poppins"
             android:textSize="14sp"
-            android:fontFamily="@font/poppins"
-            android:textSize="14sp"
             android:hint="@string/order_service_type_group" />
 
     </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
