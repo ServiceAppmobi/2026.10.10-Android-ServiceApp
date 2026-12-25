@@ -258,7 +258,7 @@ class ReceptionistTabFragment : TabFragment() {
                 ).show()
             } else {
                 rebuild()
-                Toast.makeText(ctx, "A paid AI Receptionist subscription is required", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("A paid AI Receptionist subscription is required"), Toast.LENGTH_LONG).show()
                 showPlansDialog()
             }
         }
@@ -442,7 +442,7 @@ class ReceptionistTabFragment : TabFragment() {
         val addCalendar = makeActionButton("Dodaj do kalendarza", "#EFF6FF", "#1D4ED8") {
             val start = parseBookingTime(booking.startsAt)
             if (start == null) {
-                Toast.makeText(ctx, "Nieprawidłowa data rezerwacji.", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Invalid booking date."), Toast.LENGTH_LONG).show()
             } else {
                 val duration = ReceptionistApi.getVisitDuration(ctx).coerceAtLeast(15)
                 val intent = Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI)
@@ -455,7 +455,7 @@ class ReceptionistTabFragment : TabFragment() {
                 try {
                     startActivity(intent)
                 } catch (_: Exception) {
-                    Toast.makeText(ctx, "Brak aplikacji kalendarza.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, ReceptionistStrings.text("No calendar app is available."), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -764,7 +764,7 @@ class ReceptionistTabFragment : TabFragment() {
                     startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(info.disableCode)}")))
                 }
                 val dialog = AlertDialog.Builder(ctx)
-                    .setTitle("Przekierowanie połączeń Twilio")
+                    .setTitle(ReceptionistStrings.text("Call forwarding to Twilio"))
                     .setView(content)
                     .setPositiveButton("Ustaw przekierowanie, gdy nie odbierasz") { _, _ ->
                         val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -832,8 +832,8 @@ class ReceptionistTabFragment : TabFragment() {
         form.addView(email)
         form.addView(taxId)
         val dialog = AlertDialog.Builder(ctx)
-            .setTitle("Brazil PIX payment")
-            .setMessage("Enter the payer details to create a one-time PIX QR code.")
+            .setTitle(ReceptionistStrings.text("Brazil PIX payment"))
+            .setMessage(ReceptionistStrings.text("Enter the payer details to create a one-time PIX QR code."))
             .setView(form)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Create PIX", null)
@@ -844,7 +844,7 @@ class ReceptionistTabFragment : TabFragment() {
                 val payerEmail = email.text.toString().trim()
                 val normalizedTaxId = ReceptionistApi.normalizeBrazilianTaxId(taxId.text.toString())
                 if (payerName.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(payerEmail).matches() || normalizedTaxId == null) {
-                    Toast.makeText(ctx, "Enter a name, valid email and valid CPF/CNPJ.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, ReceptionistStrings.text("Enter a name, valid email and valid CPF/CNPJ."), Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
                 if (creatingReceptionistPix) return@setOnClickListener
@@ -869,7 +869,7 @@ class ReceptionistTabFragment : TabFragment() {
                             showPixPaymentSession(plan, session)
                         }
                     } catch (e: Exception) {
-                        Toast.makeText(ctx, "PIX payment failed: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, ReceptionistStrings.text("PIX payment failed: ") + e.message, Toast.LENGTH_LONG).show()
                     } finally {
                         creatingReceptionistPix = false
                     }
@@ -911,7 +911,7 @@ class ReceptionistTabFragment : TabFragment() {
                 }
                 qr.setImageBitmap(bitmap)
             } catch (e: Exception) {
-                Toast.makeText(ctx, "Could not generate PIX QR code: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("Could not generate PIX QR code: ") + e.message, Toast.LENGTH_LONG).show()
             }
         }
         val code = TextView(ctx).apply {
@@ -923,7 +923,7 @@ class ReceptionistTabFragment : TabFragment() {
         content.addView(code)
         val dialog = AlertDialog.Builder(ctx)
             .setTitle("PIX — ${plan.name}")
-            .setMessage("Scan the QR code or copy the PIX code. Payment status is checked automatically.")
+            .setMessage(ReceptionistStrings.text("Scan the QR code or copy the PIX code. Payment status is checked automatically."))
             .setView(ScrollView(ctx).apply { addView(content) })
             .setNegativeButton("Close", null)
             .setPositiveButton("Copy PIX code", null)
@@ -934,7 +934,7 @@ class ReceptionistTabFragment : TabFragment() {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp PIX", session.pixCode))
-                Toast.makeText(ctx, "PIX code copied", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, ReceptionistStrings.text("PIX code copied"), Toast.LENGTH_SHORT).show()
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 verifyReceptionistPix(true)
@@ -979,7 +979,7 @@ class ReceptionistTabFragment : TabFragment() {
             try {
                 val plans = ReceptionistApi.listPlans(ctx).sortedBy { it.minutes }
                 if (plans.isEmpty()) {
-                    Toast.makeText(ctx, "No subscription plans available for your country yet.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, ReceptionistStrings.text("No subscription plans available for your country yet."), Toast.LENGTH_LONG).show()
                     return@launch
                 }
                 // Backend region languages become the default unless user picked their own.
