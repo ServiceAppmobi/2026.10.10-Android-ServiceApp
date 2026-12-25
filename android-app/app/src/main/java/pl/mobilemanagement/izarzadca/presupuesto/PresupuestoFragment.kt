@@ -885,7 +885,7 @@ class PresupuestoFragment : Fragment() {
         send.addView(label(
             when {
                 isArchiving -> "Guardando en el archivo seguro…"
-                archivedQuote != null -> "Guardado en el archivo de tu cuenta: ${archivedQuote!!.fileName}"
+                archivedQuote != null -> "Guardado en la nube: ${archivedQuote!!.documents.size.coerceAtLeast(1)} documento(s)"
                 archiveError != null -> "No se pudo sincronizar: $archiveError"
                 else -> "El documento todavía no está sincronizado con la nube."
             }, 12f, color = MUTED
@@ -988,12 +988,19 @@ class PresupuestoFragment : Fragment() {
             try {
                 val remote = PresupuestoApi.allQuotes(requireContext())
                 if (remote.isNotEmpty()) {
+                    val rows = remote.flatMap { quote ->
+                        val docs = quote.documents.ifEmpty {
+                            listOf(PresupuestoApi.ArchiveDocument("presupuesto", quote.fileName))
+                        }
+                        docs.map { document -> quote to document }
+                    }
                     AlertDialog.Builder(requireContext())
-                        .setTitle("Todos los presupuestos de tu cuenta")
-                        .setItems(remote.map { "${it.fileName} · ${it.customerName}" }.toTypedArray()) { _, index ->
+                        .setTitle("Todos los documentos de tu cuenta")
+                        .setItems(rows.map { "${it.second.fileName} · ${it.first.customerName}" }.toTypedArray()) { _, index ->
+                            val (quote, document) = rows[index]
                             scope?.launch {
                                 try {
-                                    val file = PresupuestoApi.downloadQuote(requireContext(), remote[index].id)
+                                    val file = PresupuestoApi.downloadQuote(requireContext(), quote.id, document.type)
                                     openPdf(file)
                                 } catch (e: Exception) {
                                     toast(e.message ?: "No se pudo descargar el documento.")
