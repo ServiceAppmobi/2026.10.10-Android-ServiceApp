@@ -317,4 +317,7 @@
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="quotes_tax_exclusive">Ціни пакетів не включають ПДВ, податок з продажу або GST. Застосовні податки додаються окремо.</string>
+    <string name="modify_service_area">Змінити зону обслуговування</string>
+    <string name="service_area_updated">Зону обслуговування оновлено: %1$s</string>
+    <string name="service_area_load_failed">Не вдалося завантажити зони обслуговування. Спробуйте ще раз.</string>
 </resources>
