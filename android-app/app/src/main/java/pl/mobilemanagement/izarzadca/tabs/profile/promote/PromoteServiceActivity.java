@@ -1,9 +1,6 @@
 package pl.mobilemanagement.izarzadca.tabs.profile.promote;
 
 import android.content.Context;
-import android.content.Intent;
-import android.app.Activity;
-import android.app.AlertDialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -290,23 +287,9 @@ public class PromoteServiceActivity extends AppCompatActivity {
             return;
         }
 
-        if ("brl".equalsIgnoreCase(quoteCurrency)) {
-            showPixOrCardChoice(root);
-        } else {
-            presentCardPayment(root);
-        }
-    }
-
-    private void showPixOrCardChoice(JsonObject checkout) {
-        String amountText = quoteTotalMinor > 0 ? formatAmount(quoteTotalMinor, quoteCurrency) : "";
-        new AlertDialog.Builder(this)
-                .setTitle("Wybierz metodę płatności")
-                .setMessage(amountText.isEmpty() ? "PIX lub karta Stripe" : amountText + "\nPIX lub karta Stripe")
-                .setPositiveButton("PIX", (dialog, which) ->
-                        PromotionPixActivity.startForResult(this, campaignId))
-                .setNeutralButton("Karta", (dialog, which) -> presentCardPayment(checkout))
-                .setNegativeButton("Anuluj", (dialog, which) -> cancelPromotionPayment())
-                .show();
+        // Promotion payments use Stripe only. PIX is reserved for provider
+        // acceptance and Presupuesto document purchases.
+        presentCardPayment(root);
     }
 
     private void presentCardPayment(JsonObject json) {
@@ -401,19 +384,6 @@ public class PromoteServiceActivity extends AppCompatActivity {
                         updatePayButton();
                     }
                 });
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == PromotionPixActivity.REQUEST_CODE) {
-            if (resultCode == Activity.RESULT_OK) {
-                showMessage("Płatność PIX potwierdzona. Promocja została przekazana do wysyłki.");
-                finish();
-            } else {
-                cancelPromotionPayment();
-            }
-        }
     }
 
     private double promotionRadiusKm() {
