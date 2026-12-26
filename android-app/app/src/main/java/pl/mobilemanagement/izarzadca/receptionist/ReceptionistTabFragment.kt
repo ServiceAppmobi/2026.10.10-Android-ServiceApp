@@ -602,7 +602,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Подключите Google Calendar для серверных записей. Синхронизация календаря устройства копирует подтверждённые встречи на этот телефон. Настройте SMS, WhatsApp и push-уведомления в настройках.
 
-            Оплата картой через Stripe продлевается ежемесячно. PIX в Бразилии — разовый платёж за один месяц с ручным продлением.
+            Все тарифы — ежемесячные подписки с автоматическим списанием через Stripe.
 
             В последних звонках доступны данные звонящего, сводки, расшифровки и записи, если они предоставлены.
             """.trimIndent(),
@@ -615,7 +615,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Sunucu rezervasyonları için Google Takvim'i bağlayın. Telefon takvimi eşitlemesi onaylanan randevuları bu cihaza kopyalar. SMS, WhatsApp ve anlık bildirimleri Ayarlardan yapılandırın.
 
-            Stripe kart ödemeleri her ay yenilenir. Brezilya'da PIX, manuel yenileme gerektiren tek seferlik bir aylık ödemedir.
+            Tüm planlar Stripe üzerinden aylık yinelenen abonelikler olarak faturalandırılır.
 
             Son aramalar, arayan bilgilerini, özetleri, dökümleri ve mevcut kayıtları gösterir.
             """.trimIndent(),
@@ -628,7 +628,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. サーバー予約にはGoogleカレンダーを接続します。端末カレンダー同期では、確定した予約がこの電話にコピーされます。SMS、WhatsApp、プッシュ通知は設定で構成します。
 
-            Stripeのカード決済は毎月自動更新されます。ブラジルのPIXは1か月分の一回払いで、更新は手動です。
+            すべてのプランはStripeによる月額の継続課金サブスクリプションです。
 
             最近の通話では、発信者情報、要約、文字起こし、利用可能な録音を確認できます。
             """.trimIndent(),
@@ -641,7 +641,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. 连接 Google 日历以使用服务器预约。设备日历同步会将已确认的预约复制到此手机。可在设置中配置短信、WhatsApp 和推送通知。
 
-            Stripe 银行卡订阅按月续费。巴西 PIX 是支付一个月费用的一次性付款，需要手动续订。
+            所有套餐均通过 Stripe 按月自动续费。
 
             最近通话会显示来电者信息、摘要、转录文本以及可用的录音。
             """.trimIndent(),
@@ -654,7 +654,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. 連結 Google 日曆以使用伺服器預約。裝置行事曆同步會將已確認的預約複製到此手機。可在設定中配置簡訊、WhatsApp 和推播通知。
 
-            Stripe 信用卡訂閱按月續訂。巴西 PIX 是支付一個月費用的一次性付款，需要手動續訂。
+            所有方案均透過 Stripe 按月自動續訂。
 
             最近通話會顯示來電者資訊、摘要、逐字稿以及可用的錄音。
             """.trimIndent(),
@@ -667,7 +667,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Підключіть Google Calendar для серверного бронювання. Синхронізація календаря телефона копіює підтверджені візити на цей пристрій. SMS, WhatsApp і push-сповіщення налаштовуються в параметрах.
 
-            Оплата карткою через Stripe поновлюється щомісяця. PIX у Бразилії — одноразова оплата за один місяць із ручним поновленням.
+            Усі плани є щомісячними регулярними підписками з оплатою через Stripe.
 
             Останні дзвінки містять дані абонента, підсумки, транскрипції та доступні записи.
             """.trimIndent()
