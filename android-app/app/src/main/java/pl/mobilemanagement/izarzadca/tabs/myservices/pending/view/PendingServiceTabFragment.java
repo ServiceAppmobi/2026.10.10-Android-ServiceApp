@@ -54,6 +54,7 @@ import pl.mobilemanagement.izarzadca.tools.Recycler;
 import pl.mobilemanagement.izarzadca.tools.api.ApiErrorDialogHelper;
 import pl.mobilemanagement.izarzadca.tools.api.progress.ProgressHelper;
 import pl.mobilemanagement.izarzadca.tools.rx.Rx;
+import pl.mobilemanagement.izarzadca.tabs.profile.promote.PromoteServiceActivity;
 import rx.Observable;
 import rx.Subscription;
 import rx.functions.Action1;
@@ -284,7 +285,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     private void showPromoteMyServiceButton(OrderAcceptCost orderAcceptCost) {
         if (orderAcceptCost != null && orderAcceptCost.value) {
             binding.promoteMyServiceEnquiryButton.setVisibility(View.VISIBLE);
-            binding.promoteMyServiceEnquiryButton.setOnClickListener(v -> Toast.makeText(requireContext(), "Coming soon" , Toast.LENGTH_SHORT).show());
+            binding.promoteMyServiceEnquiryButton.setOnClickListener(v -> PromoteServiceActivity.start(requireContext()));
         } else binding.promoteMyServiceEnquiryButton.setVisibility(View.GONE);
     }
 
