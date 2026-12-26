@@ -395,4 +395,7 @@
   <string name="different_address">別の住所</string>
   <string name="service_summary">サービス概要</string>
     <string name="quotes_tax_exclusive">パッケージ価格にはVAT、売上税、GSTは含まれません。該当する税金は別途加算されます。</string>
+    <string name="modify_service_area">サービスエリアを変更</string>
+    <string name="service_area_updated">サービスエリアを更新しました：%1$s</string>
+    <string name="service_area_load_failed">サービスエリアを読み込めませんでした。もう一度お試しください。</string>
 </resources>
