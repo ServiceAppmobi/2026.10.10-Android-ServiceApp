@@ -21,6 +21,7 @@ import pl.mobilemanagement.izarzadca.tabs.myservices.detail.OrderDetailsActivity
 import pl.mobilemanagement.izarzadca.tabs.myservices.detail.OrderServiceType;
 import pl.mobilemanagement.izarzadca.tabs.myservices.di.DaggerMyServicesComponent;
 import pl.mobilemanagement.izarzadca.tabs.myservices.during.model.DuringServiceOrder;
+import pl.mobilemanagement.izarzadca.tabs.profile.ServiceAreaDialog;
 import pl.mobilemanagement.izarzadca.tools.EarthlyLoadingDialog;
 import pl.mobilemanagement.izarzadca.tools.LCE;
 import pl.mobilemanagement.izarzadca.tools.api.progress.ProgressHelper;
@@ -60,6 +61,7 @@ public class DuringServiceTabFragment extends ServiceFragment<DuringServiceOrder
         binding = RecyclerViewFrameBinding.bind(view);
         initRecyclerView();
         binding.btnRefresh.setOnClickListener(this);
+        binding.btnModifyServiceArea.setOnClickListener(this);
     }
 
     @Override
@@ -128,18 +130,24 @@ public class DuringServiceTabFragment extends ServiceFragment<DuringServiceOrder
     @Override
     public void hideError() {
         binding.errorGroup.setVisibility(View.GONE);
+        binding.btnRefresh.setVisibility(View.GONE);
+        binding.btnModifyServiceArea.setVisibility(View.GONE);
     }
 
     @Override
     public void showEmptyListError() {
         binding.errorGroup.setVisibility(View.VISIBLE);
         binding.listError.setText(R.string.during_orders_empty);
+        binding.btnRefresh.setVisibility(View.VISIBLE);
+        binding.btnModifyServiceArea.setVisibility(View.VISIBLE);
     }
 
     @Override
     public void showConnectionError() {
         binding.errorGroup.setVisibility(View.VISIBLE);
         binding.listError.setText(R.string.list_view_connection_error);
+        binding.btnRefresh.setVisibility(View.VISIBLE);
+        binding.btnModifyServiceArea.setVisibility(View.GONE);
     }
 
     /*@Override
@@ -163,6 +171,8 @@ public class DuringServiceTabFragment extends ServiceFragment<DuringServiceOrder
     public void onClick(View v) {
         if (v == binding.btnRefresh) {
             fetchDuringServices();
+        } else if (v == binding.btnModifyServiceArea) {
+            ServiceAreaDialog.show(requireActivity(), this::fetchDuringServices);
         }
     }
 }
