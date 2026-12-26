@@ -412,7 +412,7 @@
     <string name="rate_service_provider">Rate service provider</string>
     <string name="skip">Skip</string>
 
-    <string name="step_x_of_y">Step %d of %d</string>
+    <string name="step_x_of_y">Step %1$d of %2$d</string>
 
     <string name="from">From</string>
     <string name="to">To</string>
