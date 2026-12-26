@@ -396,4 +396,7 @@
     <string name="service_summary">服务概要</string>
 
     <string name="principal">主要的</string>
+    <string name="modify_service_area">修改服务区域</string>
+    <string name="service_area_updated">服务区域已更新：%1$s</string>
+    <string name="service_area_load_failed">无法加载服务区域，请重试。</string>
 </resources>
