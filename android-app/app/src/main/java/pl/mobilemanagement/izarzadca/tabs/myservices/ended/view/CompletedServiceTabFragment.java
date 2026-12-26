@@ -100,6 +100,7 @@ public class CompletedServiceTabFragment extends ServiceFragment<CompletedOrderS
         binding.errorGroup.setVisibility(View.GONE);
         binding.btnRefresh.setVisibility(View.GONE);
         binding.btnModifyServiceArea.setVisibility(View.GONE);
+        binding.listRecyclerView.setVisibility(View.VISIBLE);
     }
 
     @Override
@@ -108,6 +109,7 @@ public class CompletedServiceTabFragment extends ServiceFragment<CompletedOrderS
         binding.listError.setText(R.string.complete_order_empty);
         binding.btnRefresh.setVisibility(View.GONE);
         binding.btnModifyServiceArea.setVisibility(View.GONE);
+        binding.listRecyclerView.setVisibility(View.GONE);
     }
 
     @Override
@@ -116,6 +118,7 @@ public class CompletedServiceTabFragment extends ServiceFragment<CompletedOrderS
         binding.listError.setText(R.string.list_view_connection_error);
         binding.btnRefresh.setVisibility(View.GONE);
         binding.btnModifyServiceArea.setVisibility(View.GONE);
+        binding.listRecyclerView.setVisibility(View.GONE);
     }
 
     @Override
