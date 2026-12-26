@@ -98,18 +98,24 @@ public class CompletedServiceTabFragment extends ServiceFragment<CompletedOrderS
     @Override
     public void hideError() {
         binding.errorGroup.setVisibility(View.GONE);
+        binding.btnRefresh.setVisibility(View.GONE);
+        binding.btnModifyServiceArea.setVisibility(View.GONE);
     }
 
     @Override
     public void showEmptyListError() {
         binding.errorGroup.setVisibility(View.VISIBLE);
         binding.listError.setText(R.string.complete_order_empty);
+        binding.btnRefresh.setVisibility(View.GONE);
+        binding.btnModifyServiceArea.setVisibility(View.GONE);
     }
 
     @Override
     public void showConnectionError() {
         binding.errorGroup.setVisibility(View.VISIBLE);
         binding.listError.setText(R.string.list_view_connection_error);
+        binding.btnRefresh.setVisibility(View.GONE);
+        binding.btnModifyServiceArea.setVisibility(View.GONE);
     }
 
     @Override
