@@ -127,7 +127,6 @@ public interface ApplicationComponent {
 
     void inject(PromoteServiceActivity promoteServiceActivity);
 
-    void inject(PromotionPixActivity promotionPixActivity);
 
     void inject(MyOrdersTabFragment myOrdersTabFragment);
 
