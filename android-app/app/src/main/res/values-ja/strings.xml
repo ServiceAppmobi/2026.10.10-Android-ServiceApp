@@ -384,7 +384,7 @@
   <string name="rate_service_provider">料金サービス プロバイダ</string>
   <string name="skip">スキップ</string>
 
-  <string name="step_x_of_y">ステップ %d/%d</string>
+  <string name="step_x_of_y">ステップ %1$d/%2$d</string>
 
   <string name="from">から</string>
   <string name="to">に</string>
