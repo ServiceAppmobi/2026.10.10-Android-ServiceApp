@@ -1,6 +1,8 @@
 package pl.mobilemanagement.izarzadca.receptionist
 
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
