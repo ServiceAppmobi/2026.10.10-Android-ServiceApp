@@ -384,7 +384,7 @@
     <string name="rate_service_provider">Tarifer le fournisseur de services</string>
     <string name="skip">Sauter</string>
 
-    <string name="step_x_of_y">Étape %d sur %d</string>
+    <string name="step_x_of_y">Étape %1$d sur %2$d</string>
 
     <string name="from">Depuis</string>
     <string name="to">Pour</string>
