@@ -50,7 +50,7 @@ public final class ServiceAreaDialog {
     public static void show(Activity activity, Runnable onUpdated) {
         if (!isUsable(activity)) return;
 
-        ProfileApi profileApi = App.component.provideAuthRetrofit().create(ProfileApi.class);
+        ProfileApi profileApi = App.component.provideProfileApi();
         UserService userService = App.component.provideUserService();
 
         Observable.zip(
