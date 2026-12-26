@@ -383,7 +383,7 @@
     <string name="rate_service_provider">Tarifa proveedor de servicios</string>
     <string name="skip">Saltar</string>
 
-    <string name="step_x_of_y">Paso %d de %d</string>
+    <string name="step_x_of_y">Paso %1$d de %2$d</string>
 
     <string name="from">De</string>
     <string name="to">A</string>
