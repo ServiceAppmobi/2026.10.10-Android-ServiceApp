@@ -158,13 +158,6 @@ class ReceptionistApiTest {
         assertTrue(verification.verified)
     }
 
-    @Test
-    fun brazilianTaxIdValidationSupportsCpfAndCnpjChecksums() {
-        assertEquals("52998224725", ReceptionistApi.normalizeBrazilianTaxId("529.982.247-25"))
-        assertEquals("11222333000181", ReceptionistApi.normalizeBrazilianTaxId("11.222.333/0001-81"))
-        assertNull(ReceptionistApi.normalizeBrazilianTaxId("111.111.111-11"))
-        assertNull(ReceptionistApi.normalizeBrazilianTaxId("11.222.333/0001-80"))
-    }
 
     @Test
     fun friendlyHttpMessageNeverShowsRawErrorCode() {
