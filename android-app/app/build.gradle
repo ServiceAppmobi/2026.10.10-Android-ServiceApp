@@ -62,7 +62,7 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // BASE_URL remains the existing AI Receptionist service host.
         // Core mobile APIs use the shared .NET 10 WebService on api.serviceapp.mobi.
-        buildConfigField "String", "BASE_URL", "\"https://api-mobile-eu.propertiesplatform.com/api\""
+        buildConfigField "String", "BASE_URL", "\"https://api-mobile-eu.propertiesplatform.com/api/\""
         buildConfigField "String", "CORE_API_BASE_URL", "\"https://api.serviceapp.mobi/api/\""
     }
 
