@@ -802,7 +802,17 @@ class ReceptionistTabFragment : TabFragment() {
                         "All plans are recurring monthly subscriptions billed through Stripe.",
                         "Wszystkie pakiety są miesięcznymi subskrypcjami odnawianymi przez Stripe.",
                         "Todos os planos são assinaturas mensais recorrentes cobradas pelo Stripe.",
-                        "Todos los planes son suscripciones mensuales recurrentes cobradas mediante Stripe."
+                        "Todos los planes son suscripciones mensuales recurrentes cobradas mediante Stripe.",
+                        "Alle Tarife sind monatliche, wiederkehrende Abonnements, die über Stripe abgerechnet werden.",
+                        "Tous les forfaits sont des abonnements mensuels récurrents facturés par Stripe.",
+                        "Alle abonnementen worden maandelijks via Stripe gefactureerd.",
+                        "Tutti i piani sono abbonamenti mensili ricorrenti fatturati tramite Stripe.",
+                        "Все тарифы — ежемесячные подписки с регулярной оплатой через Stripe.",
+                        "Tüm planlar Stripe üzerinden aylık yinelenen abonelikler olarak faturalandırılır.",
+                        "すべてのプランはStripeによる月額の継続課金サブスクリプションです。",
+                        "所有套餐均通过 Stripe 按月自动续费。",
+                        "所有方案均透過 Stripe 按月自動續訂。",
+                        "Усі плани — щомісячні регулярні підписки з оплатою через Stripe."
                     ))
                     append("\nLanguages: ${ReceptionistApi.getAcceptedLanguages(ctx)}")
                 }
@@ -817,7 +827,12 @@ class ReceptionistTabFragment : TabFragment() {
                         "Recepcionista IA — suscripción mensual"))
                     .setMessage(header)
                     .setSingleChoiceItems(labels, selected) { _, which -> selected = which }
-                    .setPositiveButton(ReceptionistStrings.tr("Pay with Stripe", "Zapłać przez Stripe", "Pagar com Stripe", "Pagar con Stripe")) { _, _ ->
+                    .setPositiveButton(ReceptionistStrings.tr(
+                        "Pay with Stripe", "Zapłać przez Stripe", "Pagar com Stripe", "Pagar con Stripe",
+                        "Mit Stripe bezahlen", "Payer avec Stripe", "Betalen met Stripe", "Paga con Stripe",
+                        "Оплатить через Stripe", "Stripe ile öde", "Stripeで支払う",
+                        "使用 Stripe 付款", "使用 Stripe 付款", "Сплатити через Stripe"
+                    )) { _, _ ->
                         val plan = plans.getOrNull(selected) ?: return@setPositiveButton
                         startNativeCardCheckout(plan)
                     }
