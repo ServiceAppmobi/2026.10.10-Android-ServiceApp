@@ -55,6 +55,7 @@ import pl.mobilemanagement.izarzadca.tools.api.ApiErrorDialogHelper;
 import pl.mobilemanagement.izarzadca.tools.api.progress.ProgressHelper;
 import pl.mobilemanagement.izarzadca.tools.rx.Rx;
 import pl.mobilemanagement.izarzadca.tabs.profile.promote.PromoteServiceActivity;
+import pl.mobilemanagement.izarzadca.tabs.profile.ServiceAreaDialog;
 import rx.Observable;
 import rx.Subscription;
 import rx.functions.Action1;
@@ -128,6 +129,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
     private final PendingServiceAdapter pendingServicesAdapter = new PendingServiceAdapter(this, this);
 
     private RecyclerViewFrameBinding binding;
+    private boolean showingEmptyState;
 
     public PendingServiceTabFragment() {
         DaggerMyServicesComponent.builder().applicationComponent(App.component).build().inject(this);
@@ -177,6 +179,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
         initRecyclerView();
         fetchPendingService();
         binding.btnRefresh.setOnClickListener(this);
+        binding.btnModifyServiceArea.setOnClickListener(v -> ServiceAreaDialog.show(requireActivity(), this::fetchPendingService));
         restorePixCheckoutIfNeeded();
     }
 
@@ -259,15 +262,21 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
 
     @Override
     public void hideError() {
+        showingEmptyState = false;
         binding.errorGroup.setVisibility(View.GONE);
+        binding.btnRefresh.setVisibility(View.GONE);
+        binding.btnModifyServiceArea.setVisibility(View.GONE);
         binding.promoteMyServiceEnquiryButton.setVisibility(View.GONE);
         binding.listRecyclerView.setVisibility(View.VISIBLE);
     }
 
     @Override
     public void showEmptyListError() {
+        showingEmptyState = true;
         binding.errorGroup.setVisibility(View.VISIBLE);
         binding.listError.setText(R.string.pending_orders_empty);
+        binding.btnRefresh.setVisibility(View.VISIBLE);
+        binding.btnModifyServiceArea.setVisibility(View.VISIBLE);
         binding.listRecyclerView.setVisibility(View.GONE);
 
         userSubscription = profileApi.getOrderAcceptCost()
@@ -278,12 +287,16 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
 
     @Override
     public void showConnectionError() {
+        showingEmptyState = false;
         binding.errorGroup.setVisibility(View.VISIBLE);
         binding.listError.setText(R.string.list_view_connection_error);
+        binding.btnRefresh.setVisibility(View.VISIBLE);
+        binding.btnModifyServiceArea.setVisibility(View.GONE);
+        binding.promoteMyServiceEnquiryButton.setVisibility(View.GONE);
     }
 
     private void showPromoteMyServiceButton(OrderAcceptCost orderAcceptCost) {
-        if (orderAcceptCost != null && orderAcceptCost.value) {
+        if (showingEmptyState && orderAcceptCost != null && orderAcceptCost.value) {
             binding.promoteMyServiceEnquiryButton.setVisibility(View.VISIBLE);
             binding.promoteMyServiceEnquiryButton.setOnClickListener(v -> PromoteServiceActivity.start(requireContext()));
         } else binding.promoteMyServiceEnquiryButton.setVisibility(View.GONE);
