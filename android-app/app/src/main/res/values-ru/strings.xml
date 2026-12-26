@@ -396,4 +396,7 @@
 
     <string name="principal">Главный</string>
     <string name="quotes_tax_exclusive">Цены не включают НДС, налог с продаж или GST. Применимые налоги добавляются отдельно.</string>
+    <string name="modify_service_area">Изменить зону обслуживания</string>
+    <string name="service_area_updated">Зона обслуживания обновлена: %1$s</string>
+    <string name="service_area_load_failed">Не удалось загрузить зоны обслуживания. Повторите попытку.</string>
 </resources>
