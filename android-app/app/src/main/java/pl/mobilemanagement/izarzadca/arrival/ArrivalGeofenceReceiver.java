@@ -39,7 +39,7 @@ import okhttp3.Response;
 
 /** Receives an entry transition and reports a recent, accurate device fix to the existing API. */
 public class ArrivalGeofenceReceiver extends BroadcastReceiver {
-    private static final String BASE_URL = BuildConfig.BASE_URL;
+    private static final String BASE_URL = BuildConfig.CORE_API_BASE_URL;
     private static final OkHttpClient HTTP = new OkHttpClient.Builder().callTimeout(8, TimeUnit.SECONDS).build();
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
     private static final long MAX_LOCATION_AGE_MS = 45_000L;
