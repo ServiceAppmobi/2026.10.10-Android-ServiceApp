@@ -403,7 +403,7 @@
     <string name="rate_service_provider">Oceń dostawcę usług</string>
     <string name="skip">Pomiń</string>
 
-    <string name="step_x_of_y">Krok %d z %d</string>
+    <string name="step_x_of_y">Krok %1$d z %2$d</string>
 
     <string name="from">Z</string>
     <string name="to">Do</string>
