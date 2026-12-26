@@ -100,7 +100,8 @@ public class NotificationRegisterService {
                     uuid,
                     isActive,
                     Build.VERSION.RELEASE,
-                    BuildConfig.VERSION_NAME
+                    BuildConfig.VERSION_NAME,
+                    java.util.Locale.getDefault().getLanguage()
             );
 
             // defer() checks the generation again when this item reaches the
