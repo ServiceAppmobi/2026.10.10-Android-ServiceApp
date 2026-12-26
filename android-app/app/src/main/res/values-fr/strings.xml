@@ -401,4 +401,7 @@
         <string name="notification_channel_promotions">ServiceApp — Promotions</string>
         <string name="notification_channel_receptionist">ServiceApp — Réceptionniste IA</string>
     <string name="quotes_tax_exclusive">Les prix excluent la TVA, les taxes de vente ou la GST. Les taxes applicables sont ajoutées séparément.</string>
+    <string name="modify_service_area">Modifier la zone de service</string>
+    <string name="service_area_updated">Zone de service mise à jour : %1$s</string>
+    <string name="service_area_load_failed">Impossible de charger les zones de service. Veuillez réessayer.</string>
 </resources>
