@@ -397,4 +397,7 @@
 
     <string name="principal">Müdür</string>
     <string name="quotes_tax_exclusive">Paket fiyatlarına KDV, satış vergisi veya GST dahil değildir. Uygulanan vergiler ayrıca eklenir.</string>
+    <string name="modify_service_area">Hizmet alanını değiştir</string>
+    <string name="service_area_updated">Hizmet alanı güncellendi: %1$s</string>
+    <string name="service_area_load_failed">Hizmet alanları yüklenemedi. Lütfen tekrar deneyin.</string>
 </resources>
