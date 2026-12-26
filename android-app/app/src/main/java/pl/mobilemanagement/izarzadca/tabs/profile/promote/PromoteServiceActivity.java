@@ -148,10 +148,18 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     refreshRecipientOptions();
                     refreshQuote();
                 }, error -> {
-                    paymentAvailable = false;
-                    quoteValid = false;
-                    updatePayButton();
-                    showMessage(getString(R.string.promotion_error_generic));
+                    // The deployed shared WebService does not expose a separate
+                    // promotion-policy endpoint. Match iOS: use the documented
+                    // 10-recipient minimum and let create-promotion-payment-intent
+                    // calculate the authoritative amount on the server.
+                    minimumRecipients = 10;
+                    maximumRecipients = 1000;
+                    minimumTotalMinor = 0L;
+                    unitAmountMinor = 0L;
+                    paymentRequired = true;
+                    paymentAvailable = true;
+                    refreshRecipientOptions();
+                    refreshQuote();
                 });
     }
 
