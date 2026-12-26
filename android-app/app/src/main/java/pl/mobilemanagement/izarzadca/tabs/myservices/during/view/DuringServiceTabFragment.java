@@ -132,6 +132,7 @@ public class DuringServiceTabFragment extends ServiceFragment<DuringServiceOrder
         binding.errorGroup.setVisibility(View.GONE);
         binding.btnRefresh.setVisibility(View.GONE);
         binding.btnModifyServiceArea.setVisibility(View.GONE);
+        binding.listRecyclerView.setVisibility(View.VISIBLE);
     }
 
     @Override
@@ -140,6 +141,7 @@ public class DuringServiceTabFragment extends ServiceFragment<DuringServiceOrder
         binding.listError.setText(R.string.during_orders_empty);
         binding.btnRefresh.setVisibility(View.VISIBLE);
         binding.btnModifyServiceArea.setVisibility(View.VISIBLE);
+        binding.listRecyclerView.setVisibility(View.GONE);
     }
 
     @Override
@@ -148,6 +150,7 @@ public class DuringServiceTabFragment extends ServiceFragment<DuringServiceOrder
         binding.listError.setText(R.string.list_view_connection_error);
         binding.btnRefresh.setVisibility(View.VISIBLE);
         binding.btnModifyServiceArea.setVisibility(View.GONE);
+        binding.listRecyclerView.setVisibility(View.GONE);
     }
 
     /*@Override
