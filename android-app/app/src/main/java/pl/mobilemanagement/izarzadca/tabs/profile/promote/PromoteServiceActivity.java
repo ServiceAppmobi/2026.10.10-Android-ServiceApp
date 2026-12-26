@@ -64,7 +64,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private long quoteTotalMinor;
     private long minimumTotalMinor;
     private long unitAmountMinor;
-    private String quoteCurrency = "brl";
+    private String quoteCurrency = "";
     private String quotePriceId = "";
     private boolean paymentRequired = true;
     private boolean paymentAvailable = true;
@@ -142,7 +142,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     unitAmountMinor = longValue(policy, "unitAmountMinor", "unitAmountMinor",
                             "pricePerRecipientMinor", "0");
                     quoteCurrency = stringValue(policy, "currency");
-                    if (quoteCurrency == null || quoteCurrency.isEmpty()) quoteCurrency = "brl";
+                    if (quoteCurrency == null) quoteCurrency = "";
                     quoteCurrency = quoteCurrency.toLowerCase(Locale.ROOT);
                     currencyDecimals = Math.max(0, Math.min(3,
                             intValue(policy, "currencyDecimals", "2")));
@@ -161,6 +161,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     unitAmountMinor = 0L;
                     paymentRequired = true;
                     paymentAvailable = true;
+                    quoteCurrency = ""; // Do not assume Brazil/PIX when policy lookup fails.
                     refreshRecipientOptions();
                     refreshQuote();
                 });
