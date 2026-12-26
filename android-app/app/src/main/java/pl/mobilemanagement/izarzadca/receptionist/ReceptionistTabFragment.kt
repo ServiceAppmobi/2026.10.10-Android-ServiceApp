@@ -815,7 +815,7 @@ class ReceptionistTabFragment : TabFragment() {
                         "Recepcionista IA — suscripción mensual"))
                     .setMessage(header)
                     .setSingleChoiceItems(labels, selected) { _, which -> selected = which }
-                    .setPositiveButton("Pay with Stripe") { _, _ ->
+                    .setPositiveButton(ReceptionistStrings.tr("Pay with Stripe", "Zapłać przez Stripe", "Pagar com Stripe", "Pagar con Stripe")) { _, _ ->
                         val plan = plans.getOrNull(selected) ?: return@setPositiveButton
                         startNativeCardCheckout(plan)
                     }
