@@ -511,7 +511,7 @@ object ReceptionistApi {
     ) {
         /**
          * True once a paid plan is (or was, within its paid period) active:
-         * Stripe active/trialing, a PIX month still running, or the backend
+         * Stripe active/trialing or previously paid access that has not expired, or the backend
          * gate allowing Auto. Not just [allowed], which also turns false
          * when minutes run out mid-subscription.
          */
