@@ -383,7 +383,7 @@
     <string name="rate_service_provider">Оцените поставщика услуг</string>
     <string name="skip">Пропускать</string>
 
-    <string name="step_x_of_y">Шаг %d из %d</string>
+    <string name="step_x_of_y">Шаг %1$d из %2$d</string>
 
     <string name="from">От</string>
     <string name="to">К</string>
