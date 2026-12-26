@@ -383,7 +383,7 @@
     <string name="rate_service_provider">Avaliar provedor de serviço</string>
     <string name="skip">Pular</string>
 
-    <string name="step_x_of_y">Passo %d de %d</string>
+    <string name="step_x_of_y">Passo %1$d de %2$d</string>
 
     <string name="from">De</string>
     <string name="to">Para</string>
