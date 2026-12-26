@@ -1,5 +1,7 @@
 package pl.mobilemanagement.izarzadca.tabs.profile.promote;
 
+import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
@@ -290,15 +292,29 @@ public class PromoteServiceActivity extends AppCompatActivity {
             return;
         }
 
-        if (paymentIntentClientSecret == null || paymentIntentClientSecret.isEmpty()) {
-            updatePayButton();
-            showMessage(getString(R.string.promotion_error_generic));
-            return;
+        // Brazil supports both one-time PIX and Stripe card checkout for
+        // promotion campaigns. Other currencies continue through Stripe.
+        if ("brl".equalsIgnoreCase(quoteCurrency)) {
+            showPixOrCardChoice(root);
+        } else {
+            presentCardPayment(root);
         }
+    }
 
-        // Promotion payments use Stripe only. PIX is reserved for provider
-        // acceptance and Presupuesto document purchases.
-        presentCardPayment(root);
+    private void showPixOrCardChoice(JsonObject checkout) {
+        String amountText = quoteTotalMinor > 0 ? formatAmount(quoteTotalMinor, quoteCurrency) : "";
+        String message = amountText.isEmpty()
+                ? "Escolha como pagar a promoção."
+                : amountText + "\\nEscolha como pagar a promoção.";
+        new AlertDialog.Builder(this)
+                .setTitle("Pagamento da promoção")
+                .setMessage(message)
+                .setPositiveButton("PIX", (dialog, which) ->
+                        PromotionPixActivity.startForResult(this, campaignId))
+                .setNeutralButton("Cartão", (dialog, which) -> presentCardPayment(checkout))
+                .setNegativeButton("Cancelar", (dialog, which) -> cancelPromotionPayment())
+                .setOnCancelListener(dialog -> cancelPromotionPayment())
+                .show();
     }
 
     private void presentCardPayment(JsonObject json) {
@@ -327,6 +343,20 @@ public class PromoteServiceActivity extends AppCompatActivity {
             config.customer(new PaymentSheet.CustomerConfiguration(customerId, ephemeralKey));
         }
         paymentSheet.presentWithPaymentIntent(paymentIntentClientSecret, config.build());
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PromotionPixActivity.REQUEST_CODE) return;
+        if (resultCode == Activity.RESULT_OK) {
+            finish();
+        } else {
+            // PIX activity cancels its pending campaign on explicit cancellation.
+            campaignId = null;
+            paymentIntentClientSecret = null;
+            updatePayButton();
+        }
     }
 
     private void onPaymentSheetResult(PaymentSheetResult result) {
