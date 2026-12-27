@@ -2,6 +2,7 @@ package pl.mobilemanagement.izarzadca.tabs;
 
 import pl.mobilemanagement.izarzadca.presupuesto.PresupuestoFragment;
 import pl.mobilemanagement.izarzadca.tabs.facilities.FacilityBookingFragment;
+import pl.mobilemanagement.izarzadca.tabs.parity.ParityModulesFragment;
 import pl.mobilemanagement.izarzadca.arrival.ArrivalTrackingConsentActivity;
 import pl.mobilemanagement.izarzadca.receptionist.ReceptionistTabFragment;
 import android.Manifest;
@@ -514,6 +515,26 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 setTitle(R.string.facility_work_room);
                 drawerLayout.closeDrawer(GravityCompat.END);
                 break;
+            case 'v':
+                drawerLayout.closeDrawer(GravityCompat.END);
+                setTitle(R.string.voting_title);
+                fragment = ParityModulesFragment.newInstance(0);
+                break;
+            case 'j':
+                drawerLayout.closeDrawer(GravityCompat.END);
+                setTitle(R.string.guests_title);
+                fragment = ParityModulesFragment.newInstance(1);
+                break;
+            case 'y':
+                drawerLayout.closeDrawer(GravityCompat.END);
+                setTitle(R.string.facility_pool);
+                fragment = ParityModulesFragment.newInstance(2);
+                break;
+            case 'z':
+                drawerLayout.closeDrawer(GravityCompat.END);
+                setTitle(R.string.facility_gym);
+                fragment = ParityModulesFragment.newInstance(3);
+                break;
             case 'x':
                 Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://serviceapp.mobi/privacy"));
                 startActivity(browserIntent);
@@ -547,6 +568,10 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         navigationView.getMenu().findItem(R.id.facility_grill_garden).setVisible(true);
         navigationView.getMenu().findItem(R.id.facility_coworking).setVisible(true);
         navigationView.getMenu().findItem(R.id.facility_work_room).setVisible(true);
+         navigationView.getMenu().findItem(R.id.voting).setVisible(true);
+         navigationView.getMenu().findItem(R.id.guests).setVisible(true);
+         navigationView.getMenu().findItem(R.id.facility_pool).setVisible(true);
+         navigationView.getMenu().findItem(R.id.facility_gym).setVisible(true);
     }
 
     private void setFragment(List<TabFragment> customerTabs, int position) {
