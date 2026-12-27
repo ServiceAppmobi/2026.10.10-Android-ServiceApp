@@ -227,7 +227,7 @@ public final class FacilityBookingFragment extends Fragment {
             String[] days = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
             List<String> selected = new ArrayList<>();
             for (int day : repeatDays) selected.add(days[day]);
-            repeat = " · Weekly" + (selected.isEmpty() ? "" : " (" + String.join(", ", selected) + ")");
+            repeat = " · Weekly" + (selected.isEmpty() ? "" : " (" + android.text.TextUtils.join(", ", selected) + ")");
         }
         bookings.add(date + " · " + time + " · " + option + repeat);
         selectedTime = null;
