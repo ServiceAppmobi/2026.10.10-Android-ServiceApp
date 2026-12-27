@@ -48,6 +48,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     private lateinit var greetingInput: EditText
     private lateinit var hoursInput: EditText
     private lateinit var transferInput: EditText
+    private lateinit var businessPhoneInput: EditText
     private lateinit var smsSwitch: Switch
     private lateinit var waSwitch: Switch
     private lateinit var pushSwitch: Switch
@@ -170,6 +171,40 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         })
 
         cfgCard.addView(makeLabel(ReceptionistStrings.tr("Forwarding number (your phone)", "Numer przekierowania (Twój telefon)", "Número de reencaminhamento (o seu telefone)", "Número de desvío (tu teléfono)", "Weiterleitungsnummer (Ihr Telefon)", "Numéro de transfert (votre téléphone)", "Doorschakelnummer (uw telefoon)", "Numero di inoltro (il tuo telefono)", "Номер переадресации (ваш телефон)", "Yönlendirme numarası (telefonunuz)", "転送先番号（あなたの電話）", "转接号码（您的电话）", "轉接號碼（您的電話）", "Номер переадресації (ваш телефон)"), 15f, true).apply { setPadding(0, dp(12), 0, 0) })
+        businessPhoneInput = makeInput("", 1)
+        cfgCard.addView(makeLabel(ReceptionistStrings.tr(
+            "Existing business phone number (the number customers call)",
+            "Obecny numer telefonu firmy (numer, na który dzwonią klienci)",
+            "Número atual da empresa (para o qual os clientes ligam)",
+            "Número actual de la empresa (al que llaman los clientes)",
+            "Bestehende geschäftliche Telefonnummer (die Kunden anrufen)",
+            "Numéro professionnel actuel (appelé par les clients)",
+            "Bestaand zakelijk telefoonnummer (dat klanten bellen)",
+            "Numero aziendale attuale (che i clienti chiamano)",
+            "Текущий номер компании (на который звонят клиенты)",
+            "Mevcut iş telefonu (müşterilerin aradığı numara)",
+            "現在の会社の電話番号（お客様がかける番号）",
+            "现有企业电话号码（客户拨打的号码）",
+            "現有企業電話號碼（客戶撥打的號碼）",
+            "Поточний номер компанії (на який телефонують клієнти)"
+        ), 14f, true).apply { setPadding(0, dp(12), 0, 0) })
+        cfgCard.addView(businessPhoneInput)
+        cfgCard.addView(makeLabel(ReceptionistStrings.tr(
+            "Keep this number. Your carrier forwards calls to the shared AI Agent number.",
+            "Zachowaj ten numer. Operator przekierowuje połączenia na wspólny numer AI Agenta.",
+            "Mantenha este número. A operadora encaminha chamadas para o número compartilhado do Agente de IA.",
+            "Conserva este número. Tu operador desvía las llamadas al número compartido del agente de IA.",
+            "Diese Nummer bleibt bestehen. Ihr Anbieter leitet Anrufe an die gemeinsame KI-Agent-Nummer weiter.",
+            "Conservez ce numéro. Votre opérateur transfère les appels vers le numéro partagé de l’agent IA.",
+            "Behoud dit nummer. Je provider schakelt oproepen door naar het gedeelde AI-agentnummer.",
+            "Mantieni questo numero. L'operatore inoltra le chiamate al numero condiviso dell'agente IA.",
+            "Сохраните этот номер. Оператор переадресует вызовы на общий номер ИИ-агента.",
+            "Bu numarayı koruyun. Operatör aramaları paylaşılan AI Agent numarasına yönlendirir.",
+            "この番号を維持してください。通信事業者が共有AIエージェント番号へ転送します。",
+            "保留此号码。运营商会将来电转接到共享 AI Agent 号码。",
+            "保留此號碼。電信業者會將來電轉接至共用 AI Agent 號碼。",
+            "Збережіть цей номер. Оператор переадресовує дзвінки на спільний номер AI-агента."
+        ), 12f, false))
         transferInput = makeInput(ReceptionistApi.getTransferPhone(this), 1)
         cfgCard.addView(transferInput)
 
@@ -383,6 +418,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 tenant.config?.let { cfg ->
                     businessNameInput.setText(cfg.businessName)
                     receptionistNameInput.setText(cfg.receptionistName)
+                    businessPhoneInput.setText(cfg.businessPhoneNumber.orEmpty())
                     servicesInput.setText(cfg.servicesText.orEmpty())
                     pricingInput.setText(cfg.pricingText.orEmpty())
                     // The weekly editor must reflect the current tenant's server
@@ -775,6 +811,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             receptionistName = receptionistNameInput.text.toString().trim().ifBlank { "Sofia" },
             servicesText = servicesInput.text.toString().trim().ifBlank { null },
             pricingText = pricingInput.text.toString().trim().ifBlank { null }
+            businessPhoneNumber = businessPhoneInput.text.toString().trim().ifBlank { null }
         )
         scope.launch {
             try {
