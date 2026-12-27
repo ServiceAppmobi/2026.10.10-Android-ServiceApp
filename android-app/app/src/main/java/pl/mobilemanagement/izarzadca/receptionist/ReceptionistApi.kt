@@ -25,9 +25,8 @@ import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 
 /**
- * Unified Android client for the ServiceApp AI Receptionist backend hosted inside the
- * existing AWS Elastic Beanstalk WebService, where the Receptionist controller,
- * Twilio media-stream handler and SQL store are hosted.
+ * Unified Android client for the ServiceApp AI Receptionist backend hosted by the
+ * shared .NET 10 mobile API on Linux AWS ECS/Fargate.
  */
 object ReceptionistApi {
 
@@ -45,6 +44,7 @@ object ReceptionistApi {
     private const val KEY_VISIT_DURATION = "visit_duration"
     private const val KEY_SMS_CONFIRM = "sms_confirm"
     private const val KEY_WHATSAPP = "whatsapp"
+    private const val KEY_WHATSAPP_CONSENT = "whatsapp_consent_given"
     private const val KEY_PUSH = "push"
     private const val KEY_LANGUAGES = "languages"
     private const val KEY_LANGUAGES_EXPLICIT = "languages_explicit"
@@ -57,7 +57,7 @@ object ReceptionistApi {
     private const val KEY_FCM_REGISTERED_TOKEN_PREFIX = "fcm_registered_token_"
     private const val KEY_SESSION_GENERATION = "auth_session_generation"
 
-    const val PRODUCTION_BASE_URL = "https://api-mobile-eu.propertiesplatform.com"
+    const val PRODUCTION_BASE_URL = "https://api.serviceapp.mobi"
     private const val APP_API_KEY = "058b1cda-9f08-400b-9da7-dda747e91cd0"
 
     private val gson = Gson()
@@ -790,8 +790,16 @@ object ReceptionistApi {
     fun isSmsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SMS_CONFIRM, true)
     fun setSmsEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean(KEY_SMS_CONFIRM, enabled).apply() }
 
-    fun isWhatsappEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_WHATSAPP, false)
-    fun setWhatsappEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean(KEY_WHATSAPP, enabled).apply() }
+    fun isWhatsappConsentGiven(context: Context): Boolean = prefs(context).getBoolean(KEY_WHATSAPP_CONSENT, false)
+    fun setWhatsappConsentGiven(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_WHATSAPP_CONSENT, enabled).apply()
+        if (!enabled) setWhatsappEnabled(context, false)
+    }
+
+    fun isWhatsappEnabled(context: Context): Boolean = isWhatsappConsentGiven(context) && prefs(context).getBoolean(KEY_WHATSAPP, false)
+    fun setWhatsappEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_WHATSAPP, enabled && isWhatsappConsentGiven(context)).apply()
+    }
 
     fun isPushEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_PUSH, true)
     fun setPushEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean(KEY_PUSH, enabled).apply() }
@@ -836,6 +844,7 @@ object ReceptionistApi {
             acceptedLanguages = if (hasExplicitLanguages(context)) getAcceptedLanguages(context) else (base.acceptedLanguages ?: getAcceptedLanguages(context)),
             smsConfirmation = isSmsEnabled(context),
             whatsappSummaries = isWhatsappEnabled(context),
+            whatsappConsentGiven = isWhatsappConsentGiven(context),
             pushNotifications = isPushEnabled(context)
         )
     }
@@ -855,7 +864,9 @@ object ReceptionistApi {
                 ?.let { setAcceptedLanguages(context, it, markExplicit = false) }
         }
         cfg.smsConfirmation?.let { setSmsEnabled(context, it) }
-        cfg.whatsappSummaries?.let { setWhatsappEnabled(context, it) }
+        cfg.whatsappConsentGiven?.let { setWhatsappConsentGiven(context, it) }
+        cfg.whatsappSummaries?.let { setWhatsappEnabled(context, it && isWhatsappConsentGiven(context)) }
+        if (!isWhatsappConsentGiven(context)) setWhatsappEnabled(context, false)
         cfg.pushNotifications?.let { setPushEnabled(context, it) }
     }
 
