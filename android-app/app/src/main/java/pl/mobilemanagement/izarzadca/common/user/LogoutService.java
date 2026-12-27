@@ -30,13 +30,25 @@ public class LogoutService {
             // Local logout must continue even if SharedPreferences cannot persist.
         }
         // Stop consent-bound arrival geofences before the authenticated session is cleared.
-        ArrivalGeofenceManager.revokeConsent(context);
+        try {
+            ArrivalGeofenceManager.revokeConsent(context);
+        } catch (Exception ignored) {
+            // Local logout must continue even if a platform geofence cleanup fails.
+        }
         // Capture tenant credentials and start best-effort token removal before
         // local credentials are wiped. The request runs independently of logout.
-        ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context);
+        try {
+            ReceptionistApi.INSTANCE.unregisterCurrentFcmToken(context);
+        } catch (Exception ignored) {
+            // Do not block local logout on a failed remote unregister attempt.
+        }
         tokenDataSource.clear();
         userDataSource.clear();
-        ReceptionistApi.INSTANCE.clearOnLogout(context);
+        try {
+            ReceptionistApi.INSTANCE.clearOnLogout(context);
+        } catch (Exception ignored) {
+            // Do not block local logout on a preference cleanup failure.
+        }
     }
 
     public Completable logoutRemovePushKey() {
