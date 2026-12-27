@@ -475,4 +475,12 @@
         <string name="notification_channel_enquiries">ServiceApp — Zapytania</string>
         <string name="notification_channel_promotions">ServiceApp — Promocje</string>
         <string name="notification_channel_receptionist">ServiceApp — Recepcjonistka AI</string>
+    <string name="facility_ev_charger">Ładowarka EV</string>
+    <string name="facility_spa_sauna">Spa i sauna</string>
+    <string name="facility_courts_fields">Boiska i korty</string>
+    <string name="facility_guest_parking">Parking dla gości</string>
+    <string name="facility_community_hall">Sala wspólna</string>
+    <string name="facility_grill_garden">Grill i ogród</string>
+    <string name="facility_coworking">Coworking</string>
+    <string name="facility_work_room">Pokój do pracy</string>
 </resources>
