@@ -320,4 +320,8 @@
     <string name="modify_service_area">Змінити зону обслуговування</string>
     <string name="service_area_updated">Зону обслуговування оновлено: %1$s</string>
     <string name="service_area_load_failed">Не вдалося завантажити зони обслуговування. Спробуйте ще раз.</string>
+    <string name="voting_title">Голосування</string>
+    <string name="guests_title">Гості QR + посилки</string>
+    <string name="facility_pool">Басейн</string>
+    <string name="facility_gym">Спортзал</string>
 </resources>
