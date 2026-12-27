@@ -402,4 +402,11 @@
     <string name="guests_title">QRゲストと荷物</string>
     <string name="facility_pool">プール</string>
     <string name="facility_gym">ジム</string>
+    <string name="whatsapp_invite_title">ServiceAppに友だちを招待</string>
+    <string name="whatsapp_invite_body">ServiceAppを友だちと共有して、信頼できる地域のサービスを見つけるお手伝いをしましょう。</string>
+    <string name="whatsapp_invite_message">地域のサービス探しにServiceAppをお試しください。近くでサポートを見つけましょう: https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_action">WhatsAppで共有</string>
+    <string name="whatsapp_invite_not_now">今はしない</string>
+    <string name="whatsapp_invite_share_error">共有を開けませんでした。もう一度お試しください。</string>
+    <string name="whatsapp_invite_channel">ソーシャル招待</string>
 </resources>
