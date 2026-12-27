@@ -486,4 +486,8 @@
 <string name="facility_grill_garden">Grill i ogród</string>
 <string name="facility_coworking">Coworking</string>
 <string name="facility_work_room">Pokój do pracy</string>
+    <string name="voting_title">Głosowania</string>
+    <string name="guests_title">Goście QR + Paczki</string>
+    <string name="facility_pool">Basen</string>
+    <string name="facility_gym">Siłownia</string>
 </resources>
