@@ -51,6 +51,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     private lateinit var businessPhoneInput: EditText
     private lateinit var smsSwitch: Switch
     private lateinit var waSwitch: Switch
+    private lateinit var waConsentSwitch: Switch
     private lateinit var pushSwitch: Switch
     private lateinit var voiceButtonsContainer: LinearLayout
     private lateinit var previewBtn: Button
@@ -276,9 +277,54 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             isChecked = ReceptionistApi.isSmsEnabled(this@ReceptionistSettingsActivity)
             setPadding(0, dp(8), 0, dp(8))
         }
+        waConsentSwitch = Switch(this).apply {
+            text = ReceptionistStrings.tr(
+                "I agree to receive call summaries via WhatsApp",
+                "Wyrażam zgodę na otrzymywanie podsumowań połączeń przez WhatsApp",
+                "Concordo em receber resumos de chamadas pelo WhatsApp",
+                "Acepto recibir resúmenes de llamadas por WhatsApp",
+                "Ich stimme dem Empfang von Gesprächszusammenfassungen per WhatsApp zu",
+                "J’accepte de recevoir les résumés d’appels par WhatsApp",
+                "Ik ga akkoord met het ontvangen van oproepsamenvattingen via WhatsApp",
+                "Acconsento a ricevere i riepiloghi delle chiamate tramite WhatsApp",
+                "Я согласен получать сводки звонков через WhatsApp",
+                "WhatsApp üzerinden arama özetleri almayı kabul ediyorum",
+                "WhatsAppで通話概要を受け取ることに同意します",
+                "我同意通过 WhatsApp 接收通话摘要",
+                "我同意透過 WhatsApp 接收通話摘要",
+                "Я погоджуюся отримувати підсумки дзвінків через WhatsApp"
+            )
+            isChecked = ReceptionistApi.isWhatsappConsentGiven(this@ReceptionistSettingsActivity)
+            setPadding(0, dp(8), 0, dp(8))
+            setOnCheckedChangeListener { _, checked ->
+                ReceptionistApi.setWhatsappConsentGiven(this@ReceptionistSettingsActivity, checked)
+                if (!checked) waSwitch.isChecked = false
+                waSwitch.isEnabled = checked
+            }
+        }
+        notifCard.addView(waConsentSwitch)
+        notifCard.addView(makeLabel(
+            ReceptionistStrings.tr(
+                "You can withdraw this consent at any time.",
+                "Zgodę możesz wycofać w dowolnym momencie.",
+                "Pode retirar este consentimento a qualquer momento.",
+                "Puedes retirar este consentimiento en cualquier momento.",
+                "Sie können diese Einwilligung jederzeit widerrufen.",
+                "Vous pouvez retirer ce consentement à tout moment.",
+                "U kunt deze toestemming op elk moment intrekken.",
+                "Puoi revocare questo consenso in qualsiasi momento.",
+                "Вы можете отозвать это согласие в любое время.",
+                "Bu izni istediğiniz zaman geri çekebilirsiniz.",
+                "この同意はいつでも撤回できます。",
+                "您可以随时撤回此同意。",
+                "您可以隨時撤回此同意。",
+                "Ви можете відкликати цю згоду будь-коли。"
+            ), 12f, false, "#6B7280"
+        ))
         waSwitch = Switch(this).apply {
             text = ReceptionistStrings.tr("WhatsApp summaries", "Podsumowania WhatsApp", "Resumos por WhatsApp", "Resúmenes de WhatsApp", "WhatsApp-Zusammenfassungen", "Résumés WhatsApp", "WhatsApp-samenvattingen", "Riepiloghi WhatsApp", "Сводки WhatsApp", "WhatsApp özetleri", "WhatsApp の要約", "WhatsApp 摘要", "WhatsApp 摘要", "Підсумки WhatsApp")
             isChecked = ReceptionistApi.isWhatsappEnabled(this@ReceptionistSettingsActivity)
+            isEnabled = ReceptionistApi.isWhatsappConsentGiven(this@ReceptionistSettingsActivity)
             setPadding(0, dp(8), 0, dp(8))
         }
         pushSwitch = Switch(this).apply {
@@ -440,7 +486,9 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 hoursInput.setText(ReceptionistApi.getWorkHours(this@ReceptionistSettingsActivity))
                 transferInput.setText(ReceptionistApi.getTransferPhone(this@ReceptionistSettingsActivity))
                 smsSwitch.isChecked = ReceptionistApi.isSmsEnabled(this@ReceptionistSettingsActivity)
+                waConsentSwitch.isChecked = ReceptionistApi.isWhatsappConsentGiven(this@ReceptionistSettingsActivity)
                 waSwitch.isChecked = ReceptionistApi.isWhatsappEnabled(this@ReceptionistSettingsActivity)
+                waSwitch.isEnabled = waConsentSwitch.isChecked
                 pushSwitch.isChecked = ReceptionistApi.isPushEnabled(this@ReceptionistSettingsActivity)
                 selectedVoice = ReceptionistApi.getVoiceName(this@ReceptionistSettingsActivity)
                 runCatching { ReceptionistApi.listVoices(this@ReceptionistSettingsActivity) }
@@ -803,7 +851,8 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         ReceptionistApi.setWorkHours(this, hoursInput.text.toString().trim())
         ReceptionistApi.setTransferPhone(this, transferInput.text.toString().trim())
         ReceptionistApi.setSmsEnabled(this, smsSwitch.isChecked)
-        ReceptionistApi.setWhatsappEnabled(this, waSwitch.isChecked)
+        ReceptionistApi.setWhatsappConsentGiven(this, waConsentSwitch.isChecked)
+        ReceptionistApi.setWhatsappEnabled(this, waSwitch.isChecked && waConsentSwitch.isChecked)
         ReceptionistApi.setPushEnabled(this, pushSwitch.isChecked)
 
         val editedConfig = ReceptionistApi.buildConfigFromPrefs(this).copy(
