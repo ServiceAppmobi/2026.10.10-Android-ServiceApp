@@ -71,6 +71,7 @@
     </style>
 
     <style name="BottomNavigationView" parent="@style/TextAppearance.AppCompat.Caption">
+        <item name="android:textAllCaps">false</item>
         <item name="android:textSize">10sp</item>
         <item name="android:fontFamily">@font/poppins_medium</item>
     </style>
@@ -222,6 +223,7 @@
     </style>
 
     <style name="NavigationTabTextAppeareance" parent="TextAppearance.Design.Tab">
+        <item name="android:textAllCaps">false</item>
         <item name="android:textSize">10sp</item>
     </style>
     <style name="NavigationTabTextAppeareanceSmall" parent="TextAppearance.Design.Tab">
