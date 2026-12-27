@@ -21,6 +21,7 @@ public final class ArrivalWakeupReceiver extends BroadcastReceiver {
     private static final String CHANNEL_ID = "arrival_reminders";
 
     @Override public void onReceive(Context context, Intent intent) {
+        if (!ArrivalGeofenceManager.isArrivalApiAvailable()) return;
         if (!ArrivalGeofenceManager.hasCurrentConsent(context)) return;
         String orderId = intent == null ? "" : intent.getStringExtra("orderId");
         createChannel(context);
