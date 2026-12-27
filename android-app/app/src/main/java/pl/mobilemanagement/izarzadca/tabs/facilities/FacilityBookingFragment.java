@@ -213,12 +213,19 @@ public final class FacilityBookingFragment extends Fragment {
     }
 
     private void chooseDate() {
-        new DatePickerDialog(requireContext(), (picker, year, month, day) -> {
+        DatePickerDialog dialog = new DatePickerDialog(requireContext(), (picker, year, month, day) -> {
             selectedDate.set(year, month, day);
             selectedTime = null;
             refresh();
         }, selectedDate.get(Calendar.YEAR), selectedDate.get(Calendar.MONTH),
-                selectedDate.get(Calendar.DAY_OF_MONTH)).show();
+                selectedDate.get(Calendar.DAY_OF_MONTH));
+        Calendar today = Calendar.getInstance();
+        today.set(Calendar.HOUR_OF_DAY, 0);
+        today.set(Calendar.MINUTE, 0);
+        today.set(Calendar.SECOND, 0);
+        today.set(Calendar.MILLISECOND, 0);
+        dialog.getDatePicker().setMinDate(today.getTimeInMillis());
+        dialog.show();
     }
 
     private void createBooking(String time, String option) {
