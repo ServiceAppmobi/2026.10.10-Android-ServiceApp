@@ -56,6 +56,7 @@ public class ArrivalGeofenceReceiver extends BroadcastReceiver {
     }
 
     @Override public void onReceive(Context context, Intent intent) {
+        if (!ArrivalGeofenceManager.isArrivalApiAvailable()) return;
         if (!ArrivalGeofenceManager.hasCurrentConsent(context)) return;
         GeofencingEvent event = GeofencingEvent.fromIntent(intent);
         if (event == null || event.hasError() || event.getGeofenceTransition() != Geofence.GEOFENCE_TRANSITION_ENTER) return;
