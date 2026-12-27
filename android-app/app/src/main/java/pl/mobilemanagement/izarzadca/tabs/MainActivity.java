@@ -245,7 +245,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void logout() {
-        WhatsAppInviteCampaign.cancelAlarm(this);
+        WhatsAppInviteCampaign.onSessionStart(this, false);
         Intercom.client().logout();
         logoutService.clearPersonalData();
         LoginOrRegisterActivity.startOnTop(this);
