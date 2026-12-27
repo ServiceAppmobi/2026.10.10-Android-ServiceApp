@@ -4,6 +4,8 @@ import pl.mobilemanagement.izarzadca.presupuesto.PresupuestoFragment;
 import pl.mobilemanagement.izarzadca.tabs.facilities.FacilityBookingFragment;
 import pl.mobilemanagement.izarzadca.tabs.parity.ParityModulesFragment;
 import pl.mobilemanagement.izarzadca.arrival.ArrivalTrackingConsentActivity;
+import pl.mobilemanagement.izarzadca.common.invite.WhatsAppInviteCampaign;
+import pl.mobilemanagement.izarzadca.common.invite.WhatsAppInvitePromptActivity;
 import pl.mobilemanagement.izarzadca.receptionist.ReceptionistTabFragment;
 import android.Manifest;
 import android.content.Context;
