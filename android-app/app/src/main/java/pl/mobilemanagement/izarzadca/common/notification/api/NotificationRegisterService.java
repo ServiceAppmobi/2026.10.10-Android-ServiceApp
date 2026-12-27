@@ -110,10 +110,18 @@ public class NotificationRegisterService {
     public static boolean hasPendingLogoutForSession(Context context, String accessToken) {
         if (accessToken == null || accessToken.trim().isEmpty()) return false;
         synchronized (DEVICE_REGISTRATION_LOCK) {
-            return context.getApplicationContext()
-                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE)
-                    .getBoolean(KEY_LOGOUT_PENDING, false);
+            android.content.SharedPreferences prefs = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
+            return shouldBlockAuthenticatedSession(
+                    prefs.getBoolean(KEY_LOGOUT_PENDING, false),
+                    prefs.getString(KEY_ACTIVE_SESSION_FINGERPRINT, null),
+                    fingerprint(accessToken));
         }
+    }
+
+    static boolean shouldBlockAuthenticatedSession(boolean logoutPending, String previousFingerprint, String currentFingerprint) {
+        // Only a successful explicit login clears the tombstone; Activity recreation cannot.
+        return logoutPending;
     }
 
     private static String fingerprint(String token) {
