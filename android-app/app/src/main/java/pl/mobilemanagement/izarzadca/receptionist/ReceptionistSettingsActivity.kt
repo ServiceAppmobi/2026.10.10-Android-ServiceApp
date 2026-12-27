@@ -279,20 +279,20 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         }
         waConsentSwitch = Switch(this).apply {
             text = ReceptionistStrings.tr(
-                "I agree to receive call summaries via WhatsApp",
-                "Wyrażam zgodę na otrzymywanie podsumowań połączeń przez WhatsApp",
-                "Concordo em receber resumos de chamadas pelo WhatsApp",
-                "Acepto recibir resúmenes de llamadas por WhatsApp",
-                "Ich stimme dem Empfang von Gesprächszusammenfassungen per WhatsApp zu",
-                "J’accepte de recevoir les résumés d’appels par WhatsApp",
-                "Ik ga akkoord met het ontvangen van oproepsamenvattingen via WhatsApp",
-                "Acconsento a ricevere i riepiloghi delle chiamate tramite WhatsApp",
-                "Я согласен получать сводки звонков через WhatsApp",
-                "WhatsApp üzerinden arama özetleri almayı kabul ediyorum",
-                "WhatsAppで通話概要を受け取ることに同意します",
-                "我同意通过 WhatsApp 接收通话摘要",
-                "我同意透過 WhatsApp 接收通話摘要",
-                "Я погоджуюся отримувати підсумки дзвінків через WhatsApp"
+                "Enable WhatsApp for your business",
+                "Włącz obsługę WhatsApp w swojej firmie",
+                "Ativar o WhatsApp para a sua empresa",
+                "Activar WhatsApp para tu empresa",
+                "WhatsApp für Ihr Unternehmen aktivieren",
+                "Activer WhatsApp pour votre entreprise",
+                "WhatsApp inschakelen voor uw bedrijf",
+                "Attiva WhatsApp per la tua azienda",
+                "Включить WhatsApp для вашей компании",
+                "İşletmeniz için WhatsApp'ı etkinleştirin",
+                "ビジネスでWhatsAppを有効にする",
+                "为您的企业启用 WhatsApp",
+                "為您的企業啟用 WhatsApp",
+                "Увімкнути WhatsApp для вашого бізнесу"
             )
             isChecked = ReceptionistApi.isWhatsappConsentGiven(this@ReceptionistSettingsActivity)
             setPadding(0, dp(8), 0, dp(8))
@@ -305,20 +305,20 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         notifCard.addView(waConsentSwitch)
         notifCard.addView(makeLabel(
             ReceptionistStrings.tr(
-                "You can withdraw this consent at any time.",
-                "Zgodę możesz wycofać w dowolnym momencie.",
-                "Pode retirar este consentimento a qualquer momento.",
-                "Puedes retirar este consentimiento en cualquier momento.",
-                "Sie können diese Einwilligung jederzeit widerrufen.",
-                "Vous pouvez retirer ce consentement à tout moment.",
-                "U kunt deze toestemming op elk moment intrekken.",
-                "Puoi revocare questo consenso in qualsiasi momento.",
-                "Вы можете отозвать это согласие в любое время.",
-                "Bu izni istediğiniz zaman geri çekebilirsiniz.",
-                "この同意はいつでも撤回できます。",
-                "您可以随时撤回此同意。",
-                "您可以隨時撤回此同意。",
-                "Ви можете відкликати цю згоду будь-коли。"
+                "This setting does not replace each customer's own opt-in. Send only to recipients who separately consented.",
+                "To ustawienie nie zastępuje indywidualnej zgody klienta. Wysyłaj wiadomości tylko do odbiorców, którzy osobno wyrazili zgodę.",
+                "Esta opção não substitui o consentimento individual do cliente. Envie apenas para destinatários que consentiram separadamente.",
+                "Esta opción no sustituye el consentimiento individual del cliente. Envía solo a destinatarios que hayan consentido por separado.",
+                "Diese Einstellung ersetzt nicht die individuelle Zustimmung des Kunden. Senden Sie nur an Empfänger mit separater Einwilligung.",
+                "Ce réglage ne remplace pas le consentement individuel du client. Envoyez uniquement aux destinataires ayant donné leur accord séparément.",
+                "Deze instelling vervangt niet de afzonderlijke toestemming van de klant. Verstuur alleen naar ontvangers die apart toestemming hebben gegeven.",
+                "Questa impostazione non sostituisce il consenso individuale del cliente. Invia solo a destinatari che hanno acconsentito separatamente.",
+                "Эта настройка не заменяет отдельное согласие клиента. Отправляйте сообщения только получателям, давшим отдельное согласие.",
+                "Bu ayar müşterinin ayrı onayının yerini tutmaz. Yalnızca ayrıca onay veren alıcılara gönderin.",
+                "この設定はお客様個人の同意に代わるものではありません。個別に同意した受信者にのみ送信してください。",
+                "此设置不能替代每位客户的单独同意。仅向已单独同意的接收者发送。",
+                "此設定不能取代每位客戶的個別同意。僅向已個別同意的接收者傳送。",
+                "Це налаштування не замінює окрему згоду клієнта. Надсилайте лише тим, хто окремо погодився。"
             ), 12f, false, "#6B7280"
         ))
         waSwitch = Switch(this).apply {
