@@ -508,4 +508,12 @@
     <string name="modify_service_area">Modify service area</string>
     <string name="service_area_updated">Service area updated: %1$s</string>
     <string name="service_area_load_failed">Could not load service areas. Please try again.</string>
+<string name="facility_ev_charger">EV Charger</string>
+<string name="facility_spa_sauna">Spa &amp; Sauna</string>
+<string name="facility_courts_fields">Courts &amp; Fields</string>
+<string name="facility_guest_parking">Guest Parking</string>
+<string name="facility_community_hall">Community Hall</string>
+<string name="facility_grill_garden">Grill &amp; Garden</string>
+<string name="facility_coworking">Coworking</string>
+<string name="facility_work_room">Work Room</string>
 </resources>

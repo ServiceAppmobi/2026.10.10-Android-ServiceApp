@@ -59,6 +59,15 @@
             android:alphabeticShortcut="t"
             android:title="@string/meters_title" />
 
+        <item android:id="@+id/facility_ev_charger" android:alphabeticShortcut="e" android:title="@string/facility_ev_charger" android:visible="false" />
+        <item android:id="@+id/facility_spa_sauna" android:alphabeticShortcut="s" android:title="@string/facility_spa_sauna" android:visible="false" />
+        <item android:id="@+id/facility_courts_fields" android:alphabeticShortcut="d" android:title="@string/facility_courts_fields" android:visible="false" />
+        <item android:id="@+id/facility_guest_parking" android:alphabeticShortcut="g" android:title="@string/facility_guest_parking" android:visible="false" />
+        <item android:id="@+id/facility_community_hall" android:alphabeticShortcut="h" android:title="@string/facility_community_hall" android:visible="false" />
+        <item android:id="@+id/facility_grill_garden" android:alphabeticShortcut="l" android:title="@string/facility_grill_garden" android:visible="false" />
+        <item android:id="@+id/facility_coworking" android:alphabeticShortcut="w" android:title="@string/facility_coworking" android:visible="false" />
+        <item android:id="@+id/facility_work_room" android:alphabeticShortcut="q" android:title="@string/facility_work_room" android:visible="false" />
+
         <item
             android:id="@+id/privacy_policy"
             android:alphabeticShortcut="x"

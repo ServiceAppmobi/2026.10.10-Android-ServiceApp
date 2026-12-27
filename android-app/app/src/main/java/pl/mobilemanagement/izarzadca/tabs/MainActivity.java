@@ -1,6 +1,7 @@
 package pl.mobilemanagement.izarzadca.tabs;
 
 import pl.mobilemanagement.izarzadca.presupuesto.PresupuestoFragment;
+import pl.mobilemanagement.izarzadca.tabs.facilities.FacilityBookingFragment;
 import pl.mobilemanagement.izarzadca.arrival.ArrivalTrackingConsentActivity;
 import pl.mobilemanagement.izarzadca.receptionist.ReceptionistTabFragment;
 import android.Manifest;
@@ -465,6 +466,54 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 setTitle(R.string.file_manager);
                 fragment = new FileManagerFragment();
                 break;
+            case 'e':
+                fragment = FacilityBookingFragment.newInstance(getString(R.string.facility_ev_charger),
+                        new String[]{"Standard charging", "Fast charging", "Overnight charging"});
+                setTitle(R.string.facility_ev_charger);
+                drawerLayout.closeDrawer(GravityCompat.END);
+                break;
+            case 's':
+                fragment = FacilityBookingFragment.newInstance(getString(R.string.facility_spa_sauna),
+                        new String[]{"Spa session", "Sauna", "Spa and sauna package"});
+                setTitle(R.string.facility_spa_sauna);
+                drawerLayout.closeDrawer(GravityCompat.END);
+                break;
+            case 'd':
+                fragment = FacilityBookingFragment.newInstance(getString(R.string.facility_courts_fields),
+                        new String[]{"Tennis", "Basketball", "Football"});
+                setTitle(R.string.facility_courts_fields);
+                drawerLayout.closeDrawer(GravityCompat.END);
+                break;
+            case 'g':
+                fragment = FacilityBookingFragment.newInstance(getString(R.string.facility_guest_parking),
+                        new String[]{"Standard space", "Visitor space", "Extended stay"});
+                setTitle(R.string.facility_guest_parking);
+                drawerLayout.closeDrawer(GravityCompat.END);
+                break;
+            case 'h':
+                fragment = FacilityBookingFragment.newInstance(getString(R.string.facility_community_hall),
+                        new String[]{"Meeting", "Private event", "Community event"});
+                setTitle(R.string.facility_community_hall);
+                drawerLayout.closeDrawer(GravityCompat.END);
+                break;
+            case 'l':
+                fragment = FacilityBookingFragment.newInstance(getString(R.string.facility_grill_garden),
+                        new String[]{"Grill station", "Garden table", "Picnic area"});
+                setTitle(R.string.facility_grill_garden);
+                drawerLayout.closeDrawer(GravityCompat.END);
+                break;
+            case 'w':
+                fragment = FacilityBookingFragment.newInstance(getString(R.string.facility_coworking),
+                        new String[]{"Hot desk", "Dedicated desk", "Meeting room"});
+                setTitle(R.string.facility_coworking);
+                drawerLayout.closeDrawer(GravityCompat.END);
+                break;
+            case 'q':
+                fragment = FacilityBookingFragment.newInstance(getString(R.string.facility_work_room),
+                        new String[]{"Work room", "Meeting room", "Quiet work"});
+                setTitle(R.string.facility_work_room);
+                drawerLayout.closeDrawer(GravityCompat.END);
+                break;
             case 'x':
                 Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://serviceapp.mobi/privacy"));
                 startActivity(browserIntent);
@@ -490,6 +539,14 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         navigationView.getMenu().findItem(R.id.announcments).setVisible(true);
         navigationView.getMenu().findItem(R.id.messages_emails).setVisible(true);
         navigationView.getMenu().findItem(R.id.files).setVisible(true);
+        navigationView.getMenu().findItem(R.id.facility_ev_charger).setVisible(true);
+        navigationView.getMenu().findItem(R.id.facility_spa_sauna).setVisible(true);
+        navigationView.getMenu().findItem(R.id.facility_courts_fields).setVisible(true);
+        navigationView.getMenu().findItem(R.id.facility_guest_parking).setVisible(true);
+        navigationView.getMenu().findItem(R.id.facility_community_hall).setVisible(true);
+        navigationView.getMenu().findItem(R.id.facility_grill_garden).setVisible(true);
+        navigationView.getMenu().findItem(R.id.facility_coworking).setVisible(true);
+        navigationView.getMenu().findItem(R.id.facility_work_room).setVisible(true);
     }
 
     private void setFragment(List<TabFragment> customerTabs, int position) {
