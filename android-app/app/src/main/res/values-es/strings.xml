@@ -414,4 +414,8 @@
     <string name="modify_service_area">Modificar área de servicio</string>
     <string name="service_area_updated">Área de servicio actualizada: %1$s</string>
     <string name="service_area_load_failed">No se pudieron cargar las áreas de servicio. Inténtalo de nuevo.</string>
+    <string name="voting_title">Votaciones</string>
+    <string name="guests_title">Invitados QR + Paquetes</string>
+    <string name="facility_pool">Piscina</string>
+    <string name="facility_gym">Gimnasio</string>
 </resources>
