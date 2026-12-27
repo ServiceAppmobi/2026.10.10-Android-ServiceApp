@@ -245,6 +245,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void logout() {
+        WhatsAppInviteCampaign.cancelAlarm(this);
         Intercom.client().logout();
         logoutService.clearPersonalData();
         LoginOrRegisterActivity.startOnTop(this);
@@ -253,6 +254,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     @Override
     protected void onResume() {
         super.onResume();
+        boolean authenticated = App.component != null && App.component.provideTokenDataSource().hasToken();
+        WhatsAppInviteCampaign.onSessionStart(this, authenticated);
         initAdsBanner();
         if(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -763,6 +766,10 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 } else {
                     bottom.setSelectedItemId(R.id.orders);
                 }
+                break;
+            case "whatsappinvite":
+            case "whatsapp_invite":
+                startActivity(new Intent(this, WhatsAppInvitePromptActivity.class));
                 break;
             case "crm_campaign":
             case "serviceapp_notification":
