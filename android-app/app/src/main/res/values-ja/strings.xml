@@ -398,4 +398,8 @@
     <string name="modify_service_area">サービスエリアを変更</string>
     <string name="service_area_updated">サービスエリアを更新しました：%1$s</string>
     <string name="service_area_load_failed">サービスエリアを読み込めませんでした。もう一度お試しください。</string>
+    <string name="voting_title">投票</string>
+    <string name="guests_title">QRゲストと荷物</string>
+    <string name="facility_pool">プール</string>
+    <string name="facility_gym">ジム</string>
 </resources>
