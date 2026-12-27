@@ -166,7 +166,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         if (accountIsInvalid() || isNeedToLogout()) {
             return;
         }
-        notificationRegisterService.register(true, null);
+        if (NotificationRegisterService.hasPendingLogoutForSession(this, tokenDataSource.getTokenInfo())) {
+            unregisterAndLogout();
+            return;
+        }
+        notificationRegisterService.registerAuthenticatedSession(tokenDataSource.getTokenInfo(), null);
         addNavigationItemClickLister();
         instance = this;
 
@@ -389,6 +393,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void unregisterAndLogout() {
+        NotificationRegisterService.markLogoutPending(this, tokenDataSource.getTokenInfo());
         notificationRegisterService.register(false, new Action0() {
             @Override
             public void call() {
