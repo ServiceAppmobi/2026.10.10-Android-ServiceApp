@@ -505,6 +505,8 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 updatingCalendarMode = false
                 businessProfileLoaded = true
                 setInteractiveControlsEnabled(root, true)
+                // Re-apply the consent gate after enabling the whole settings tree.
+                waSwitch.isEnabled = waConsentSwitch.isChecked
                 saveSettingsButton.isEnabled = true
                 saveSettingsButton.alpha = 1f
             } catch (e: Exception) {
