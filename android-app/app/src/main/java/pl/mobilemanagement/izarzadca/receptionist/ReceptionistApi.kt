@@ -442,7 +442,17 @@ object ReceptionistApi {
         LanguageOption("pl", "Polski", "pl-PL"),
         LanguageOption("de", "Deutsch", "de-DE"),
         LanguageOption("it", "Italiano", "it-IT"),
-        LanguageOption("nl", "Nederlands", "nl-NL")
+        LanguageOption("nl", "Nederlands", "nl-NL"),
+        LanguageOption("ar", "العربية", "ar-SA"),
+        LanguageOption("bn", "বাংলা", "bn-BD"),
+        LanguageOption("hi", "हिन्दी", "hi-IN"),
+        LanguageOption("ja", "日本語", "ja-JP"),
+        LanguageOption("ko", "한국어", "ko-KR"),
+        LanguageOption("ru", "Русский", "ru-RU"),
+        LanguageOption("tr", "Türkçe", "tr-TR"),
+        LanguageOption("ur", "اردو", "ur-PK"),
+        LanguageOption("vi", "Tiếng Việt", "vi-VN"),
+        LanguageOption("zh", "中文", "zh-CN")
     )
 
     fun voiceLanguageFor(code: String): String =
@@ -479,7 +489,8 @@ object ReceptionistApi {
             "US" -> listOf("en", "es")
             "EU_WEST" -> listOf("en", "de", "fr", "es", "it", "nl", "pt")
             "EU_EAST" -> listOf("en", "pl", "de")
-            else -> listOf("en") // WORLD_MID / WORLD
+            "WORLD_MID" -> listOf("en", "es", "fr", "de", "pt", "ar", "hi", "ja", "ko", "ru", "tr", "vi", "zh")
+            else -> listOf("en") // fallback
         }
         val deviceLang = java.util.Locale.getDefault().language.lowercase(java.util.Locale.US)
         return if (deviceLang in base) {
