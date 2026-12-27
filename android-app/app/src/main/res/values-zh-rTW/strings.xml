@@ -396,4 +396,15 @@
 
     <string name="principal">主要的</string>
     <string name="quotes_tax_exclusive">套裝價格不含增值稅、銷售稅或GST。適用稅費將另行加收。</string>
+    <string name="voting_title">投票</string>
+    <string name="guests_title">QR訪客與包裹</string>
+    <string name="facility_pool">游泳池</string>
+    <string name="facility_gym">健身房</string>
+    <string name="whatsapp_invite_title">邀請朋友使用 ServiceApp</string>
+    <string name="whatsapp_invite_body">與朋友分享 ServiceApp，幫助他們找到可靠的在地服務。</string>
+    <string name="whatsapp_invite_message">試試 ServiceApp，尋找在地服務。查找附近的協助：https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_action">透過 WhatsApp 分享</string>
+    <string name="whatsapp_invite_not_now">稍後再說</string>
+    <string name="whatsapp_invite_share_error">無法開啟分享功能，請再試一次。</string>
+    <string name="whatsapp_invite_channel">社交邀請</string>
 </resources>

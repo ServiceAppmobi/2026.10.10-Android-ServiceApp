@@ -320,4 +320,15 @@
     <string name="modify_service_area">Servicegebied wijzigen</string>
     <string name="service_area_updated">Servicegebied bijgewerkt: %1$s</string>
     <string name="service_area_load_failed">Servicegebieden konden niet worden geladen. Probeer het opnieuw.</string>
+    <string name="voting_title">Stemmingen</string>
+    <string name="guests_title">Gasten QR + pakketten</string>
+    <string name="facility_pool">Zwembad</string>
+    <string name="facility_gym">Fitnessruimte</string>
+    <string name="whatsapp_invite_title">Nodig vrienden uit voor ServiceApp</string>
+    <string name="whatsapp_invite_body">Deel ServiceApp met vrienden en help hen betrouwbare lokale diensten te vinden.</string>
+    <string name="whatsapp_invite_message">Probeer ServiceApp voor lokale diensten. Vind hulp bij jou in de buurt: https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_action">Delen via WhatsApp</string>
+    <string name="whatsapp_invite_not_now">Niet nu</string>
+    <string name="whatsapp_invite_share_error">Delen kon niet worden geopend. Probeer het opnieuw.</string>
+    <string name="whatsapp_invite_channel">Sociale uitnodigingen</string>
 </resources>

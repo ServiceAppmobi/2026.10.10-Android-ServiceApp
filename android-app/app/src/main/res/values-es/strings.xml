@@ -414,4 +414,15 @@
     <string name="modify_service_area">Modificar área de servicio</string>
     <string name="service_area_updated">Área de servicio actualizada: %1$s</string>
     <string name="service_area_load_failed">No se pudieron cargar las áreas de servicio. Inténtalo de nuevo.</string>
+    <string name="voting_title">Votaciones</string>
+    <string name="guests_title">Invitados QR + Paquetes</string>
+    <string name="facility_pool">Piscina</string>
+    <string name="facility_gym">Gimnasio</string>
+    <string name="whatsapp_invite_title">Invita a tus amigos a ServiceApp</string>
+    <string name="whatsapp_invite_body">Comparte ServiceApp con tus amigos y ayúdales a encontrar servicios locales de confianza.</string>
+    <string name="whatsapp_invite_message">Prueba ServiceApp para servicios locales. Encuentra ayuda cerca de ti: https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_action">Compartir por WhatsApp</string>
+    <string name="whatsapp_invite_not_now">Ahora no</string>
+    <string name="whatsapp_invite_share_error">No se pudo abrir la opción para compartir. Inténtalo de nuevo.</string>
+    <string name="whatsapp_invite_channel">Invitaciones sociales</string>
 </resources>

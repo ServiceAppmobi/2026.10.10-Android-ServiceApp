@@ -516,4 +516,15 @@
 <string name="facility_grill_garden">Grill &amp; Garden</string>
 <string name="facility_coworking">Coworking</string>
 <string name="facility_work_room">Work Room</string>
+    <string name="voting_title">Voting</string>
+    <string name="guests_title">Guests QR + Parcels</string>
+    <string name="facility_pool">Pool</string>
+    <string name="facility_gym">Gym</string>
+    <string name="whatsapp_invite_title">Invite friends to ServiceApp</string>
+    <string name="whatsapp_invite_body">Share ServiceApp with friends and help them find trusted local services.</string>
+    <string name="whatsapp_invite_message">Try ServiceApp for local services. Find help near you: https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_action">Share on WhatsApp</string>
+    <string name="whatsapp_invite_not_now">Not now</string>
+    <string name="whatsapp_invite_share_error">Could not open sharing. Please try again.</string>
+    <string name="whatsapp_invite_channel">Social invitations</string>
 </resources>

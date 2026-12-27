@@ -2,7 +2,10 @@ package pl.mobilemanagement.izarzadca.tabs;
 
 import pl.mobilemanagement.izarzadca.presupuesto.PresupuestoFragment;
 import pl.mobilemanagement.izarzadca.tabs.facilities.FacilityBookingFragment;
+import pl.mobilemanagement.izarzadca.tabs.parity.ParityModulesFragment;
 import pl.mobilemanagement.izarzadca.arrival.ArrivalTrackingConsentActivity;
+import pl.mobilemanagement.izarzadca.common.invite.WhatsAppInviteCampaign;
+import pl.mobilemanagement.izarzadca.common.invite.WhatsAppInvitePromptActivity;
 import pl.mobilemanagement.izarzadca.receptionist.ReceptionistTabFragment;
 import android.Manifest;
 import android.content.Context;
@@ -62,6 +65,7 @@ import pl.mobilemanagement.izarzadca.tabs.orderservice.OrderServiceTabFragment;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.DifferentAddressActivity;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.model.AddressPlace;
 import pl.mobilemanagement.izarzadca.tabs.profile.ProfileTabFragment;
+import pl.mobilemanagement.izarzadca.tabs.profile.promote.PromoteServiceActivity;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.Bills;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.FailureReport;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.Messages;
@@ -243,6 +247,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void logout() {
+        WhatsAppInviteCampaign.onSessionStart(this, false);
         Intercom.client().logout();
         logoutService.clearPersonalData();
         LoginOrRegisterActivity.startOnTop(this);
@@ -251,6 +256,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     @Override
     protected void onResume() {
         super.onResume();
+        boolean authenticated = App.component != null && App.component.provideTokenDataSource().hasToken();
+        WhatsAppInviteCampaign.onSessionStart(this, authenticated);
         initAdsBanner();
         if(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -514,6 +521,26 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 setTitle(R.string.facility_work_room);
                 drawerLayout.closeDrawer(GravityCompat.END);
                 break;
+            case 'v':
+                drawerLayout.closeDrawer(GravityCompat.END);
+                setTitle(R.string.voting_title);
+                fragment = ParityModulesFragment.newInstance(0);
+                break;
+            case 'j':
+                drawerLayout.closeDrawer(GravityCompat.END);
+                setTitle(R.string.guests_title);
+                fragment = ParityModulesFragment.newInstance(1);
+                break;
+            case 'y':
+                drawerLayout.closeDrawer(GravityCompat.END);
+                setTitle(R.string.facility_pool);
+                fragment = ParityModulesFragment.newInstance(2);
+                break;
+            case 'z':
+                drawerLayout.closeDrawer(GravityCompat.END);
+                setTitle(R.string.facility_gym);
+                fragment = ParityModulesFragment.newInstance(3);
+                break;
             case 'x':
                 Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://serviceapp.mobi/privacy"));
                 startActivity(browserIntent);
@@ -547,6 +574,10 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         navigationView.getMenu().findItem(R.id.facility_grill_garden).setVisible(true);
         navigationView.getMenu().findItem(R.id.facility_coworking).setVisible(true);
         navigationView.getMenu().findItem(R.id.facility_work_room).setVisible(true);
+         navigationView.getMenu().findItem(R.id.voting).setVisible(true);
+         navigationView.getMenu().findItem(R.id.guests).setVisible(true);
+         navigationView.getMenu().findItem(R.id.facility_pool).setVisible(true);
+         navigationView.getMenu().findItem(R.id.facility_gym).setVisible(true);
     }
 
     private void setFragment(List<TabFragment> customerTabs, int position) {
@@ -738,11 +769,22 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                     bottom.setSelectedItemId(R.id.orders);
                 }
                 break;
+            case "whatsappinvite":
+            case "whatsapp_invite":
+                startActivity(new Intent(this, WhatsAppInvitePromptActivity.class));
+                break;
             case "crm_campaign":
             case "serviceapp_notification":
                 openItemInDrawer('n', false);
                 break;
             case "promotionreminder":
+                // iOS parity: a reminder opens the Promote flow directly.
+                if (bottom.getMenu().findItem(R.id.my_services).isVisible()) {
+                    PromoteServiceActivity.start(this);
+                } else {
+                    bottom.setSelectedItemId(R.id.request);
+                }
+                break;
             case "servicepromotion":
             case "service_promotion":
             case "partner_promo":

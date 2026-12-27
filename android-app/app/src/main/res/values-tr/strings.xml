@@ -400,4 +400,15 @@
     <string name="modify_service_area">Hizmet alanını değiştir</string>
     <string name="service_area_updated">Hizmet alanı güncellendi: %1$s</string>
     <string name="service_area_load_failed">Hizmet alanları yüklenemedi. Lütfen tekrar deneyin.</string>
+    <string name="voting_title">Oylamalar</string>
+    <string name="guests_title">QR Misafirler + Paketler</string>
+    <string name="facility_pool">Havuz</string>
+    <string name="facility_gym">Spor Salonu</string>
+    <string name="whatsapp_invite_title">Arkadaşlarını ServiceApp\'e davet et</string>
+    <string name="whatsapp_invite_body">ServiceApp\'i arkadaşlarınla paylaş ve güvenilir yerel hizmetler bulmalarına yardımcı ol.</string>
+    <string name="whatsapp_invite_message">Yerel hizmetler için ServiceApp\'i dene. Yakınında yardım bul: https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_action">WhatsApp ile paylaş</string>
+    <string name="whatsapp_invite_not_now">Şimdi değil</string>
+    <string name="whatsapp_invite_share_error">Paylaşım açılamadı. Lütfen tekrar dene.</string>
+    <string name="whatsapp_invite_channel">Sosyal davetler</string>
 </resources>

@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+    </queries>
 
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
@@ -12,6 +16,7 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
 
@@ -147,6 +152,26 @@
             android:exported="false"
             android:label="@string/provider_detail_activity_title"
             android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".common.invite.WhatsAppInvitePromptActivity"
+            android:exported="false"
+            android:label="@string/whatsapp_invite_title"
+            android:screenOrientation="portrait" />
+
+        <receiver
+            android:name=".common.invite.WhatsAppInviteBootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".common.invite.WhatsAppInviteReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
         <activity
             android:name=".common.invite.InviteFriendActivity"

@@ -68,6 +68,11 @@
         <item android:id="@+id/facility_coworking" android:alphabeticShortcut="w" android:title="@string/facility_coworking" android:visible="false" />
         <item android:id="@+id/facility_work_room" android:alphabeticShortcut="q" android:title="@string/facility_work_room" android:visible="false" />
 
+        <item android:id="@+id/voting" android:alphabeticShortcut="v" android:title="@string/voting_title" android:visible="false" />
+        <item android:id="@+id/guests" android:alphabeticShortcut="j" android:title="@string/guests_title" android:visible="false" />
+        <item android:id="@+id/facility_pool" android:alphabeticShortcut="y" android:title="@string/facility_pool" android:visible="false" />
+        <item android:id="@+id/facility_gym" android:alphabeticShortcut="z" android:title="@string/facility_gym" android:visible="false" />
+
         <item
             android:id="@+id/privacy_policy"
             android:alphabeticShortcut="x"

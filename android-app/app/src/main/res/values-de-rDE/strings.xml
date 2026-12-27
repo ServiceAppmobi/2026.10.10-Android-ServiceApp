@@ -321,4 +321,15 @@
         <string name="notification_channel_promotions">ServiceApp — Aktionen</string>
         <string name="notification_channel_receptionist">ServiceApp — KI-Rezeption</string>
     <string name="quotes_tax_exclusive">Paketpreise verstehen sich ohne MwSt., Umsatzsteuer oder GST. Anwendbare Steuern werden separat berechnet.</string>
+    <string name="voting_title">Abstimmungen</string>
+    <string name="guests_title">Gäste QR + Pakete</string>
+    <string name="facility_pool">Pool</string>
+    <string name="facility_gym">Fitnessstudio</string>
+    <string name="whatsapp_invite_title">Freunde zu ServiceApp einladen</string>
+    <string name="whatsapp_invite_body">Teile ServiceApp mit Freunden und hilf ihnen, zuverlässige lokale Dienste zu finden.</string>
+    <string name="whatsapp_invite_message">Probiere ServiceApp für lokale Dienstleistungen aus. Finde Hilfe in deiner Nähe: https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_action">Auf WhatsApp teilen</string>
+    <string name="whatsapp_invite_not_now">Nicht jetzt</string>
+    <string name="whatsapp_invite_share_error">Teilen konnte nicht geöffnet werden. Bitte versuche es erneut.</string>
+    <string name="whatsapp_invite_channel">Soziale Einladungen</string>
 </resources>
