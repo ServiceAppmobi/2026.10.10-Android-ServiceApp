@@ -147,7 +147,11 @@ public final class FacilityBookingFragment extends Fragment {
             add(content, label("Available time slots", 17, true), 8);
             for (int hour : HOURS) {
                 String time = String.format(Locale.getDefault(), "%02d:00 - %02d:00", hour, hour + 1);
-                boolean taken = bookings.stream().anyMatch(b -> b.contains(" · " + time));
+                String dateKey = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(selectedDate.getTime());
+                boolean taken = false;
+                for (String booking : bookings) {
+                    if (booking.startsWith(dateKey + " · " + time + " · ")) { taken = true; break; }
+                }
                 add(content, action(time + (taken ? "  ·  Reserved" : "  ·  Available"), !taken,
                         () -> { if (!taken) { selectedTime = time; confirmBooking(); } }), 7);
             }
