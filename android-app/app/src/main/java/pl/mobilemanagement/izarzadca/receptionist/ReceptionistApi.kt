@@ -790,7 +790,7 @@ object ReceptionistApi {
     fun isSmsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SMS_CONFIRM, true)
     fun setSmsEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean(KEY_SMS_CONFIRM, enabled).apply() }
 
-    fun isWhatsappEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_WHATSAPP, true)
+    fun isWhatsappEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_WHATSAPP, false)
     fun setWhatsappEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean(KEY_WHATSAPP, enabled).apply() }
 
     fun isPushEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_PUSH, true)
