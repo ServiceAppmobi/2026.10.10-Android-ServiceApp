@@ -192,7 +192,16 @@ public final class FacilityBookingFragment extends Fragment {
     }
 
     private void refresh() {
-        if (isAdded()) requireActivity().getSupportFragmentManager().beginTransaction()
-                .replace(getId(), this).commit();
+        if (!isAdded() || !(getView() instanceof ScrollView)) return;
+        ScrollView current = (ScrollView) getView();
+        View replacement = render();
+        if (replacement instanceof ScrollView) {
+            ScrollView fresh = (ScrollView) replacement;
+            View child = fresh.getChildAt(0);
+            fresh.removeView(child);
+            current.removeAllViews();
+            current.addView(child);
+            current.scrollTo(0, 0);
+        }
     }
 }
