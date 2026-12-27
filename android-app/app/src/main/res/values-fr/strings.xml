@@ -404,4 +404,8 @@
     <string name="modify_service_area">Modifier la zone de service</string>
     <string name="service_area_updated">Zone de service mise à jour : %1$s</string>
     <string name="service_area_load_failed">Impossible de charger les zones de service. Veuillez réessayer.</string>
+    <string name="voting_title">Votes</string>
+    <string name="guests_title">Invités QR + colis</string>
+    <string name="facility_pool">Piscine</string>
+    <string name="facility_gym">Salle de sport</string>
 </resources>
