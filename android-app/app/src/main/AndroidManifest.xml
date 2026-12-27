@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+    </queries>
 
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
@@ -147,6 +151,17 @@
             android:exported="false"
             android:label="@string/provider_detail_activity_title"
             android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".common.invite.WhatsAppInvitePromptActivity"
+            android:exported="false"
+            android:label="@string/whatsapp_invite_title"
+            android:screenOrientation="portrait" />
+
+        <receiver
+            android:name=".common.invite.WhatsAppInviteReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
         <activity
             android:name=".common.invite.InviteFriendActivity"
