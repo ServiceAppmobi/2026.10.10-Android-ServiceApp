@@ -23,14 +23,13 @@ import pl.mobilemanagement.izarzadca.tabs.profile.edit.model.UpdateUserApiModel;
 import pl.mobilemanagement.izarzadca.tools.api.ApiErrorDialogHelper;
 import pl.mobilemanagement.izarzadca.tools.api.progress.ProgressDialog;
 import pl.mobilemanagement.izarzadca.tools.rx.Rx;
-import retrofit2.HttpException;
 import rx.Observable;
 
 /**
  * Shared provider service-area picker used by the Awaiting and Accepted service tabs.
  * It mirrors the iOS service-area flow: fetch the available ranges, update the
- * selected range through Account/service-area, and fall back to UpdateUserData
- * for older WebService deployments that do not expose the dedicated route.
+ * selected range through the canonical .NET 10 Account/service-area API. It does
+ * not fall back to legacy profile-write endpoints.
  */
 public final class ServiceAreaDialog {
 
@@ -131,48 +130,6 @@ public final class ServiceAreaDialog {
         request.addProperty("companyBusinessArea", chosen.value);
 
         profileApi.updateServiceArea(request)
-                .compose(Rx.applySchedulers())
-                .compose(ProgressDialog.create(activity))
-                .subscribe(
-                        ignored -> { },
-                        error -> {
-                            if (!isUsable(activity)) return;
-                            if (error instanceof HttpException && ((HttpException) error).code() == 401) {
-                                ApiErrorDialogHelper.show(activity, error);
-                            } else {
-                                updateViaLegacyProfile(activity, profileApi, userService, user, chosen, onUpdated);
-                            }
-                        },
-                        () -> refreshProfileAndNotify(activity, userService, chosen, onUpdated)
-                );
-    }
-
-    private static void updateViaLegacyProfile(
-            Activity activity,
-            ProfileApi profileApi,
-            UserService userService,
-            UserProfile user,
-            DistanceArea chosen,
-            Runnable onUpdated
-    ) {
-        List<SimpleServiceModel> services = new ArrayList<>();
-        if (user.providedServices != null) {
-            for (ServiceModel service : user.providedServices) {
-                if (service != null && !TextUtils.isEmpty(service.serviceId)) {
-                    services.add(new SimpleServiceModel(service.serviceId.trim()));
-                }
-            }
-        }
-
-        UpdateUserApiModel base = new UpdateUserApiModel(
-                user.name, user.lastName, user.email, user.street, user.number,
-                user.postalCode, user.city, user.countryId, user.phone
-        );
-        UpdateProviderApiModel request = new UpdateProviderApiModel(
-                base, user.companyName, user.nip, user.companyDescription, chosen.id, services
-        );
-
-        profileApi.updateProviderUserData(request)
                 .compose(Rx.applySchedulers())
                 .compose(ProgressDialog.create(activity))
                 .subscribe(
