@@ -316,4 +316,8 @@
     <string name="remove_account_text">Are you sure you want to remove your account from ServiceApp System?</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
+    <string name="voting_title">Abstimmungen</string>
+    <string name="guests_title">Gäste QR + Pakete</string>
+    <string name="facility_pool">Pool</string>
+    <string name="facility_gym">Fitnessstudio</string>
 </resources>
