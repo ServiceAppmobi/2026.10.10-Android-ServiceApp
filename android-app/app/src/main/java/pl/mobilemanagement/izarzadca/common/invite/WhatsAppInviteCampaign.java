@@ -32,6 +32,8 @@ public final class WhatsAppInviteCampaign {
             cancelAlarm(app);
             return;
         }
+        // Do not schedule reminders until Android notification permission is available.
+        if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) return;
         SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (prefs.getBoolean(FINISHED, false)) return;
         long dueAt = prefs.getLong(DUE_AT, 0L);
