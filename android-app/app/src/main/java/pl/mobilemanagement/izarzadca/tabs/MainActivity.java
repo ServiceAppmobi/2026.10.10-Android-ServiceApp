@@ -63,6 +63,7 @@ import pl.mobilemanagement.izarzadca.tabs.orderservice.OrderServiceTabFragment;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.DifferentAddressActivity;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.place.model.AddressPlace;
 import pl.mobilemanagement.izarzadca.tabs.profile.ProfileTabFragment;
+import pl.mobilemanagement.izarzadca.tabs.profile.promote.PromoteServiceActivity;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.Bills;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.FailureReport;
 import pl.mobilemanagement.izarzadca.tabs.profile.community.Messages;
@@ -768,6 +769,13 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 openItemInDrawer('n', false);
                 break;
             case "promotionreminder":
+                // iOS parity: a reminder opens the Promote flow directly.
+                if (bottom.getMenu().findItem(R.id.my_services).isVisible()) {
+                    PromoteServiceActivity.start(this);
+                } else {
+                    bottom.setSelectedItemId(R.id.request);
+                }
+                break;
             case "servicepromotion":
             case "service_promotion":
             case "partner_promo":
