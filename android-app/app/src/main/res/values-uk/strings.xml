@@ -324,4 +324,11 @@
     <string name="guests_title">Гості QR + посилки</string>
     <string name="facility_pool">Басейн</string>
     <string name="facility_gym">Спортзал</string>
+    <string name="whatsapp_invite_title">Запросіть друзів до ServiceApp</string>
+    <string name="whatsapp_invite_body">Поділіться ServiceApp з друзями та допоможіть їм знайти надійні місцеві послуги.</string>
+    <string name="whatsapp_invite_message">Спробуйте ServiceApp для пошуку місцевих послуг. Знайдіть допомогу поруч: https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_action">Поділитися у WhatsApp</string>
+    <string name="whatsapp_invite_not_now">Не зараз</string>
+    <string name="whatsapp_invite_share_error">Не вдалося відкрити поширення. Спробуйте ще раз.</string>
+    <string name="whatsapp_invite_channel">Соціальні запрошення</string>
 </resources>
