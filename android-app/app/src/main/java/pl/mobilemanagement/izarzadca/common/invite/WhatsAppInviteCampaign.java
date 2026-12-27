@@ -18,6 +18,7 @@ public final class WhatsAppInviteCampaign {
     private static final String ROUNDS = "rounds";
     private static final String SENT_EVER = "sent_ever";
     private static final String FINISHED = "finished";
+    private static final String AUTHENTICATED = "authenticated";
     private static final int REQUEST_CODE = 9031;
     private static final long FIRST_DELAY_MS = 3 * 60 * 1000L;
     private static final long SENT_INTERVAL_MS = 150L * 24L * 60L * 60L * 1000L;
@@ -28,13 +29,14 @@ public final class WhatsAppInviteCampaign {
 
     public static void onSessionStart(Context context, boolean authenticated) {
         Context app = context.getApplicationContext();
+        SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        prefs.edit().putBoolean(AUTHENTICATED, authenticated).apply();
         if (!authenticated) {
             cancelAlarm(app);
             return;
         }
         // Do not schedule reminders until Android notification permission is available.
         if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) return;
-        SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (prefs.getBoolean(FINISHED, false)) return;
         long dueAt = prefs.getLong(DUE_AT, 0L);
         if (dueAt <= 0L) {
@@ -42,6 +44,15 @@ public final class WhatsAppInviteCampaign {
             prefs.edit().putLong(DUE_AT, dueAt).apply();
         }
         schedule(app, dueAt);
+    }
+
+    public static void onBootCompleted(Context context) {
+        Context app = context.getApplicationContext();
+        SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (!prefs.getBoolean(AUTHENTICATED, false) || prefs.getBoolean(FINISHED, false)) return;
+        if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) return;
+        long dueAt = prefs.getLong(DUE_AT, 0L);
+        if (dueAt > 0L) schedule(app, dueAt);
     }
 
     public static void onSent(Context context) {
