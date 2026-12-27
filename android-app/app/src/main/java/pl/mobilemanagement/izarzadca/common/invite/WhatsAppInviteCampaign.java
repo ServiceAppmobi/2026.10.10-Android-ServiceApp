@@ -7,6 +7,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 
+import androidx.core.app.NotificationManagerCompat;
+
 import java.util.Calendar;
 
 /** Local-only WhatsApp invitation reminder campaign, matching the iOS cadence. */
@@ -89,6 +91,7 @@ public final class WhatsAppInviteCampaign {
     public static void cancelAlarm(Context context) {
         AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (manager != null) manager.cancel(alarmPendingIntent(context));
+        NotificationManagerCompat.from(context).cancel(9032);
     }
 
     private static PendingIntent alarmPendingIntent(Context context) {
