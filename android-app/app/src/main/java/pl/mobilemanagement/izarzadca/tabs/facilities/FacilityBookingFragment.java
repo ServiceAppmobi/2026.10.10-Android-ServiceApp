@@ -153,8 +153,9 @@ public final class FacilityBookingFragment extends Fragment {
                     if (booking.startsWith(dateKey + " · " + time + " · ")) { taken = true; break; }
                 }
                 add(content, action(time + (taken ? "  ·  Reserved" : "  ·  Available"), !taken,
-                        () -> { if (!taken) { selectedTime = time; confirmBooking(); } }), 7);
+                        () -> { if (!taken) { selectedTime = time; refresh(); Toast.makeText(requireContext(), "Now choose a reservation type below.", Toast.LENGTH_SHORT).show(); } }), 7);
             }
+            if (selectedTime != null) add(content, label("Selected time: " + selectedTime, 14, true), 8);
             add(content, label("Reservation type", 17, true), 8);
             for (String option : options) {
                 add(content, action(option, false, () -> {
@@ -176,15 +177,6 @@ public final class FacilityBookingFragment extends Fragment {
             refresh();
         }, selectedDate.get(Calendar.YEAR), selectedDate.get(Calendar.MONTH),
                 selectedDate.get(Calendar.DAY_OF_MONTH)).show();
-    }
-
-    private void confirmBooking() {
-        new android.app.AlertDialog.Builder(requireContext())
-                .setTitle("Confirm reservation")
-                .setMessage("Choose the reservation type below to complete this sample booking.")
-                .setPositiveButton("OK", (dialog, which) -> Toast.makeText(requireContext(),
-                        "Select a reservation type.", Toast.LENGTH_SHORT).show())
-                .setNegativeButton("Cancel", null).show();
     }
 
     private void createBooking(String time, String option) {
