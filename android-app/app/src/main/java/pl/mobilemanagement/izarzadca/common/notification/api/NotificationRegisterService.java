@@ -12,6 +12,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.security.MessageDigest;
+import java.nio.charset.StandardCharsets;
 
 import pl.mobilemanagement.izarzadca.BuildConfig;
 import pl.mobilemanagement.izarzadca.tabs.MainActivity;
@@ -31,6 +33,7 @@ public class NotificationRegisterService {
     private static final Object DEVICE_REGISTRATION_LOCK = new Object();
     private static final String REGISTRATION_PREFS = "serviceapp_notification_registration";
     private static final String KEY_LOGOUT_PENDING = "logout_pending";
+    private static final String KEY_ACTIVE_SESSION_FINGERPRINT = "active_session_fingerprint";
 
     private final NotificationApi notificationApi;
     private final Context context;
@@ -38,6 +41,90 @@ public class NotificationRegisterService {
     public NotificationRegisterService(NotificationApi notificationApi, Context context) {
         this.notificationApi = notificationApi;
         this.context = context;
+    }
+
+    /** Persist the logout tombstone before any asynchronous FCM or Receptionist cleanup. */
+    public static void markLogoutPending(Context context, String accessToken) {
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            android.content.SharedPreferences prefs = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
+            android.content.SharedPreferences.Editor editor = prefs.edit()
+                    .putBoolean(KEY_LOGOUT_PENDING, true);
+            if (accessToken != null && !accessToken.trim().isEmpty()) {
+                editor.putString(KEY_ACTIVE_SESSION_FINGERPRINT, fingerprint(accessToken));
+            }
+            DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+            if (!editor.commit()) {
+                throw new IllegalStateException("Unable to persist notification logout state");
+            }
+        }
+    }
+
+    /** Activity recreation must not clear a pending logout for the previous authenticated session. */
+    public void registerAuthenticatedSession(String accessToken, Action0 action) {
+        if (accessToken == null || accessToken.trim().isEmpty()) return;
+        final long requestGeneration;
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            android.content.SharedPreferences prefs = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
+            if (prefs.getBoolean(KEY_LOGOUT_PENDING, false)) {
+                Timber.d("Skipping FCM registration while a durable logout marker is pending");
+                return;
+            }
+            if (!prefs.edit().putString(KEY_ACTIVE_SESSION_FINGERPRINT, fingerprint(accessToken)).commit()) {
+                Timber.e("Unable to persist authenticated FCM session; skipping registration");
+                return;
+            }
+            requestGeneration = DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+        }
+        enqueueRegistration(true, action, requestGeneration);
+    }
+
+    /** Called only after an explicit successful login or registration. */
+    public void registerAfterExplicitLogin(String accessToken, Action0 action) {
+        long requestGeneration = markExplicitLoginAndGetGeneration(context, accessToken);
+        if (requestGeneration >= 0L) enqueueRegistration(true, action, requestGeneration);
+    }
+
+    public static boolean markExplicitLogin(Context context, String accessToken) {
+        return markExplicitLoginAndGetGeneration(context, accessToken) >= 0L;
+    }
+
+    private static long markExplicitLoginAndGetGeneration(Context context, String accessToken) {
+        if (accessToken == null || accessToken.trim().isEmpty()) return -1L;
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            android.content.SharedPreferences prefs = context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE);
+            boolean saved = prefs.edit()
+                    .putBoolean(KEY_LOGOUT_PENDING, false)
+                    .putString(KEY_ACTIVE_SESSION_FINGERPRINT, fingerprint(accessToken))
+                    .commit();
+            if (!saved) {
+                Timber.e("Unable to persist explicit login FCM session");
+                return -1L;
+            }
+            return DEVICE_REGISTRATION_GENERATION.incrementAndGet();
+        }
+    }
+
+    public static boolean hasPendingLogoutForSession(Context context, String accessToken) {
+        if (accessToken == null || accessToken.trim().isEmpty()) return false;
+        synchronized (DEVICE_REGISTRATION_LOCK) {
+            return context.getApplicationContext()
+                    .getSharedPreferences(REGISTRATION_PREFS, Context.MODE_PRIVATE)
+                    .getBoolean(KEY_LOGOUT_PENDING, false);
+        }
+    }
+
+    private static String fingerprint(String token) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
+            StringBuilder result = new StringBuilder(digest.length * 2);
+            for (byte value : digest) result.append(String.format(java.util.Locale.US, "%02x", value));
+            return result.toString();
+        } catch (Exception error) {
+            throw new IllegalStateException("Unable to fingerprint authenticated session", error);
+        }
     }
 
     public void registerUserDeviceToPushNotification(boolean isActive, Action0 func) {
