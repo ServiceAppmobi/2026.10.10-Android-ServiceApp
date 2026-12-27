@@ -86,7 +86,7 @@ public final class WhatsAppInviteCampaign {
         }
     }
 
-    static void cancelAlarm(Context context) {
+    public static void cancelAlarm(Context context) {
         AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (manager != null) manager.cancel(alarmPendingIntent(context));
     }
