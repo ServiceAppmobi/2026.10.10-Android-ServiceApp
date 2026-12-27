@@ -192,8 +192,9 @@ public final class FacilityBookingFragment extends Fragment {
                 for (String booking : bookings) {
                     if (booking.startsWith(dateKey + " · " + time + " · ")) { taken = true; break; }
                 }
-                add(content, action(time + (taken ? "  ·  Reserved" : "  ·  Available"), !taken,
-                        () -> { if (!taken) { selectedTime = time; refresh(); Toast.makeText(requireContext(), "Now choose a reservation type below.", Toast.LENGTH_SHORT).show(); } }), 7);
+                final boolean slotTaken = taken;
+                add(content, action(time + (slotTaken ? "  ·  Reserved" : "  ·  Available"), !slotTaken,
+                        () -> { if (!slotTaken) { selectedTime = time; refresh(); Toast.makeText(requireContext(), "Now choose a reservation type below.", Toast.LENGTH_SHORT).show(); } }), 7);
             }
             if (selectedTime != null) add(content, label("Selected time: " + selectedTime, 14, true), 8);
             add(content, label("Reservation type", 17, true), 8);
