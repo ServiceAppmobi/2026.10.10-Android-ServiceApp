@@ -314,7 +314,9 @@ object ReceptionistApi {
         @SerializedName("visit_duration_minutes") var visitDurationMinutes: Int? = 60,
         @SerializedName("accepted_languages") var acceptedLanguages: String? = defaultLanguagesForCountry(deviceCountry()).joinToString(","),
         @SerializedName("sms_confirmation") var smsConfirmation: Boolean? = true,
-        @SerializedName("whatsapp_summaries") var whatsappSummaries: Boolean? = true,
+        @SerializedName("whatsapp_summaries") var whatsappSummaries: Boolean? = false,
+        @SerializedName("whatsapp_consent_given") var whatsappConsentGiven: Boolean? = false,
+        @SerializedName("whatsapp_consent_at_utc") var whatsappConsentAtUtc: String? = null,
         @SerializedName("push_notifications") var pushNotifications: Boolean? = true
     )
 
