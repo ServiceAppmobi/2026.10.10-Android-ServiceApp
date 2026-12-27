@@ -8,6 +8,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -21,6 +22,8 @@ import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.Locale;
 
 /**
@@ -41,6 +44,8 @@ public final class FacilityBookingFragment extends Fragment {
     private final List<String> bookings = new ArrayList<>();
     private String selectedTime;
     private boolean showingBookings;
+    private boolean repeatWeekly;
+    private final Set<Integer> repeatDays = new LinkedHashSet<>();
 
     public static FacilityBookingFragment newInstance(String title, String[] options) {
         FacilityBookingFragment fragment = new FacilityBookingFragment();
@@ -61,6 +66,10 @@ public final class FacilityBookingFragment extends Fragment {
             selectedDate.setTimeInMillis(state.getLong("selected_date", selectedDate.getTimeInMillis()));
             bookings.addAll(state.getStringArrayList("bookings") == null ? new ArrayList<>() : state.getStringArrayList("bookings"));
             showingBookings = state.getBoolean("showing_bookings", false);
+            repeatWeekly = state.getBoolean("repeat_weekly", false);
+            selectedTime = state.getString("selected_time");
+            int[] savedDays = state.getIntArray("repeat_days");
+            if (savedDays != null) for (int day : savedDays) repeatDays.add(day);
         }
     }
 
@@ -69,6 +78,12 @@ public final class FacilityBookingFragment extends Fragment {
         out.putLong("selected_date", selectedDate.getTimeInMillis());
         out.putStringArrayList("bookings", new ArrayList<>(bookings));
         out.putBoolean("showing_bookings", showingBookings);
+        out.putBoolean("repeat_weekly", repeatWeekly);
+        out.putString("selected_time", selectedTime);
+        int[] days = new int[repeatDays.size()];
+        int index = 0;
+        for (Integer day : repeatDays) days[index++] = day;
+        out.putIntArray("repeat_days", days);
     }
 
     @Nullable @Override public View onCreateView(@NonNull android.view.LayoutInflater inflater,
@@ -144,6 +159,31 @@ public final class FacilityBookingFragment extends Fragment {
         } else {
             add(content, action("Date: " + DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(selectedDate.getTime()),
                     false, this::chooseDate), 12);
+            CheckBox weekly = new CheckBox(requireContext());
+            weekly.setText("Repeat every week");
+            weekly.setTextColor(INK);
+            weekly.setChecked(repeatWeekly);
+            weekly.setOnCheckedChangeListener((button, checked) -> { repeatWeekly = checked; refresh(); });
+            add(content, weekly, 4);
+            if (repeatWeekly) {
+                add(content, label("Repeat on", 14, true), 4);
+                LinearLayout daysRow = new LinearLayout(requireContext());
+                daysRow.setOrientation(LinearLayout.HORIZONTAL);
+                String[] dayLabels = {"M", "T", "W", "T", "F", "S", "S"};
+                for (int day = 0; day < 7; day++) {
+                    final int dayIndex = day;
+                    CheckBox dayBox = new CheckBox(requireContext());
+                    dayBox.setText(dayLabels[day]);
+                    dayBox.setTextSize(12);
+                    dayBox.setPadding(0, 0, 0, 0);
+                    dayBox.setChecked(repeatDays.contains(day));
+                    dayBox.setOnCheckedChangeListener((button, checked) -> {
+                        if (checked) repeatDays.add(dayIndex); else repeatDays.remove(dayIndex);
+                    });
+                    daysRow.addView(dayBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                }
+                add(content, daysRow, 8);
+            }
             add(content, label("Available time slots", 17, true), 8);
             for (int hour : HOURS) {
                 String time = String.format(Locale.getDefault(), "%02d:00 - %02d:00", hour, hour + 1);
@@ -174,6 +214,7 @@ public final class FacilityBookingFragment extends Fragment {
     private void chooseDate() {
         new DatePickerDialog(requireContext(), (picker, year, month, day) -> {
             selectedDate.set(year, month, day);
+            selectedTime = null;
             refresh();
         }, selectedDate.get(Calendar.YEAR), selectedDate.get(Calendar.MONTH),
                 selectedDate.get(Calendar.DAY_OF_MONTH)).show();
@@ -181,7 +222,14 @@ public final class FacilityBookingFragment extends Fragment {
 
     private void createBooking(String time, String option) {
         String date = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(selectedDate.getTime());
-        bookings.add(date + " · " + time + " · " + option);
+        String repeat = "";
+        if (repeatWeekly) {
+            String[] days = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+            List<String> selected = new ArrayList<>();
+            for (int day : repeatDays) selected.add(days[day]);
+            repeat = " · Weekly" + (selected.isEmpty() ? "" : " (" + String.join(", ", selected) + ")");
+        }
+        bookings.add(date + " · " + time + " · " + option + repeat);
         selectedTime = null;
         Toast.makeText(requireContext(), "Reservation added.", Toast.LENGTH_SHORT).show();
         refresh();
