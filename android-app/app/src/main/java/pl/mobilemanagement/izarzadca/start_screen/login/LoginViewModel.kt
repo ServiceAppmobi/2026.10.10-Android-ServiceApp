@@ -130,7 +130,8 @@ class LoginViewModel @Inject constructor(
                 tokenDataSource.saveTokenInfo(loginResponse.accessToken)
                 accountTypeDataSource.setVersionCode(BuildConfig.VERSION_CODE)
                 accountTypeDataSource.saveAccountType(loginResponse.accountType)
-                notificationRegisterService.register(true, null)
+                notificationRegisterService.registerAfterExplicitLogin(loginResponse.accessToken, null)
+                notificationRegisterService.registerAfterExplicitLogin(loginResponse.accessToken, null)
 
                 _isUserExist.postValue(UserState.LOGIN_SUCCESS.apply { isProvider = loginResponse.accountType.isProvider })
             }) {
