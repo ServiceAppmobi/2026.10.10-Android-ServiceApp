@@ -5,7 +5,6 @@
     android:layout_height="match_parent"
     android:background="@color/grey_bg"
     android:orientation="vertical"
-    android:paddingTop="@dimen/subtitle_top_margin"
     android:theme="@style/HomeScreenTheme">
 
     <LinearLayout
