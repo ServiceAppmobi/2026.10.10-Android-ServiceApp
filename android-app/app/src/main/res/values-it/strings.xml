@@ -320,4 +320,8 @@
     <string name="modify_service_area">Modifica area di servizio</string>
     <string name="service_area_updated">Area di servizio aggiornata: %1$s</string>
     <string name="service_area_load_failed">Impossibile caricare le aree di servizio. Riprova.</string>
+    <string name="voting_title">Votazioni</string>
+    <string name="guests_title">Ospiti QR + pacchi</string>
+    <string name="facility_pool">Piscina</string>
+    <string name="facility_gym">Palestra</string>
 </resources>
