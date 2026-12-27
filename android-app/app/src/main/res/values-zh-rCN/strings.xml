@@ -400,4 +400,11 @@
     <string name="guests_title">QR访客和包裹</string>
     <string name="facility_pool">游泳池</string>
     <string name="facility_gym">健身房</string>
+    <string name="whatsapp_invite_title">邀请朋友使用 ServiceApp</string>
+    <string name="whatsapp_invite_body">与朋友分享 ServiceApp，帮助他们找到可靠的本地服务。</string>
+    <string name="whatsapp_invite_message">试试 ServiceApp，寻找本地服务。查找附近的帮助：https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_action">通过 WhatsApp 分享</string>
+    <string name="whatsapp_invite_not_now">暂不</string>
+    <string name="whatsapp_invite_share_error">无法打开分享功能，请重试。</string>
+    <string name="whatsapp_invite_channel">社交邀请</string>
 </resources>
