@@ -320,4 +320,8 @@
     <string name="modify_service_area">Servicegebied wijzigen</string>
     <string name="service_area_updated">Servicegebied bijgewerkt: %1$s</string>
     <string name="service_area_load_failed">Servicegebieden konden niet worden geladen. Probeer het opnieuw.</string>
+    <string name="voting_title">Stemmingen</string>
+    <string name="guests_title">Gasten QR + pakketten</string>
+    <string name="facility_pool">Zwembad</string>
+    <string name="facility_gym">Fitnessruimte</string>
 </resources>
