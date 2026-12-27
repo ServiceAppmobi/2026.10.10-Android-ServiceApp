@@ -304,6 +304,7 @@ object ReceptionistApi {
         @SerializedName("hours_text") var hoursText: String? = null,
         @SerializedName("facts_text") var factsText: String? = null,
         @SerializedName("transfer_number") var transferNumber: String? = null,
+        @SerializedName("business_phone_number") var businessPhoneNumber: String? = null,
         @SerializedName("booking_enabled") var bookingEnabled: Boolean = true,
         @SerializedName("voice_name") var voiceName: String? = "Aoede",
         @SerializedName("voice_language") var voiceLanguage: String? = voiceLanguageFor(defaultLanguagesForCountry(deviceCountry()).first()),
