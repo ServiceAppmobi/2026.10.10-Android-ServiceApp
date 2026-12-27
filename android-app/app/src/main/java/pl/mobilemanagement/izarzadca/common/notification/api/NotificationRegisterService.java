@@ -55,7 +55,7 @@ public class NotificationRegisterService {
             }
             DEVICE_REGISTRATION_GENERATION.incrementAndGet();
             if (!editor.commit()) {
-                throw new IllegalStateException("Unable to persist notification logout state");
+                Timber.e("Unable to persist notification logout state; continuing best-effort logout");
             }
         }
     }
