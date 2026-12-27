@@ -12,6 +12,7 @@ import javax.inject.Inject;
 
 import pl.mobilemanagement.izarzadca.App;
 import pl.mobilemanagement.izarzadca.BuildConfig;
+import pl.mobilemanagement.izarzadca.common.notification.api.NotificationRegisterService;
 import pl.mobilemanagement.izarzadca.R;
 import pl.mobilemanagement.izarzadca.common.SpinnerTextView;
 import pl.mobilemanagement.izarzadca.common.di.api.UnauthorizedApi;
@@ -183,6 +184,7 @@ public class CompanyDataView extends PageRegisterView {
                         .toCompletable()
                         .subscribe(() -> {
                                 tokenDataSource.saveTokenInfo(getCurrentBuilder().accessToken);
+                                NotificationRegisterService.markExplicitLogin(getContext(), getCurrentBuilder().accessToken);
                                 accountTypeDataSource.setVersionCode(BuildConfig.VERSION_CODE);
                                 accountTypeDataSource.saveAccountType(getCurrentBuilder().getAccountTypeName().type);
                                 pageViewListener.finishPaging();
@@ -223,6 +225,7 @@ public class CompanyDataView extends PageRegisterView {
                 .compose(ProgressDialog.create(getContext()))
                 .subscribe(response -> {
                     tokenDataSource.saveTokenInfo(response.accessToken);
+                    NotificationRegisterService.markExplicitLogin(getContext(), response.accessToken);
                     accountTypeDataSource.saveAccountType(response.accountType);
                     pageViewListener.finishPaging();
                     }, e -> ApiErrorDialogHelper.show(getContext(), e)
