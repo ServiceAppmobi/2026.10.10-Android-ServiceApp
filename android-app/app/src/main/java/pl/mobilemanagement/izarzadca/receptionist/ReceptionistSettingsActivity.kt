@@ -810,7 +810,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             businessName = businessNameInput.text.toString().trim().ifBlank { "ServiceApp" },
             receptionistName = receptionistNameInput.text.toString().trim().ifBlank { "Sofia" },
             servicesText = servicesInput.text.toString().trim().ifBlank { null },
-            pricingText = pricingInput.text.toString().trim().ifBlank { null }
+            pricingText = pricingInput.text.toString().trim().ifBlank { null },
             businessPhoneNumber = businessPhoneInput.text.toString().trim().ifBlank { null }
         )
         scope.launch {
