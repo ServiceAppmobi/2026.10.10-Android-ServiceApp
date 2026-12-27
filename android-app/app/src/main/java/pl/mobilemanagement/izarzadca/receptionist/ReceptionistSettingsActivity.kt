@@ -34,7 +34,7 @@ import org.json.JSONObject
 
 /**
  * Android Settings screen for AI Receptionist: natural Gemini 4 Live voice picker + real WAV preview,
- * greeting text, working hours, transfer phone, SMS/WhatsApp/Push toggles, synced to Elastic Beanstalk.
+ * greeting text, working hours, transfer phone, SMS/WhatsApp/Push toggles, synced to the shared .NET 10 mobile API on AWS ECS/Fargate.
  */
 class ReceptionistSettingsActivity : AppCompatActivity() {
 
