@@ -73,6 +73,13 @@ public final class ArrivalGeofenceManager {
     private static LocationCallback locationCallback;
     private static final okhttp3.MediaType JSON = okhttp3.MediaType.parse("application/json; charset=utf-8");
 
+    // The deployed mobile API does not expose Provider/Arrival/Orders or
+    // Provider/Arrival/{id}/Location. Keep arrival tracking disabled until
+    // an approved server contract is available; never call guessed endpoints.
+    private static final boolean ARRIVAL_API_CONTRACT_AVAILABLE = false;
+
+    public static boolean isArrivalApiAvailable() { return ARRIVAL_API_CONTRACT_AVAILABLE; }
+
     private ArrivalGeofenceManager() {}
 
     public static String token(Context context) {
@@ -101,6 +108,11 @@ public final class ArrivalGeofenceManager {
     }
 
     public static void start(Context context) {
+        if (!isArrivalApiAvailable()) {
+            stop(context);
+            android.util.Log.i(TAG, "Arrival tracking disabled: server API contract is not available");
+            return;
+        }
         // A revoked consent or a permission removed in Android Settings must also
         // remove any registrations left by an earlier app session.
         if (!hasCurrentConsent(context) || !hasLocationPermissions(context)) {
