@@ -490,4 +490,11 @@
     <string name="guests_title">Goście QR + Paczki</string>
     <string name="facility_pool">Basen</string>
     <string name="facility_gym">Siłownia</string>
+    <string name="whatsapp_invite_title">Zaproś znajomych do ServiceApp</string>
+    <string name="whatsapp_invite_body">Udostępnij ServiceApp znajomym i pomóż im znaleźć sprawdzonych lokalnych usługodawców.</string>
+    <string name="whatsapp_invite_message">Wypróbuj ServiceApp do znajdowania lokalnych usług. Znajdź pomoc w pobliżu: https://serviceapp.mobi/#/</string>
+    <string name="whatsapp_invite_action">Udostępnij przez WhatsApp</string>
+    <string name="whatsapp_invite_not_now">Nie teraz</string>
+    <string name="whatsapp_invite_share_error">Nie można otworzyć udostępniania. Spróbuj ponownie.</string>
+    <string name="whatsapp_invite_channel">Zaproszenia społecznościowe</string>
 </resources>
