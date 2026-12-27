@@ -396,4 +396,8 @@
 
     <string name="principal">主要的</string>
     <string name="quotes_tax_exclusive">套餐价格不含增值税、销售税或GST。适用税费将另行添加。</string>
+    <string name="voting_title">投票</string>
+    <string name="guests_title">QR访客和包裹</string>
+    <string name="facility_pool">游泳池</string>
+    <string name="facility_gym">健身房</string>
 </resources>
