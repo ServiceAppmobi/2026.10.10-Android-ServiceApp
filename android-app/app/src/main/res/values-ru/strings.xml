@@ -399,4 +399,8 @@
     <string name="modify_service_area">Изменить зону обслуживания</string>
     <string name="service_area_updated">Зона обслуживания обновлена: %1$s</string>
     <string name="service_area_load_failed">Не удалось загрузить зоны обслуживания. Повторите попытку.</string>
+    <string name="voting_title">Голосования</string>
+    <string name="guests_title">Гости QR + посылки</string>
+    <string name="facility_pool">Бассейн</string>
+    <string name="facility_gym">Спортзал</string>
 </resources>
