@@ -32,6 +32,8 @@ import pl.mobilemanagement.izarzadca.App;
 import pl.mobilemanagement.izarzadca.BuildConfig;
 import pl.mobilemanagement.izarzadca.R;
 import pl.mobilemanagement.izarzadca.common.user.profile.UserProfile;
+import pl.mobilemanagement.izarzadca.common.model.api.DistanceArea;
+import pl.mobilemanagement.izarzadca.tabs.profile.api.ProfileApi;
 import pl.mobilemanagement.izarzadca.common.user.profile.UserService;
 import pl.mobilemanagement.izarzadca.databinding.ActivityPromoteServiceBinding;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.service.model.ServiceModel;
@@ -43,10 +45,12 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
     @Inject UserService userService;
     @Inject PromotionApi promotionApi;
+    @Inject ProfileApi profileApi;
 
     private ActivityPromoteServiceBinding binding;
     private PaymentSheet paymentSheet;
     private Subscription profileSubscription;
+    private Subscription distanceAreaSubscription;
     private Subscription policySubscription;
     private Subscription audienceSubscription;
     private Subscription quoteSubscription;
@@ -57,6 +61,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
     private final List<ServiceModel> services = new ArrayList<>();
     private UserProfile profile;
+    private double savedServiceRadiusKm = 10.0;
     private int audienceCount;
     private int minimumRecipients = 10;
     private int maximumRecipients = 1000;
@@ -103,7 +108,10 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void loadProfile() {
-        profileSubscription = userService.getProfileFromCacheAndApi()
+        // Promotion must use the latest server profile, not the first cached
+        // emission. The profile's area ID is resolved against the same
+        // Dictionaries/GetDistanceArea list used by the Profile editor.
+        profileSubscription = userService.getProfileFromApi()
                 .compose(Rx.applySchedulers())
                 .subscribe(user -> {
                     profile = user;
@@ -113,20 +121,67 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     for (ServiceModel service : services) names.add(service.name);
                     binding.serviceTypeSpinner.setAdapter(new ArrayAdapter<>(this,
                             android.R.layout.simple_list_item_1, names));
-                    if (user.companyBusinessArea != null) {
-                        binding.companyAreaSpinner.setText(user.companyBusinessArea, false);
-                    }
                     if (services.isEmpty()) {
                         showMessage(getString(R.string.choose_service_type));
                         updatePayButton();
-                    } else {
-                        binding.serviceTypeSpinner.setText(names.get(0), false);
-                        loadAudience();
+                        return;
                     }
+                    binding.serviceTypeSpinner.setText(names.get(0), false);
+                    resolveSavedServiceArea(user);
                 }, error -> {
                     showMessage(getString(R.string.promotion_error_generic));
                     updatePayButton();
                 });
+    }
+
+    private void resolveSavedServiceArea(UserProfile user) {
+        distanceAreaSubscription = profileApi.getDistanceArea()
+                .compose(Rx.applySchedulers())
+                .subscribe(areas -> {
+                    DistanceArea selected = null;
+                    if (areas != null) {
+                        for (DistanceArea area : areas) {
+                            if (area != null && area.id == user.companyBusinessAreaId) {
+                                selected = area;
+                                break;
+                            }
+                        }
+                    }
+                    if (selected != null) {
+                        double parsed = parseRadiusKm(selected.value);
+                        if (parsed > 0) {
+                            savedServiceRadiusKm = parsed;
+                            binding.companyAreaSpinner.setText(selected.value, false);
+                        }
+                    } else {
+                        // Compatibility fallback for profiles where the API
+                        // returns the display label but no matching dictionary ID.
+                        double parsed = parseRadiusKm(user.companyBusinessArea);
+                        if (parsed > 0) savedServiceRadiusKm = parsed;
+                        if (user.companyBusinessArea != null) {
+                            binding.companyAreaSpinner.setText(user.companyBusinessArea, false);
+                        }
+                    }
+                    loadAudience();
+                }, error -> {
+                    double parsed = parseRadiusKm(user.companyBusinessArea);
+                    if (parsed > 0) savedServiceRadiusKm = parsed;
+                    if (user.companyBusinessArea != null) {
+                        binding.companyAreaSpinner.setText(user.companyBusinessArea, false);
+                    }
+                    loadAudience();
+                });
+    }
+
+    private double parseRadiusKm(String label) {
+        if (label == null) return -1.0;
+        String numeric = label.trim().replace(',', '.').replaceAll("[^0-9.]", "");
+        try {
+            double value = Double.parseDouble(numeric);
+            return value > 0 && value <= 500 ? value : -1.0;
+        } catch (NumberFormatException ignored) {
+            return -1.0;
+        }
     }
 
     private void loadPromotionRules() {
@@ -427,14 +482,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private double promotionRadiusKm() {
-        String area = profile == null || profile.companyBusinessArea == null
-                ? "" : profile.companyBusinessArea;
-        String numeric = area.replaceAll("[^0-9.,]", "").replace(',', '.');
-        try {
-            double value = Double.parseDouble(numeric);
-            if (value > 0 && value <= 500) return value;
-        } catch (Exception ignored) { }
-        return 10.0;
+        return savedServiceRadiusKm > 0 && savedServiceRadiusKm <= 500
+                ? savedServiceRadiusKm : 10.0;
     }
 
     private void updatePayButton() {
@@ -502,7 +551,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        Rx.safeUnsubscribe(profileSubscription, policySubscription, audienceSubscription,
+        Rx.safeUnsubscribe(profileSubscription, distanceAreaSubscription, policySubscription, audienceSubscription,
                 quoteSubscription, checkoutSubscription, verifySubscription, cancelSubscription);
         verifyHandler.removeCallbacksAndMessages(null);
     }
