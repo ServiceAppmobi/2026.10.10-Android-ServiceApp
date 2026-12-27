@@ -19,6 +19,7 @@ public final class ArrivalTrackingConsentActivity {
     private ArrivalTrackingConsentActivity() {}
 
     public static void maybePrompt(Activity activity, boolean providerAccount) {
+        if (!ArrivalGeofenceManager.isArrivalApiAvailable()) return;
         if (!providerAccount) return;
         if (ArrivalGeofenceManager.hasCurrentConsent(activity)) {
             ArrivalGeofenceManager.start(activity);
@@ -58,6 +59,14 @@ public final class ArrivalTrackingConsentActivity {
     }
 
     public static void openSettings(Activity activity) {
+        if (!ArrivalGeofenceManager.isArrivalApiAvailable()) {
+            new AlertDialog.Builder(activity).setTitle("Śledzenie przyjazdu")
+                    .setMessage("Śledzenie przyjazdu nie jest obecnie dostępne na serwerze. Lokalizacja nie jest wysyłana."
+                            + " / Arrival tracking is not currently available on the server. No location is being sent.")
+                    .setPositiveButton("OK", (d, w) -> {})
+                    .show();
+            return;
+        }
         if (ArrivalGeofenceManager.hasCurrentConsent(activity)) {
             new AlertDialog.Builder(activity).setTitle("Śledzenie przyjazdu")
                     .setMessage("Śledzenie lokalizacji jest włączone dla aktywnych zleceń.")
