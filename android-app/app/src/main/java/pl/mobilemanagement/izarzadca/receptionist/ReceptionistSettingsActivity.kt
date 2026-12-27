@@ -190,8 +190,8 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         ), 14f, true).apply { setPadding(0, dp(12), 0, 0) })
         cfgCard.addView(businessPhoneInput)
         cfgCard.addView(makeLabel(ReceptionistStrings.tr(
-            "Keep this number. Your carrier forwards calls to the shared AI Agent number.",
-            "Zachowaj ten numer. Operator przekierowuje połączenia na wspólny numer AI Agenta.",
+            "Enter your existing business number in international format, including country code. Your carrier forwards calls to the shared AI Agent number.",
+            "Wpisz obecny numer firmy w formacie międzynarodowym z numerem kraju. Operator przekierowuje połączenia na wspólny numer AI Agenta.",
             "Mantenha este número. A operadora encaminha chamadas para o número compartilhado do Agente de IA.",
             "Conserva este número. Tu operador desvía las llamadas al número compartido del agente de IA.",
             "Diese Nummer bleibt bestehen. Ihr Anbieter leitet Anrufe an die gemeinsame KI-Agent-Nummer weiter.",
