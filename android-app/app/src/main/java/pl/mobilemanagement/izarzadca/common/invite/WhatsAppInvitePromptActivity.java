@@ -55,6 +55,11 @@ public final class WhatsAppInvitePromptActivity extends AppCompatActivity {
         setContentView(root);
     }
 
+    @Override public void onBackPressed() {
+        WhatsAppInviteCampaign.onDeclined(this);
+        super.onBackPressed();
+    }
+
     private void share() {
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("text/plain");
