@@ -26,6 +26,8 @@ public interface PromotionApi {
     @POST("Payment/promotion-campaign/{campaignId}/cancel")
     Observable<JsonObject> cancelPromotionCampaign(@Path("campaignId") String campaignId);
 
+    /** Brazilian one-time PIX checkout for promotion campaigns. */
     @POST("PixPayment/PromotionPix")
     Observable<JsonObject> createPromotionPix(@Body JsonObject request);
+
 }

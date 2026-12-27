@@ -412,7 +412,7 @@
     <string name="rate_service_provider">Rate service provider</string>
     <string name="skip">Skip</string>
 
-    <string name="step_x_of_y">Step %d of %d</string>
+    <string name="step_x_of_y">Step %1$d of %2$d</string>
 
     <string name="from">From</string>
     <string name="to">To</string>
@@ -505,4 +505,7 @@
         <string name="notification_channel_promotions">ServiceApp — Promotions</string>
         <string name="notification_channel_receptionist">ServiceApp — AI Receptionist</string>
     <string name="quotes_tax_exclusive">Package prices exclude VAT, sales tax or GST. Applicable taxes are added separately.</string>
+    <string name="modify_service_area">Modify service area</string>
+    <string name="service_area_updated">Service area updated: %1$s</string>
+    <string name="service_area_load_failed">Could not load service areas. Please try again.</string>
 </resources>

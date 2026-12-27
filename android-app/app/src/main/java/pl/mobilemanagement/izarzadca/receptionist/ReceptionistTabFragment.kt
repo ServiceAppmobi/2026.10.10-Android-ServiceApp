@@ -4,29 +4,23 @@ import android.content.Intent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Color
-import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.google.gson.Gson
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.qrcode.QRCodeWriter
 import com.stripe.android.PaymentConfiguration
 import com.stripe.android.paymentsheet.PaymentSheet
 import com.stripe.android.paymentsheet.PaymentSheetResult
@@ -67,22 +61,7 @@ class ReceptionistTabFragment : TabFragment() {
     private var receptionistPaymentSheet: PaymentSheet? = null
     private var pendingSubscriptionPlan: ReceptionistApi.Plan? = null
     private var pendingNativeSubscription: ReceptionistApi.NativeSubscription? = null
-    private var receptionistPixDialog: AlertDialog? = null
-    private var receptionistPixPlan: ReceptionistApi.Plan? = null
-    private var receptionistPixSession: ReceptionistApi.PixSession? = null
-    private var verifyingReceptionistPix = false
-    private var verifyingReceptionistPixIntentId: String? = null
-    private var creatingReceptionistPix = false
     private var nativeSubscriptionCheckoutInProgress = false
-    private val receptionistPixHandler = Handler(Looper.getMainLooper())
-    private val receptionistPixPoll = object : Runnable {
-        override fun run() {
-            if (receptionistPixDialog?.isShowing == true) {
-                if (!verifyingReceptionistPix) verifyReceptionistPix(false)
-                receptionistPixHandler.postDelayed(this, 5000L)
-            }
-        }
-    }
 
     override fun getIconResource(): Int = R.drawable.ic_receptionist
     override fun getTitleResource(): Int = R.string.receptionist_tab_title
@@ -133,11 +112,6 @@ class ReceptionistTabFragment : TabFragment() {
     }
 
     override fun onDestroyView() {
-        receptionistPixHandler.removeCallbacks(receptionistPixPoll)
-        if (receptionistPixDialog?.isShowing == true) receptionistPixDialog?.dismiss()
-        receptionistPixDialog = null
-        receptionistPixPlan = null
-        receptionistPixSession = null
         super.onDestroyView()
     }
 
@@ -187,7 +161,7 @@ class ReceptionistTabFragment : TabFragment() {
                 loadFailed = usage == null
                 // An HTTP answer is a server error, not "No connection".
                 loadError = (usageError as? ReceptionistApi.HttpException)?.message
-                // Paid subscription (active/trialing or running PIX month):
+                // Paid subscription (active/trialing; previously paid access remains valid until expiry):
                 // demo/test data disappears immediately, even with no real
                 // calls yet — only real calendar entries, recorded calls
                 // and contacts show from now on (empty states until then).
@@ -377,18 +351,6 @@ class ReceptionistTabFragment : TabFragment() {
             showHelpDialog()
         })
         actionsCard.addView(spacer(8))
-        if (ReceptionistApi.deviceCountry().equals("BR", ignoreCase = true)) {
-            actionsCard.addView(makeActionButton(
-                ReceptionistStrings.tr(
-                    "Pay once with PIX QR",
-                    "Zapłać jednorazowo przez PIX QR",
-                    "Pagar uma vez com PIX QR",
-                    "Pagar una vez con PIX QR"
-                ), "#EFF6FF", "#1D4ED8"
-            ) {
-                showPixQrPlansDialog()
-            })
-        }
         rootContainer.addView(actionsCard)
 
         // 4. Languages & Demo Recordings Card
@@ -538,7 +500,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Connect Google Calendar for server bookings. Device calendar sync copies confirmed visits to this phone. Configure SMS, WhatsApp and push notifications in Settings.
 
-            5. Card plans renew monthly through Stripe. PIX in Brazil is a one-time payment for one month and must be renewed manually.
+            5. All plans are monthly recurring subscriptions billed through Stripe.
 
             Recent calls show caller details, summaries, transcripts and recordings when available.
             """.trimIndent(),
@@ -551,7 +513,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Połącz Google Calendar, aby zapisywać rezerwacje na serwerze. Synchronizacja kalendarza telefonu kopiuje potwierdzone wizyty na to urządzenie. SMS, WhatsApp i powiadomienia push ustawisz w Ustawieniach.
 
-            5. Płatności kartą przez Stripe odnawiają się co miesiąc. PIX w Brazylii to jednorazowa płatność za miesiąc, którą trzeba odnowić ręcznie.
+            5. Wszystkie pakiety są miesięcznymi subskrypcjami odnawianymi przez Stripe.
 
             Ostatnie połączenia pokazują dane dzwoniącego, podsumowania, transkrypcje i nagrania, jeśli są dostępne.
             """.trimIndent(),
@@ -564,7 +526,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Ligue o Google Calendar para reservas no servidor. A sincronização do calendário do dispositivo copia as visitas confirmadas para este telefone. Configure SMS, WhatsApp e notificações push nas Definições.
 
-            5. Os pagamentos com cartão via Stripe renovam mensalmente. O PIX no Brasil é um pagamento único de um mês e tem de ser renovado manualmente.
+            5. Todos os planos são assinaturas mensais recorrentes cobradas pelo Stripe.
 
             As chamadas recentes mostram os dados do autor da chamada, resumos, transcrições e gravações quando disponíveis.
             """.trimIndent(),
@@ -577,7 +539,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Conecta Google Calendar para las reservas en el servidor. La sincronización del calendario del dispositivo copia las visitas confirmadas a este teléfono. Configura SMS, WhatsApp y notificaciones push en Ajustes.
 
-            Los pagos con tarjeta mediante Stripe se renuevan cada mes. PIX en Brasil es un pago único de un mes y debe renovarse manualmente.
+            Todos los planes son suscripciones mensuales recurrentes cobradas mediante Stripe.
 
             Las llamadas recientes muestran los datos del interlocutor, resúmenes, transcripciones y grabaciones cuando están disponibles.
             """.trimIndent(),
@@ -590,7 +552,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Verbinden Sie Google Kalender für serverseitige Buchungen. Die Gerätesynchronisierung kopiert bestätigte Termine auf dieses Telefon. SMS, WhatsApp und Push-Mitteilungen konfigurieren Sie in den Einstellungen.
 
-            Kartenzahlungen über Stripe verlängern sich monatlich. PIX in Brasilien ist eine einmalige Zahlung für einen Monat und muss manuell erneuert werden.
+            Alle Tarife sind monatliche, wiederkehrende Abonnements über Stripe.
 
             Unter „Letzte Anrufe“ finden Sie Anruferdaten, Zusammenfassungen, Transkripte und verfügbare Aufzeichnungen.
             """.trimIndent(),
@@ -603,7 +565,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Connectez Google Agenda pour les réservations sur le serveur. La synchronisation du calendrier de l’appareil copie les rendez-vous confirmés sur ce téléphone. Configurez les SMS, WhatsApp et notifications push dans les paramètres.
 
-            Les paiements par carte via Stripe sont renouvelés chaque mois. PIX au Brésil est un paiement unique pour un mois, à renouveler manuellement.
+            Tous les forfaits sont des abonnements mensuels récurrents facturés par Stripe.
 
             Les appels récents affichent les coordonnées de l’appelant, les résumés, les transcriptions et les enregistrements disponibles.
             """.trimIndent(),
@@ -616,7 +578,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Koppel Google Agenda voor boekingen op de server. Synchronisatie met de telefo agenda kopieert bevestigde afspraken naar dit toestel. Stel SMS, WhatsApp en pushmeldingen in via Instellingen.
 
-            Kaartbetalingen via Stripe worden maandelijks verlengd. PIX in Brazilië is een eenmalige betaling voor één maand en moet handmatig worden vernieuwd.
+            Alle abonnementen worden maandelijks automatisch via Stripe gefactureerd.
 
             Recente gesprekken tonen bellergegevens, samenvattingen, transcripties en beschikbare opnamen.
             """.trimIndent(),
@@ -629,7 +591,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Collega Google Calendar per le prenotazioni sul server. La sincronizzazione del calendario del telefono copia gli appuntamenti confermati su questo dispositivo. Configura SMS, WhatsApp e notifiche push nelle Impostazioni.
 
-            I pagamenti con carta tramite Stripe si rinnovano ogni mese. PIX in Brasile è un pagamento singolo per un mese e deve essere rinnovato manualmente.
+            Tutti i piani sono abbonamenti mensili ricorrenti fatturati tramite Stripe.
 
             Le chiamate recenti mostrano i dati del chiamante, riepiloghi, trascrizioni e registrazioni disponibili.
             """.trimIndent(),
@@ -642,7 +604,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Подключите Google Calendar для серверных записей. Синхронизация календаря устройства копирует подтверждённые встречи на этот телефон. Настройте SMS, WhatsApp и push-уведомления в настройках.
 
-            Оплата картой через Stripe продлевается ежемесячно. PIX в Бразилии — разовый платёж за один месяц с ручным продлением.
+            Все тарифы — ежемесячные подписки с автоматическим списанием через Stripe.
 
             В последних звонках доступны данные звонящего, сводки, расшифровки и записи, если они предоставлены.
             """.trimIndent(),
@@ -655,7 +617,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Sunucu rezervasyonları için Google Takvim'i bağlayın. Telefon takvimi eşitlemesi onaylanan randevuları bu cihaza kopyalar. SMS, WhatsApp ve anlık bildirimleri Ayarlardan yapılandırın.
 
-            Stripe kart ödemeleri her ay yenilenir. Brezilya'da PIX, manuel yenileme gerektiren tek seferlik bir aylık ödemedir.
+            Tüm planlar Stripe üzerinden aylık yinelenen abonelikler olarak faturalandırılır.
 
             Son aramalar, arayan bilgilerini, özetleri, dökümleri ve mevcut kayıtları gösterir.
             """.trimIndent(),
@@ -668,7 +630,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. サーバー予約にはGoogleカレンダーを接続します。端末カレンダー同期では、確定した予約がこの電話にコピーされます。SMS、WhatsApp、プッシュ通知は設定で構成します。
 
-            Stripeのカード決済は毎月自動更新されます。ブラジルのPIXは1か月分の一回払いで、更新は手動です。
+            すべてのプランはStripeによる月額の継続課金サブスクリプションです。
 
             最近の通話では、発信者情報、要約、文字起こし、利用可能な録音を確認できます。
             """.trimIndent(),
@@ -681,7 +643,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. 连接 Google 日历以使用服务器预约。设备日历同步会将已确认的预约复制到此手机。可在设置中配置短信、WhatsApp 和推送通知。
 
-            Stripe 银行卡订阅按月续费。巴西 PIX 是支付一个月费用的一次性付款，需要手动续订。
+            所有套餐均通过 Stripe 按月自动续费。
 
             最近通话会显示来电者信息、摘要、转录文本以及可用的录音。
             """.trimIndent(),
@@ -694,7 +656,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. 連結 Google 日曆以使用伺服器預約。裝置行事曆同步會將已確認的預約複製到此手機。可在設定中配置簡訊、WhatsApp 和推播通知。
 
-            Stripe 信用卡訂閱按月續訂。巴西 PIX 是支付一個月費用的一次性付款，需要手動續訂。
+            所有方案均透過 Stripe 按月自動續訂。
 
             最近通話會顯示來電者資訊、摘要、逐字稿以及可用的錄音。
             """.trimIndent(),
@@ -707,7 +669,7 @@ class ReceptionistTabFragment : TabFragment() {
 
             4. Підключіть Google Calendar для серверного бронювання. Синхронізація календаря телефона копіює підтверджені візити на цей пристрій. SMS, WhatsApp і push-сповіщення налаштовуються в параметрах.
 
-            Оплата карткою через Stripe поновлюється щомісяця. PIX у Бразилії — одноразова оплата за один місяць із ручним поновленням.
+            Усі плани є щомісячними регулярними підписками з оплатою через Stripe.
 
             Останні дзвінки містять дані абонента, підсумки, транскрипції та доступні записи.
             """.trimIndent()
@@ -812,167 +774,6 @@ class ReceptionistTabFragment : TabFragment() {
         }
     }
 
-    private fun showPixPaymentForm(plan: ReceptionistApi.Plan) {
-        val ctx = context ?: return
-        val form = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(24, 8, 24, 0)
-        }
-        fun field(hint: String, inputType: Int): EditText =
-            EditText(ctx).apply {
-                this.hint = hint
-                this.inputType = inputType
-                maxLines = 1
-                setPadding(12, 12, 12, 12)
-            }
-        val name = field("Payer full name", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS)
-        val email = field("Payer email", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
-        val taxId = field("CPF", android.text.InputType.TYPE_CLASS_NUMBER)
-        form.addView(name)
-        form.addView(email)
-        form.addView(taxId)
-        val dialog = AlertDialog.Builder(ctx)
-            .setTitle(ReceptionistStrings.text("Brazil PIX payment"))
-            .setMessage(ReceptionistStrings.text("Enter the payer details to create a one-time PIX QR code."))
-            .setView(form)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Create PIX", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val payerName = name.text.toString().trim()
-                val payerEmail = email.text.toString().trim()
-                val normalizedTaxId = ReceptionistApi.normalizeBrazilianTaxId(taxId.text.toString())
-                if (payerName.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(payerEmail).matches() || normalizedTaxId == null) {
-                    Toast.makeText(ctx, ReceptionistStrings.text("Enter a name, valid email and valid CPF/CNPJ."), Toast.LENGTH_LONG).show()
-                    return@setOnClickListener
-                }
-                if (creatingReceptionistPix) return@setOnClickListener
-                creatingReceptionistPix = true
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
-                dialog.dismiss()
-                scope?.launch {
-                    try {
-                        val session = ReceptionistApi.createReceptionistPix(ctx, plan, payerName, payerEmail, normalizedTaxId)
-                        val paymentStatus = session.status.lowercase()
-                        if (paymentStatus == "paid" || paymentStatus == "succeeded") {
-                            val verified = ReceptionistApi.verifyReceptionistPayment(ctx, session.paymentIntentId, null, plan)
-                            if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
-                                Toast.makeText(ctx, ReceptionistStrings.text("Payment confirmed — plan activated."), Toast.LENGTH_LONG).show()
-                                loadRealData()
-                            } else {
-                                Toast.makeText(ctx, ReceptionistStrings.text("PIX payment pending confirmation."), Toast.LENGTH_LONG).show()
-                            }
-                        } else if (session.pixCode.isBlank()) {
-                            throw IllegalStateException("Serwer nie zwrócił kodu PIX QR.")
-                        } else {
-                            showPixPaymentSession(plan, session)
-                        }
-                    } catch (e: Exception) {
-                        Toast.makeText(ctx, ReceptionistStrings.text("PIX payment failed: ") + e.message, Toast.LENGTH_LONG).show()
-                    } finally {
-                        creatingReceptionistPix = false
-                    }
-                } ?: run { creatingReceptionistPix = false }
-            }
-        }
-        dialog.show()
-    }
-
-    private fun showPixPaymentSession(plan: ReceptionistApi.Plan, session: ReceptionistApi.PixSession) {
-        val ctx = context ?: return
-        receptionistPixHandler.removeCallbacks(receptionistPixPoll)
-        receptionistPixDialog?.dismiss()
-        receptionistPixDialog = null
-        receptionistPixPlan = plan
-        receptionistPixSession = session
-        val content = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(24, 12, 24, 12)
-        }
-        val qr = ImageView(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                (240 * resources.displayMetrics.density).toInt(),
-                (240 * resources.displayMetrics.density).toInt()
-            )
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        content.addView(qr)
-        val remoteQr = session.qrImageUrl?.takeIf { it.startsWith("https://") }
-        if (remoteQr != null) {
-            com.bumptech.glide.Glide.with(this).load(remoteQr).into(qr)
-        } else {
-            try {
-                val matrix = QRCodeWriter().encode(session.pixCode, BarcodeFormat.QR_CODE, 420, 420)
-                val bitmap = Bitmap.createBitmap(420, 420, Bitmap.Config.ARGB_8888)
-                for (x in 0 until 420) for (y in 0 until 420) {
-                    bitmap.setPixel(x, y, if (matrix.get(x, y)) Color.BLACK else Color.WHITE)
-                }
-                qr.setImageBitmap(bitmap)
-            } catch (e: Exception) {
-                Toast.makeText(ctx, ReceptionistStrings.text("Could not generate PIX QR code: ") + e.message, Toast.LENGTH_LONG).show()
-            }
-        }
-        val code = TextView(ctx).apply {
-            text = session.pixCode
-            textSize = 12f
-            setTextIsSelectable(true)
-            setPadding(0, 12, 0, 12)
-        }
-        content.addView(code)
-        val dialog = AlertDialog.Builder(ctx)
-            .setTitle("PIX — ${plan.name}")
-            .setMessage(ReceptionistStrings.text("Scan the QR code or copy the PIX code. Payment status is checked automatically."))
-            .setView(ScrollView(ctx).apply { addView(content) })
-            .setNegativeButton("Close", null)
-            .setPositiveButton("Copy PIX code", null)
-            .setNeutralButton("Check payment", null)
-            .create()
-        receptionistPixDialog = dialog
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("ServiceApp PIX", session.pixCode))
-                Toast.makeText(ctx, ReceptionistStrings.text("PIX code copied"), Toast.LENGTH_SHORT).show()
-            }
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                verifyReceptionistPix(true)
-            }
-        }
-        dialog.setOnDismissListener {
-            receptionistPixHandler.removeCallbacks(receptionistPixPoll)
-            receptionistPixDialog = null
-        }
-        dialog.show()
-        receptionistPixHandler.postDelayed(receptionistPixPoll, 5000L)
-    }
-
-    private fun showPixQrPlansDialog() {
-        val ctx = context ?: return
-        scope?.launch {
-            try {
-                val plans = ReceptionistApi.listPlans(ctx).sortedBy { it.minutes }
-                if (plans.isEmpty()) {
-                    Toast.makeText(ctx, ReceptionistStrings.text("No PIX packages available for this country."), Toast.LENGTH_LONG).show()
-                    return@launch
-                }
-                var selected = 0
-                val labels = plans.map { "${it.name} — ${it.minutes} min" }.toTypedArray()
-                AlertDialog.Builder(ctx)
-                    .setTitle(ReceptionistStrings.text("Choose a PIX payment plan"))
-                    .setSingleChoiceItems(labels, selected) { _, which -> selected = which }
-                    .setPositiveButton("Kontynuuj") { _, _ ->
-                        plans.getOrNull(selected)?.let { showPixPaymentForm(it) }
-                    }
-                    .setNegativeButton("Anuluj", null)
-                    .show()
-            } catch (e: Exception) {
-                Toast.makeText(ctx, ReceptionistStrings.text("Could not load subscription plans: ") + e.message, Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
     private fun showPlansDialog() {
         val ctx = context ?: return
         scope?.launch {
@@ -982,7 +783,6 @@ class ReceptionistTabFragment : TabFragment() {
                     Toast.makeText(ctx, ReceptionistStrings.text("No subscription plans available for your country yet."), Toast.LENGTH_LONG).show()
                     return@launch
                 }
-                // Backend region languages become the default unless user picked their own.
                 ReceptionistApi.adoptPlanLanguages(ctx, plans.firstOrNull()?.languages)
                 val perMonth = ReceptionistStrings.tr("/month", "/mies.", "/mês", "/mes")
                 val labels = plans.map {
@@ -991,22 +791,29 @@ class ReceptionistTabFragment : TabFragment() {
                 var selected = plans.indexOfFirst { it.id == activeUsage?.plan }.coerceAtLeast(0)
                 val region = plans.firstOrNull()?.region
                     ?: ReceptionistApi.regionForCountry(ReceptionistApi.deviceCountry())
-                val isBrazil = ReceptionistApi.deviceCountry().equals("BR", ignoreCase = true)
                 val header = buildString {
-                    activeUsage?.let { u ->
-                        append("Current: ${u.plan ?: "free"} (${u.minutesLeft} min left)")
-                        if (u.cancelAtPeriodEnd) append(" — cancels at period end")
+                    activeUsage?.let { usage ->
+                        append("Current: ${usage.plan ?: "free"} (${usage.minutesLeft} min left)")
+                        if (usage.cancelAtPeriodEnd) append(" — cancels at period end")
                         append("\n")
                     }
                     append("Country: ${ReceptionistApi.deviceCountry()} • Region: $region")
-                    if (isBrazil) {
-                        append("\n" + ReceptionistStrings.tr(
-                            "Card: recurring monthly subscription. PIX: one-time payment for one month; renew manually.",
-                            "Karta: miesięczna subskrypcja odnawiana automatycznie. PIX: jednorazowa płatność za miesiąc; odnowienie ręczne.",
-                            "Cartão: assinatura mensal recorrente. PIX: pagamento único por um mês; renovação manual.",
-                            "Tarjeta: suscripción mensual recurrente. PIX: pago único por un mes; renovación manual."
-                        ))
-                    }
+                    append("\n" + ReceptionistStrings.tr(
+                        "All plans are recurring monthly subscriptions billed through Stripe.",
+                        "Wszystkie pakiety są miesięcznymi subskrypcjami odnawianymi przez Stripe.",
+                        "Todos os planos são assinaturas mensais recorrentes cobradas pelo Stripe.",
+                        "Todos los planes son suscripciones mensuales recurrentes cobradas mediante Stripe.",
+                        "Alle Tarife sind monatliche, wiederkehrende Abonnements, die über Stripe abgerechnet werden.",
+                        "Tous les forfaits sont des abonnements mensuels récurrents facturés par Stripe.",
+                        "Alle abonnementen worden maandelijks via Stripe gefactureerd.",
+                        "Tutti i piani sono abbonamenti mensili ricorrenti fatturati tramite Stripe.",
+                        "Все тарифы — ежемесячные подписки с регулярной оплатой через Stripe.",
+                        "Tüm planlar Stripe üzerinden aylık yinelenen abonelikler olarak faturalandırılır.",
+                        "すべてのプランはStripeによる月額の継続課金サブスクリプションです。",
+                        "所有套餐均通过 Stripe 按月自动续费。",
+                        "所有方案均透過 Stripe 按月自動續訂。",
+                        "Усі плани — щомісячні регулярні підписки з оплатою через Stripe."
+                    ))
                     append("\nLanguages: ${ReceptionistApi.getAcceptedLanguages(ctx)}")
                 }
                 val canCancel = activeUsage?.let { usage ->
@@ -1020,29 +827,17 @@ class ReceptionistTabFragment : TabFragment() {
                         "Recepcionista IA — suscripción mensual"))
                     .setMessage(header)
                     .setSingleChoiceItems(labels, selected) { _, which -> selected = which }
-                    .setPositiveButton(if (isBrazil) "Pay with card" else "Pay with Stripe") { _, _ ->
+                    .setPositiveButton(ReceptionistStrings.tr(
+                        "Pay with Stripe", "Zapłać przez Stripe", "Pagar com Stripe", "Pagar con Stripe",
+                        "Mit Stripe bezahlen", "Payer avec Stripe", "Betalen met Stripe", "Paga con Stripe",
+                        "Оплатить через Stripe", "Stripe ile öde", "Stripeで支払う",
+                        "使用 Stripe 付款", "使用 Stripe 付款", "Сплатити через Stripe"
+                    )) { _, _ ->
                         val plan = plans.getOrNull(selected) ?: return@setPositiveButton
                         startNativeCardCheckout(plan)
                     }
 
-                if (isBrazil) {
-                    // The current EU WebService supports one-time PIX payments,
-                    // not recurring Pix Automático mandates. Route users through the
-                    // supported PIX QR flow instead of a nonexistent backend endpoint.
-                    builder.setNegativeButton("Pay with PIX") { _, _ ->
-                        showPixQrPlansDialog()
-                    }
-                    if (canCancel) {
-                        builder.setNeutralButton(ReceptionistStrings.tr(
-                            "Cancel subscription", "Anuluj subskrypcję",
-                            "Cancelar assinatura", "Cancelar suscripción")) { _, _ ->
-                            confirmCancelSubscription()
-                        }
-                    } else {
-                        builder.setNeutralButton(ReceptionistStrings.tr(
-                            "Close", "Zamknij", "Fechar", "Cerrar"), null)
-                    }
-                } else if (canCancel) {
+                if (canCancel) {
                     builder.setNegativeButton(ReceptionistStrings.tr(
                         "Cancel subscription", "Anuluj subskrypcję",
                         "Cancelar assinatura", "Cancelar suscripción")) { _, _ ->
@@ -1135,40 +930,6 @@ class ReceptionistTabFragment : TabFragment() {
                 pendingSubscriptionPlan = null
                 pendingNativeSubscription = null
                 Toast.makeText(ctx, ReceptionistStrings.text("Payment failed: ") + result.error.message, Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
-    private fun verifyReceptionistPix(showMessage: Boolean) {
-        val ctx = context ?: return
-        val plan = receptionistPixPlan ?: return
-        val session = receptionistPixSession ?: return
-        val activeScope = scope ?: return
-        if (verifyingReceptionistPix) return
-        verifyingReceptionistPix = true
-        verifyingReceptionistPixIntentId = session.paymentIntentId
-        activeScope.launch {
-            try {
-                val result = ReceptionistApi.verifyReceptionistPayment(ctx, session.paymentIntentId, null, plan)
-                // Ignore a late response if the user has replaced this PIX checkout.
-                if (receptionistPixSession !== session || receptionistPixPlan?.id != plan.id) return@launch
-                if (result.status.equals("active", true) || result.status.equals("paid", true) || result.status.equals("succeeded", true)) {
-                    receptionistPixHandler.removeCallbacks(receptionistPixPoll)
-                    receptionistPixDialog?.dismiss()
-                    receptionistPixPlan = null
-                    receptionistPixSession = null
-                    Toast.makeText(ctx, ReceptionistStrings.text("Payment confirmed — plan activated."), Toast.LENGTH_LONG).show()
-                    loadRealData()
-                } else if (showMessage) {
-                    Toast.makeText(ctx, ReceptionistStrings.text("Payment pending confirmation.") + " ${result.status}", Toast.LENGTH_LONG).show()
-                }
-            } catch (e: Exception) {
-                if (showMessage) Toast.makeText(ctx, ReceptionistStrings.text("Could not verify payment: ") + e.message, Toast.LENGTH_LONG).show()
-            } finally {
-                if (verifyingReceptionistPixIntentId == session.paymentIntentId) {
-                    verifyingReceptionistPix = false
-                    verifyingReceptionistPixIntentId = null
-                }
             }
         }
     }

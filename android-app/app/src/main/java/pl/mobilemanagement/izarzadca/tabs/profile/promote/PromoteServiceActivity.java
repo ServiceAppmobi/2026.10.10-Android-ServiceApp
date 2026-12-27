@@ -1,9 +1,9 @@
 package pl.mobilemanagement.izarzadca.tabs.profile.promote;
 
-import android.content.Context;
-import android.content.Intent;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -64,7 +64,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private long quoteTotalMinor;
     private long minimumTotalMinor;
     private long unitAmountMinor;
-    private String quoteCurrency = "brl";
+    private String quoteCurrency = "";
     private String quotePriceId = "";
     private boolean paymentRequired = true;
     private boolean paymentAvailable = true;
@@ -142,7 +142,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     unitAmountMinor = longValue(policy, "unitAmountMinor", "unitAmountMinor",
                             "pricePerRecipientMinor", "0");
                     quoteCurrency = stringValue(policy, "currency");
-                    if (quoteCurrency == null || quoteCurrency.isEmpty()) quoteCurrency = "brl";
+                    if (quoteCurrency == null) quoteCurrency = "";
                     quoteCurrency = quoteCurrency.toLowerCase(Locale.ROOT);
                     currencyDecimals = Math.max(0, Math.min(3,
                             intValue(policy, "currencyDecimals", "2")));
@@ -151,10 +151,19 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     refreshRecipientOptions();
                     refreshQuote();
                 }, error -> {
-                    paymentAvailable = false;
-                    quoteValid = false;
-                    updatePayButton();
-                    showMessage(getString(R.string.promotion_error_generic));
+                    // The deployed shared WebService does not expose a separate
+                    // promotion-policy endpoint. Match iOS: use the documented
+                    // 10-recipient minimum and let create-promotion-payment-intent
+                    // calculate the authoritative amount on the server.
+                    minimumRecipients = 10;
+                    maximumRecipients = 1000;
+                    minimumTotalMinor = 0L;
+                    unitAmountMinor = 0L;
+                    paymentRequired = true;
+                    paymentAvailable = true;
+                    quoteCurrency = ""; // Do not assume Brazil/PIX when policy lookup fails.
+                    refreshRecipientOptions();
+                    refreshQuote();
                 });
     }
 
@@ -284,12 +293,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
             return;
         }
 
-        if (paymentIntentClientSecret == null || paymentIntentClientSecret.isEmpty()) {
-            updatePayButton();
-            showMessage(getString(R.string.promotion_error_generic));
-            return;
-        }
-
+        // Brazil supports both one-time PIX and Stripe card checkout for
+        // promotion campaigns. Other currencies continue through Stripe.
         if ("brl".equalsIgnoreCase(quoteCurrency)) {
             showPixOrCardChoice(root);
         } else {
@@ -299,13 +304,17 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
     private void showPixOrCardChoice(JsonObject checkout) {
         String amountText = quoteTotalMinor > 0 ? formatAmount(quoteTotalMinor, quoteCurrency) : "";
+        String message = amountText.isEmpty()
+                ? "Escolha como pagar a promoção."
+                : amountText + "\\nEscolha como pagar a promoção.";
         new AlertDialog.Builder(this)
-                .setTitle("Wybierz metodę płatności")
-                .setMessage(amountText.isEmpty() ? "PIX lub karta Stripe" : amountText + "\nPIX lub karta Stripe")
+                .setTitle("Pagamento da promoção")
+                .setMessage(message)
                 .setPositiveButton("PIX", (dialog, which) ->
                         PromotionPixActivity.startForResult(this, campaignId))
-                .setNeutralButton("Karta", (dialog, which) -> presentCardPayment(checkout))
-                .setNegativeButton("Anuluj", (dialog, which) -> cancelPromotionPayment())
+                .setNeutralButton("Cartão", (dialog, which) -> presentCardPayment(checkout))
+                .setNegativeButton("Cancelar", (dialog, which) -> cancelPromotionPayment())
+                .setOnCancelListener(dialog -> cancelPromotionPayment())
                 .show();
     }
 
@@ -324,7 +333,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         }
         com.stripe.android.PaymentConfiguration.init(getApplicationContext(), publishableKey);
         PaymentSheet.Configuration.Builder config = new PaymentSheet.Configuration.Builder("ServiceApp")
-                .allowsDelayedPaymentMethods(true);
+                .allowsDelayedPaymentMethods(false);
         JsonObject customer = json.has("customer") && json.get("customer").isJsonObject()
                 ? json.getAsJsonObject("customer") : new JsonObject();
         String customerId = stringValue(customer, "id");
@@ -335,6 +344,20 @@ public class PromoteServiceActivity extends AppCompatActivity {
             config.customer(new PaymentSheet.CustomerConfiguration(customerId, ephemeralKey));
         }
         paymentSheet.presentWithPaymentIntent(paymentIntentClientSecret, config.build());
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PromotionPixActivity.REQUEST_CODE) return;
+        if (resultCode == Activity.RESULT_OK) {
+            finish();
+        } else {
+            // PIX activity cancels its pending campaign on explicit cancellation.
+            campaignId = null;
+            paymentIntentClientSecret = null;
+            updatePayButton();
+        }
     }
 
     private void onPaymentSheetResult(PaymentSheetResult result) {
@@ -401,19 +424,6 @@ public class PromoteServiceActivity extends AppCompatActivity {
                         updatePayButton();
                     }
                 });
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == PromotionPixActivity.REQUEST_CODE) {
-            if (resultCode == Activity.RESULT_OK) {
-                showMessage("Płatność PIX potwierdzona. Promocja została przekazana do wysyłki.");
-                finish();
-            } else {
-                cancelPromotionPayment();
-            }
-        }
     }
 
     private double promotionRadiusKm() {

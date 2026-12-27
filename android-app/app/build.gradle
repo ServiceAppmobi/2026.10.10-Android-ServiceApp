@@ -60,9 +60,10 @@ android {
         versionName versions.name
         multiDexEnabled true
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        // All Android variants use the existing shared EU WebService.
-        // http://localhost:58291/api/
+        // BASE_URL remains the existing AI Receptionist service host.
+        // Core mobile APIs use the shared .NET 10 WebService on api.serviceapp.mobi.
         buildConfigField "String", "BASE_URL", "\"https://api-mobile-eu.propertiesplatform.com/api/\""
+        buildConfigField "String", "CORE_API_BASE_URL", "\"https://api.serviceapp.mobi/api/\""
     }
 
     buildTypes {
@@ -80,11 +81,13 @@ android {
     productFlavors {
         staging {
             buildConfigField 'String', 'BASE_URL', "\"${serviceAppStagingBaseUrl}\""
+            buildConfigField 'String', 'CORE_API_BASE_URL', "\"${serviceAppStagingBaseUrl}\""
             buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_test_51RaEuqR4EpCnJRTWAap0lUZdnMrXcp3J9WvlrKOdPEaTe16r6cduoSQOmBo7FKtDVnNdLhXW1Gr24vscZGuYyaHF00vVrbBnvj\""
         }
 
         production {
             buildConfigField 'String', 'BASE_URL', "\"https://api-mobile-eu.propertiesplatform.com/api/\""
+            buildConfigField 'String', 'CORE_API_BASE_URL', "\"https://api.serviceapp.mobi/api/\""
             buildConfigField 'String', 'STRIPE_PUBLISHABLE_KEY', "\"pk_live_51RaEuhJfsGTuLiItehzBCpSwFQdwaoWEFfOnGPk3CpTU6kHYWvqjLy9e2K3rkqTYAroKWsQJ7dIwn2OfeAcZWdN800B3Lk9vDF\""
         }
     }

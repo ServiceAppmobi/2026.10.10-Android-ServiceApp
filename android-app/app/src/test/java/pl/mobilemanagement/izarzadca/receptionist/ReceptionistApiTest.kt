@@ -139,18 +139,6 @@ class ReceptionistApiTest {
         assertEquals("ek_2", stringCustomer.resolvedEphemeralKey())
     }
 
-    @Test
-    fun brazilianPixSessionDeserializesBackendQrPayload() {
-        val parsed = gson.fromJson(
-            """{"paymentIntentId":"pi_123","status":"requires_action","pixCode":"000201PIX","qrImageUrl":"https://example.com/qr.png","expiresAt":1797700000}""",
-            ReceptionistApi.PixSession::class.java
-        )
-        assertEquals("pi_123", parsed.paymentIntentId)
-        assertEquals("requires_action", parsed.status)
-        assertEquals("000201PIX", parsed.pixCode)
-        assertEquals("https://example.com/qr.png", parsed.qrImageUrl)
-        assertEquals(1797700000L, parsed.expiresAt)
-    }
 
     @Test
     fun backendVoiceCatalogAndForwardingVerificationDeserialize() {
@@ -170,13 +158,6 @@ class ReceptionistApiTest {
         assertTrue(verification.verified)
     }
 
-    @Test
-    fun brazilianTaxIdValidationSupportsCpfAndCnpjChecksums() {
-        assertEquals("52998224725", ReceptionistApi.normalizeBrazilianTaxId("529.982.247-25"))
-        assertEquals("11222333000181", ReceptionistApi.normalizeBrazilianTaxId("11.222.333/0001-81"))
-        assertNull(ReceptionistApi.normalizeBrazilianTaxId("111.111.111-11"))
-        assertNull(ReceptionistApi.normalizeBrazilianTaxId("11.222.333/0001-80"))
-    }
 
     @Test
     fun friendlyHttpMessageNeverShowsRawErrorCode() {

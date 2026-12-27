@@ -317,4 +317,7 @@
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="quotes_tax_exclusive">I prezzi escludono IVA, imposte sulle vendite o GST. Le imposte applicabili vengono aggiunte separatamente.</string>
+    <string name="modify_service_area">Modifica area di servizio</string>
+    <string name="service_area_updated">Area di servizio aggiornata: %1$s</string>
+    <string name="service_area_load_failed">Impossibile caricare le aree di servizio. Riprova.</string>
 </resources>

@@ -110,7 +110,7 @@ public final class ArrivalGeofenceManager {
         startPeriodicReconciliation(context.getApplicationContext());
         if (!SYNC_IN_FLIGHT.compareAndSet(false, true)) return;
         String token = token(context);
-        Request request = new Request.Builder().url(BuildConfig.BASE_URL + "Provider/Arrival/Orders")
+        Request request = new Request.Builder().url(BuildConfig.CORE_API_BASE_URL + "Provider/Arrival/Orders")
                 .header("Authorization", token).get().build();
         HTTP.newCall(request).enqueue(new Callback() {
             @Override public void onFailure(Call call, IOException e) {
@@ -245,7 +245,7 @@ public final class ArrivalGeofenceManager {
             body.put("capturedUtc", utc.format(new Date(location.getTime())));
             body.put("mock", Build.VERSION.SDK_INT >= 18 && location.isFromMockProvider());
             Request request = new Request.Builder()
-                    .url(BuildConfig.BASE_URL + "Provider/Arrival/" + java.net.URLEncoder.encode(orderId, "UTF-8") + "/Location")
+                    .url(BuildConfig.CORE_API_BASE_URL + "Provider/Arrival/" + java.net.URLEncoder.encode(orderId, "UTF-8") + "/Location")
                     .header("Authorization", auth)
                     .post(okhttp3.RequestBody.create(JSON, body.toString())).build();
             HTTP.newCall(request).enqueue(new Callback() {

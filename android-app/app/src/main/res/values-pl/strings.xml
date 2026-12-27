@@ -403,7 +403,7 @@
     <string name="rate_service_provider">Oceń dostawcę usług</string>
     <string name="skip">Pomiń</string>
 
-    <string name="step_x_of_y">Krok %d z %d</string>
+    <string name="step_x_of_y">Krok %1$d z %2$d</string>
 
     <string name="from">Z</string>
     <string name="to">Do</string>
@@ -475,4 +475,7 @@
         <string name="notification_channel_enquiries">ServiceApp — Zapytania</string>
         <string name="notification_channel_promotions">ServiceApp — Promocje</string>
         <string name="notification_channel_receptionist">ServiceApp — Recepcjonistka AI</string>
+    <string name="modify_service_area">Zmień obszar usług</string>
+    <string name="service_area_updated">Obszar usług został zaktualizowany: %1$s</string>
+    <string name="service_area_load_failed">Nie udało się pobrać obszarów usług. Spróbuj ponownie.</string>
 </resources>

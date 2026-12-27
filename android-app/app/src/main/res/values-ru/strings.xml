@@ -383,7 +383,7 @@
     <string name="rate_service_provider">Оцените поставщика услуг</string>
     <string name="skip">Пропускать</string>
 
-    <string name="step_x_of_y">Шаг %d из %d</string>
+    <string name="step_x_of_y">Шаг %1$d из %2$d</string>
 
     <string name="from">От</string>
     <string name="to">К</string>
@@ -396,4 +396,7 @@
 
     <string name="principal">Главный</string>
     <string name="quotes_tax_exclusive">Цены не включают НДС, налог с продаж или GST. Применимые налоги добавляются отдельно.</string>
+    <string name="modify_service_area">Изменить зону обслуживания</string>
+    <string name="service_area_updated">Зона обслуживания обновлена: %1$s</string>
+    <string name="service_area_load_failed">Не удалось загрузить зоны обслуживания. Повторите попытку.</string>
 </resources>

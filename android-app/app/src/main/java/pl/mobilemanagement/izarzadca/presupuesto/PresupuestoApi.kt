@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit
  * document country. CreatePaymentIntent resolves the same server-side price;
  * the app never calculates or submits an authoritative amount.
  *
- * Contract (base = BuildConfig.BASE_URL, i.e. ".../api/"):
+ * Contract (base = BuildConfig.CORE_API_BASE_URL, i.e. ".../api/"):
  *  POST Presupuesto/Prices -> {inicio, completo, countryCode}
  *  POST Presupuesto/CreatePaymentIntent -> {paymentIntentId, clientSecret,
  *    customerId, ephemeralKeySecret, publishableKey, amountMinor, currency}
@@ -305,7 +305,7 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     suspend fun downloadQuote(context: Context, id: String, documentType: String = "presupuesto"): java.io.File =
         withContext(Dispatchers.IO) {
-            val url = BuildConfig.BASE_URL.trimEnd('/') + "/Presupuesto/Download/" + id +
+            val url = BuildConfig.CORE_API_BASE_URL.trimEnd('/') + "/Presupuesto/Download/" + id +
                 "?documentType=" + java.net.URLEncoder.encode(documentType, "UTF-8")
             val builder = Request.Builder().url(url).get()
                 .header("Accept", "application/pdf")
@@ -342,7 +342,7 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     }
 
     private fun getJson(context: Context, path: String): JsonObject {
-        val base = BuildConfig.BASE_URL.trimEnd('/') + "/"
+        val base = BuildConfig.CORE_API_BASE_URL.trimEnd('/') + "/"
         val builder = Request.Builder().url(base + path).get()
             .header("Accept", "application/json")
             .header("Api-Key", APP_API_KEY)
@@ -384,7 +384,7 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     }
 
     private fun post(context: Context, path: String, body: Map<String, Any?>): JsonObject {
-        val base = BuildConfig.BASE_URL.trimEnd('/') + "/"
+        val base = BuildConfig.CORE_API_BASE_URL.trimEnd('/') + "/"
         val builder = Request.Builder()
             .url(base + path)
             .post(gson.toJson(body).toRequestBody(jsonMediaType))

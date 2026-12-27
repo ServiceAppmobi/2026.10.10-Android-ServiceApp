@@ -383,7 +383,7 @@
     <string name="rate_service_provider">Tarifa proveedor de servicios</string>
     <string name="skip">Saltar</string>
 
-    <string name="step_x_of_y">Paso %d de %d</string>
+    <string name="step_x_of_y">Paso %1$d de %2$d</string>
 
     <string name="from">De</string>
     <string name="to">A</string>
@@ -411,4 +411,7 @@
         <string name="notification_channel_promotions">ServiceApp — Promociones</string>
         <string name="notification_channel_receptionist">ServiceApp — Recepcionista IA</string>
     <string name="quotes_tax_exclusive">Los precios no incluyen IVA ni impuestos sobre ventas o GST. Los impuestos aplicables se añaden por separado.</string>
+    <string name="modify_service_area">Modificar área de servicio</string>
+    <string name="service_area_updated">Área de servicio actualizada: %1$s</string>
+    <string name="service_area_load_failed">No se pudieron cargar las áreas de servicio. Inténtalo de nuevo.</string>
 </resources>

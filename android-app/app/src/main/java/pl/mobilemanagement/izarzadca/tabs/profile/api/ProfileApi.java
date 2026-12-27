@@ -1,8 +1,12 @@
 package pl.mobilemanagement.izarzadca.tabs.profile.api;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+
+import java.util.List;
 
 import pl.mobilemanagement.izarzadca.common.user.profile.OrderAcceptCost;
+import pl.mobilemanagement.izarzadca.common.model.api.DistanceArea;
 import pl.mobilemanagement.izarzadca.tabs.profile.creditcard.create.model.StripeSetupIntentModel;
 import pl.mobilemanagement.izarzadca.tabs.profile.edit.model.UpdateProviderApiModel;
 import pl.mobilemanagement.izarzadca.tabs.profile.edit.model.UpdateUserApiModel;
@@ -51,6 +55,12 @@ public interface ProfileApi {
 
     @GET("Account/contact/serviceEnabled")
     Observable<OrderAcceptCost> getOrderAcceptCost();
+
+    @GET("Dictionaries/GetDistanceArea")
+    Observable<List<DistanceArea>> getDistanceArea();
+
+    @PUT("Account/service-area")
+    Observable<Void> updateServiceArea(@Body JsonObject request);
 
     @DELETE("account/deleteContact")
     Observable<Void> deleteAccount();

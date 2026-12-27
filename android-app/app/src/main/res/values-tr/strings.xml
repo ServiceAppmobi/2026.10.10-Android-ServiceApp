@@ -384,7 +384,7 @@
     <string name="rate_service_provider">Fiyat servis sağlayıcısı</string>
     <string name="skip">Atlamak</string>
 
-    <string name="step_x_of_y">Adım %d/%d</string>
+    <string name="step_x_of_y">Adım %1$d/%2$d</string>
 
     <string name="from">İtibaren</string>
     <string name="to">İle</string>
@@ -397,4 +397,7 @@
 
     <string name="principal">Müdür</string>
     <string name="quotes_tax_exclusive">Paket fiyatlarına KDV, satış vergisi veya GST dahil değildir. Uygulanan vergiler ayrıca eklenir.</string>
+    <string name="modify_service_area">Hizmet alanını değiştir</string>
+    <string name="service_area_updated">Hizmet alanı güncellendi: %1$s</string>
+    <string name="service_area_load_failed">Hizmet alanları yüklenemedi. Lütfen tekrar deneyin.</string>
 </resources>

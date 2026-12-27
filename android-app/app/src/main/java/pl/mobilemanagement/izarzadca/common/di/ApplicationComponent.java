@@ -130,6 +130,7 @@ public interface ApplicationComponent {
 
     void inject(PromotionPixActivity promotionPixActivity);
 
+
     void inject(MyOrdersTabFragment myOrdersTabFragment);
 
     void inject(Messages messages);
