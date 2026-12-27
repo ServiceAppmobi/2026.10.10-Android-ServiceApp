@@ -400,4 +400,8 @@
     <string name="modify_service_area">Hizmet alanını değiştir</string>
     <string name="service_area_updated">Hizmet alanı güncellendi: %1$s</string>
     <string name="service_area_load_failed">Hizmet alanları yüklenemedi. Lütfen tekrar deneyin.</string>
+    <string name="voting_title">Oylamalar</string>
+    <string name="guests_title">QR Misafirler + Paketler</string>
+    <string name="facility_pool">Havuz</string>
+    <string name="facility_gym">Spor Salonu</string>
 </resources>
