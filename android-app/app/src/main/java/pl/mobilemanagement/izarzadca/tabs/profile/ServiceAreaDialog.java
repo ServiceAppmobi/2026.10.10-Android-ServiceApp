@@ -13,7 +13,6 @@ import java.util.List;
 import pl.mobilemanagement.izarzadca.App;
 import pl.mobilemanagement.izarzadca.R;
 import pl.mobilemanagement.izarzadca.common.model.api.DistanceArea;
-import pl.mobilemanagement.izarzadca.common.model.api.SimpleServiceModel;
 import pl.mobilemanagement.izarzadca.common.user.profile.UserProfile;
 import pl.mobilemanagement.izarzadca.common.user.profile.UserService;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.service.model.ServiceModel;
@@ -111,7 +110,7 @@ public final class ServiceAreaDialog {
                 .setPositiveButton(R.string.save, (dialog, which) -> {
                     DistanceArea chosen = options.get(selectedIndex[0]);
                     if (chosen.id == data.user.companyBusinessAreaId) return;
-                    updateServiceArea(activity, profileApi, userService, data.user, chosen, onUpdated);
+                    updateServiceArea(activity, profileApi, userService, chosen, onUpdated);
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
@@ -121,7 +120,6 @@ public final class ServiceAreaDialog {
             Activity activity,
             ProfileApi profileApi,
             UserService userService,
-            UserProfile user,
             DistanceArea chosen,
             Runnable onUpdated
     ) {
