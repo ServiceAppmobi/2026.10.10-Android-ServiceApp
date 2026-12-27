@@ -478,4 +478,12 @@
     <string name="modify_service_area">Zmień obszar usług</string>
     <string name="service_area_updated">Obszar usług został zaktualizowany: %1$s</string>
     <string name="service_area_load_failed">Nie udało się pobrać obszarów usług. Spróbuj ponownie.</string>
+<string name="facility_ev_charger">Ładowarka EV</string>
+<string name="facility_spa_sauna">Spa i sauna</string>
+<string name="facility_courts_fields">Boiska i korty</string>
+<string name="facility_guest_parking">Parking dla gości</string>
+<string name="facility_community_hall">Sala wspólna</string>
+<string name="facility_grill_garden">Grill i ogród</string>
+<string name="facility_coworking">Coworking</string>
+<string name="facility_work_room">Pokój do pracy</string>
 </resources>
