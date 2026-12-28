@@ -51,6 +51,7 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
     private val timerHandler = Handler(Looper.getMainLooper())
     private var elapsedSeconds = 0
     private var isPaused = false
+    private var isCallEnded = false
     private var isTakenOver = false
     private var isMuted = false
     private val transcriptLines = mutableListOf<ReceptionistApi.TranscriptLine>()
@@ -127,6 +128,7 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
             }
         }
         val endBtn = makeControlButton(ReceptionistStrings.endCall, "#1D4ED8") {
+            isCallEnded = true
             voiceClient.stop()
             statusLabel.text = "Call ended"
             isPaused = true
@@ -151,12 +153,14 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
     }
 
     override fun onSupportNavigateUp(): Boolean {
+        isCallEnded = true
         voiceClient.stop()
         finish()
         return true
     }
 
     override fun onDestroy() {
+        isCallEnded = true
         super.onDestroy()
         voiceClient.stop()
         timerHandler.removeCallbacks(timerTick)
@@ -165,6 +169,7 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
 
     private fun wireVoiceCallbacks() {
         voiceClient.onStateChanged = { state, error ->
+            if (isCallEnded) return@onStateChanged
             when (state) {
                 GeminiLiveVoiceClient.State.CONNECTING -> {
                     if (!isPaused) statusLabel.text = ReceptionistStrings.connecting
@@ -181,9 +186,10 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
             }
         }
         voiceClient.onSpeakingChanged = { isAI ->
-            if (!isPaused) statusLabel.text = if (isTakenOver) "You are talking" else if (isAI) ReceptionistStrings.aiSpeaking else ReceptionistStrings.listening
+            if (!isCallEnded && !isPaused) statusLabel.text = if (isTakenOver) "You are talking" else if (isAI) ReceptionistStrings.aiSpeaking else ReceptionistStrings.listening
         }
         voiceClient.onTranscript = { isAI, text ->
+            if (isCallEnded) return@onTranscript
             transcriptLines.add(
                 ReceptionistApi.TranscriptLine(
                     speaker = if (isAI) "ai" else "customer",
