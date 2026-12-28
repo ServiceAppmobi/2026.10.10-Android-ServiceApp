@@ -261,7 +261,7 @@ class GeminiLiveVoiceClient {
             try {
                 audioTrack?.pause()
                 audioTrack?.flush()
-                audioTrack?.play()
+                if (!paused.get()) audioTrack?.play()
             } catch (_: Exception) {}
             mainHandler.post { onSpeakingChanged?.invoke(false) }
         }
