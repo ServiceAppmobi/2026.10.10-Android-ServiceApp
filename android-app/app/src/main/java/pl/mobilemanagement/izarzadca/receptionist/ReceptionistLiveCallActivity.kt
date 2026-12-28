@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -38,7 +40,21 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
     private lateinit var transcriptContainer: LinearLayout
     private lateinit var transcriptScroll: ScrollView
     private lateinit var muteBtn: Button
+    private lateinit var pauseBtn: Button
+    private lateinit var takeoverBtn: Button
+    private lateinit var timerLabel: TextView
+    private val timerHandler = Handler(Looper.getMainLooper())
+    private var elapsedSeconds = 0
+    private var isPaused = false
+    private var isTakenOver = false
     private var isMuted = false
+    private val timerTick = object : Runnable {
+        override fun run() {
+            if (!isPaused) elapsedSeconds++
+            timerLabel.text = String.format(java.util.Locale.getDefault(), "%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60)
+            timerHandler.postDelayed(this, 1000L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +77,15 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
             setPadding(0, dp(12), 0, dp(16))
         }
         root.addView(statusLabel)
+        timerLabel = TextView(this).apply {
+            text = "00:00"
+            textSize = 28f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(12))
+        }
+        root.addView(timerLabel)
 
         transcriptScroll = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
@@ -81,16 +106,41 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
             voiceClient.setMuted(isMuted)
             muteBtn.text = if (isMuted) ReceptionistStrings.unmute else ReceptionistStrings.mute
         }
+        pauseBtn = makeControlButton("Pause", "#334155") {
+            isPaused = !isPaused
+            voiceClient.setPaused(isPaused)
+            pauseBtn.text = if (isPaused) "Resume" else "Pause"
+            statusLabel.text = if (isPaused) "Paused" else if (isTakenOver) "You are talking" else "Connected"
+        }
+        takeoverBtn = makeControlButton("Take over", "#4C1D95") {
+            if (!isTakenOver) {
+                isTakenOver = true
+                takeoverBtn.text = "You are talking"
+                statusLabel.text = "You are talking"
+                appendBubble(false, "I am taking over the call.")
+            }
+        }
         val endBtn = makeControlButton(ReceptionistStrings.endCall, "#1D4ED8") {
             voiceClient.stop()
-            finish()
+            statusLabel.text = "Call ended"
+            isPaused = true
+            pauseBtn.isEnabled = false
+            takeoverBtn.isEnabled = false
+            muteBtn.isEnabled = false
+            timerHandler.removeCallbacks(timerTick)
+            endBtnVisibilityAfterEnd()
         }
         controls.addView(muteBtn, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginEnd = dp(8) })
+        controls.addView(pauseBtn, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginEnd = dp(8) })
         controls.addView(endBtn, LinearLayout.LayoutParams(0, dp(50), 1f))
         root.addView(controls)
+        val takeoverRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        takeoverRow.addView(takeoverBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+        root.addView(takeoverRow)
 
         setContentView(root)
         wireVoiceCallbacks()
+        timerHandler.postDelayed(timerTick, 1000L)
         ensureMicPermissionAndStart()
     }
 
@@ -103,6 +153,7 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         voiceClient.stop()
+        timerHandler.removeCallbacks(timerTick)
         scope.cancel()
     }
 
@@ -110,7 +161,7 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
         voiceClient.onStateChanged = { state, error ->
             when (state) {
                 GeminiLiveVoiceClient.State.CONNECTING -> statusLabel.text = ReceptionistStrings.connecting
-                GeminiLiveVoiceClient.State.CONNECTED -> statusLabel.text = ReceptionistStrings.connected
+                GeminiLiveVoiceClient.State.CONNECTED -> statusLabel.text = if (isTakenOver) "You are talking" else ReceptionistStrings.connected
                 GeminiLiveVoiceClient.State.ERROR -> {
                     statusLabel.text = ReceptionistStrings.connectionError + (error ?: "check network / server availability")
                 }
@@ -118,7 +169,7 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
             }
         }
         voiceClient.onSpeakingChanged = { isAI ->
-            statusLabel.text = if (isAI) ReceptionistStrings.aiSpeaking else ReceptionistStrings.listening
+            if (!isPaused) statusLabel.text = if (isTakenOver) "You are talking" else if (isAI) ReceptionistStrings.aiSpeaking else ReceptionistStrings.listening
         }
         voiceClient.onTranscript = { isAI, text ->
             appendBubble(isAI, text)
@@ -155,6 +206,10 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
                 statusLabel.text = ReceptionistStrings.serverConnectionFailed + e.message
             }
         }
+    }
+
+    private fun endBtnVisibilityAfterEnd() {
+        Toast.makeText(this, "Call ended. Transcript remains available on this screen.", Toast.LENGTH_LONG).show()
     }
 
     private fun appendBubble(isAI: Boolean, text: String) {
