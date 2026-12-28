@@ -390,6 +390,7 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
             .post(gson.toJson(body).toRequestBody(jsonMediaType))
             .header("Accept", "application/json")
             .header("Api-Key", APP_API_KEY)
+            .header("Api-Key", APP_API_KEY)
         loginToken(context)?.let { builder.header("Authorization", "Bearer $it") }
         httpClient.newCall(builder.build()).execute().use { response ->
             val text = response.body?.string().orEmpty()
