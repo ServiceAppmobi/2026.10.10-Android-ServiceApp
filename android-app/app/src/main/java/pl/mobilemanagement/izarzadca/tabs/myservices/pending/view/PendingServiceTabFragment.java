@@ -33,7 +33,6 @@ import pl.mobilemanagement.izarzadca.App;
 import pl.mobilemanagement.izarzadca.R;
 import pl.mobilemanagement.izarzadca.common.model.api.BeginPaymentRequest;
 import pl.mobilemanagement.izarzadca.common.model.api.OrderId;
-import pl.mobilemanagement.izarzadca.common.user.profile.OrderAcceptCost;
 import pl.mobilemanagement.izarzadca.databinding.RecyclerViewFrameBinding;
 import pl.mobilemanagement.izarzadca.tabs.myservices.ServiceDetailsClickListener;
 import pl.mobilemanagement.izarzadca.tabs.myservices.common.ServiceFragment;
@@ -47,7 +46,6 @@ import pl.mobilemanagement.izarzadca.tabs.myservices.pending.model.StripePayment
 import pl.mobilemanagement.izarzadca.tabs.myservices.pending.model.StripePaymentInformationModel;
 import pl.mobilemanagement.izarzadca.tabs.myservices.pending.model.StripePaymentMethodsModel;
 import pl.mobilemanagement.izarzadca.tabs.myservices.pending.model.StripePaymentModel;
-import pl.mobilemanagement.izarzadca.tabs.profile.api.ProfileApi;
 import pl.mobilemanagement.izarzadca.tools.EarthlyLoadingDialog;
 import pl.mobilemanagement.izarzadca.tools.LCE;
 import pl.mobilemanagement.izarzadca.tools.Recycler;
@@ -79,8 +77,6 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
 
     public Subscription acceptSubscription;
 
-    public Subscription userSubscription;
-
     public Subscription checkoutSubscription;
 
     private Subscription verifyAcceptanceSubscriber;
@@ -91,9 +87,6 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
 
     @Inject
     ProviderOrdersApi providerOrdersApi;
-
-    @Inject
-    ProfileApi profileApi;
 
     public Observable<List<PendingServiceOrder>> pendingServicesObservable = Observable.defer(this::createPendingServiceObservable).share();
 
@@ -197,7 +190,6 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
         Rx.safeUnsubscribe(
                 loadListSubscriber,
                 acceptSubscription,
-                userSubscription,
                 checkoutSubscription,
                 rejectSubscription,
                 addUserToStripeSubscriber,
@@ -279,10 +271,8 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
         binding.btnModifyServiceArea.setVisibility(View.VISIBLE);
         binding.listRecyclerView.setVisibility(View.GONE);
 
-        userSubscription = profileApi.getOrderAcceptCost()
-                .compose(Rx.applySchedulers())
-                .subscribe(this::showPromoteMyServiceButton,
-                        throwable -> Timber.e(throwable.toString()));
+        // Promotion visibility depends on the empty Awaiting list, not acceptance pricing.
+        showPromoteMyServiceButton();
     }
 
     @Override
@@ -295,11 +285,15 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
         binding.promoteMyServiceEnquiryButton.setVisibility(View.GONE);
     }
 
-    private void showPromoteMyServiceButton(OrderAcceptCost orderAcceptCost) {
-        if (showingEmptyState && orderAcceptCost != null && orderAcceptCost.value) {
+    private void showPromoteMyServiceButton() {
+        if (binding == null) return;
+        if (showingEmptyState) {
             binding.promoteMyServiceEnquiryButton.setVisibility(View.VISIBLE);
-            binding.promoteMyServiceEnquiryButton.setOnClickListener(v -> PromoteServiceActivity.start(requireContext()));
-        } else binding.promoteMyServiceEnquiryButton.setVisibility(View.GONE);
+            binding.promoteMyServiceEnquiryButton.setOnClickListener(v ->
+                    PromoteServiceActivity.start(requireContext()));
+        } else {
+            binding.promoteMyServiceEnquiryButton.setVisibility(View.GONE);
+        }
     }
 
     @Override
