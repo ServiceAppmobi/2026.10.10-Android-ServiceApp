@@ -166,12 +166,18 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
     private fun wireVoiceCallbacks() {
         voiceClient.onStateChanged = { state, error ->
             when (state) {
-                GeminiLiveVoiceClient.State.CONNECTING -> statusLabel.text = ReceptionistStrings.connecting
-                GeminiLiveVoiceClient.State.CONNECTED -> statusLabel.text = if (isTakenOver) "You are talking" else ReceptionistStrings.connected
+                GeminiLiveVoiceClient.State.CONNECTING -> {
+                    if (!isPaused) statusLabel.text = ReceptionistStrings.connecting
+                }
+                GeminiLiveVoiceClient.State.CONNECTED -> {
+                    if (!isPaused) statusLabel.text = if (isTakenOver) "You are talking" else ReceptionistStrings.connected
+                }
                 GeminiLiveVoiceClient.State.ERROR -> {
                     statusLabel.text = ReceptionistStrings.connectionError + (error ?: "check network / server availability")
                 }
-                GeminiLiveVoiceClient.State.DISCONNECTED -> statusLabel.text = ReceptionistStrings.disconnected
+                GeminiLiveVoiceClient.State.DISCONNECTED -> {
+                    if (!isPaused) statusLabel.text = ReceptionistStrings.disconnected
+                }
             }
         }
         voiceClient.onSpeakingChanged = { isAI ->
