@@ -169,8 +169,7 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
 
     private fun wireVoiceCallbacks() {
         voiceClient.onStateChanged = { state, error ->
-            if (isCallEnded) return@onStateChanged
-            when (state) {
+            if (!isCallEnded) when (state) {
                 GeminiLiveVoiceClient.State.CONNECTING -> {
                     if (!isPaused) statusLabel.text = ReceptionistStrings.connecting
                 }
@@ -189,15 +188,16 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
             if (!isCallEnded && !isPaused) statusLabel.text = if (isTakenOver) "You are talking" else if (isAI) ReceptionistStrings.aiSpeaking else ReceptionistStrings.listening
         }
         voiceClient.onTranscript = { isAI, text ->
-            if (isCallEnded) return@onTranscript
-            transcriptLines.add(
-                ReceptionistApi.TranscriptLine(
-                    speaker = if (isAI) "ai" else "customer",
-                    role = if (isAI) "assistant" else "user",
-                    text = text
+            if (!isCallEnded) {
+                transcriptLines.add(
+                    ReceptionistApi.TranscriptLine(
+                        speaker = if (isAI) "ai" else "customer",
+                        role = if (isAI) "assistant" else "user",
+                        text = text
+                    )
                 )
-            )
-            appendBubble(isAI, text)
+                appendBubble(isAI, text)
+            }
         }
     }
 
