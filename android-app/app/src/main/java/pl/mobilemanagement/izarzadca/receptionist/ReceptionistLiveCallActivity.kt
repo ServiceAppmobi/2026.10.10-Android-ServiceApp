@@ -14,6 +14,11 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.content.Intent
+import com.google.gson.Gson
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -48,6 +53,7 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
     private var isPaused = false
     private var isTakenOver = false
     private var isMuted = false
+    private val transcriptLines = mutableListOf<ReceptionistApi.TranscriptLine>()
     private val timerTick = object : Runnable {
         override fun run() {
             if (!isPaused) elapsedSeconds++
@@ -128,7 +134,7 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
             takeoverBtn.isEnabled = false
             muteBtn.isEnabled = false
             timerHandler.removeCallbacks(timerTick)
-            endBtnVisibilityAfterEnd()
+            openLocalCallSummary()
         }
         controls.addView(muteBtn, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginEnd = dp(8) })
         controls.addView(pauseBtn, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginEnd = dp(8) })
@@ -172,6 +178,13 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
             if (!isPaused) statusLabel.text = if (isTakenOver) "You are talking" else if (isAI) ReceptionistStrings.aiSpeaking else ReceptionistStrings.listening
         }
         voiceClient.onTranscript = { isAI, text ->
+            transcriptLines.add(
+                ReceptionistApi.TranscriptLine(
+                    speaker = if (isAI) "ai" else "customer",
+                    role = if (isAI) "assistant" else "user",
+                    text = text
+                )
+            )
             appendBubble(isAI, text)
         }
     }
@@ -208,8 +221,24 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
         }
     }
 
-    private fun endBtnVisibilityAfterEnd() {
-        Toast.makeText(this, "Call ended. Transcript remains available on this screen.", Toast.LENGTH_LONG).show()
+    private fun openLocalCallSummary() {
+        val now = Date()
+        val record = ReceptionistApi.CallRecord(
+            id = "local-live-" + System.currentTimeMillis(),
+            name = "Live session",
+            service = "AI Receptionist",
+            time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now),
+            dateLabel = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(now),
+            status = "answered",
+            duration = String.format(Locale.getDefault(), "%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60),
+            summary = "Local live-session transcript. This record has not been saved to the server.",
+            transcript = transcriptLines.toList()
+        )
+        startActivity(
+            Intent(this, ReceptionistCallSummaryActivity::class.java)
+                .putExtra(ReceptionistCallSummaryActivity.EXTRA_CALL_JSON, Gson().toJson(record))
+        )
+        finish()
     }
 
     private fun appendBubble(isAI: Boolean, text: String) {
