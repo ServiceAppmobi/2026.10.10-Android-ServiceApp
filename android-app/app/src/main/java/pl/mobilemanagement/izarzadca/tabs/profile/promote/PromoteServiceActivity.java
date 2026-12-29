@@ -591,6 +591,118 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 && !services.isEmpty());
     }
 
+    private void updateWizardStep() {
+        binding.step1Container.setVisibility(currentStep == 1 ? View.VISIBLE : View.GONE);
+        binding.step2Container.setVisibility(currentStep == 2 ? View.VISIBLE : View.GONE);
+        binding.step3Container.setVisibility(currentStep == 3 ? View.VISIBLE : View.GONE);
+        binding.step4Container.setVisibility(currentStep == 4 ? View.VISIBLE : View.GONE);
+        binding.stepCaption.setText("Krok " + currentStep + " z 4");
+        binding.stepProgress.setProgress(currentStep * 25);
+        String title;
+        switch (currentStep) {
+            case 1: title = getString(R.string.choose_service_type); break;
+            case 2: title = getString(R.string.potential_customers_text); break;
+            case 3: title = getString(R.string.send_to_users_text); break;
+            default: title = getString(R.string.payment_message_title_ok); break;
+        }
+        binding.stepTitle.setText(title);
+        if (getSupportActionBar() != null) getSupportActionBar().setTitle(getString(R.string.menu_promote_my_services));
+        binding.priceFooter.setVisibility(currentStep >= 3 ? View.VISIBLE : View.GONE);
+        updateWizardButtons();
+        updatePayButton();
+        if (currentStep == 4) updatePaymentSummary();
+    }
+
+    private void updateWizardButtons() {
+        if (binding == null) return;
+        binding.backButton.setVisibility(currentStep > 1 ? View.VISIBLE : View.GONE);
+        binding.nextButton.setVisibility(currentStep < 4 ? View.VISIBLE : View.GONE);
+        binding.payNowButton.setVisibility(currentStep == 4 ? View.VISIBLE : View.GONE);
+        boolean canAdvance;
+        if (currentStep == 1) {
+            canAdvance = !services.isEmpty();
+        } else if (currentStep == 2) {
+            canAdvance = profile != null && audienceCount >= effectiveMinimumRecipients();
+        } else if (currentStep == 3) {
+            canAdvance = quoteValid;
+        } else {
+            canAdvance = false;
+        }
+        binding.nextButton.setEnabled(canAdvance);
+        binding.nextButton.setAlpha(canAdvance ? 1f : 0.5f);
+    }
+
+    private void goToNextStep() {
+        if (currentStep == 1) {
+            if (services.isEmpty()) {
+                showMessage(getString(R.string.choose_service_type));
+                return;
+            }
+            currentStep = 2;
+        } else if (currentStep == 2) {
+            if (audienceCount < effectiveMinimumRecipients()) {
+                showMessage(getString(R.string.promotion_error_generic));
+                return;
+            }
+            currentStep = 3;
+            refreshQuote();
+        } else if (currentStep == 3) {
+            if (!quoteValid) {
+                showMessage(getString(R.string.promotion_error_generic));
+                return;
+            }
+            currentStep = 4;
+            updatePaymentSummary();
+        }
+        updateWizardStep();
+    }
+
+    private void goToPreviousStep() {
+        if (currentStep <= 1) {
+            finish();
+            return;
+        }
+        currentStep--;
+        updateWizardStep();
+    }
+
+    private void updatePaymentSummary() {
+        if (binding == null) return;
+        String serviceName = binding.serviceTypeSpinner.getText() == null
+                ? "" : binding.serviceTypeSpinner.getText().toString();
+        String areaName = binding.companyAreaSpinner.getText() == null
+                ? "" : binding.companyAreaSpinner.getText().toString();
+        String summary = getString(R.string.summary_order) + ": " + serviceName
+                + "\\n" + getString(R.string.registration_company_data_range) + ": " + areaName
+                + "\\n" + getString(R.string.potential_customers_text) + ": " + audienceCount
+                + "\\n" + getString(R.string.send_to_users_text) + ": " + selectedRecipients;
+        binding.paymentSummaryText.setText(summary);
+    }
+
+    private void updatePromotionMap() {
+        if (binding == null) return;
+        boolean hasCoordinates = profile != null
+                && (Math.abs(profile.latitude) > 0.000001 || Math.abs(profile.longitude) > 0.000001);
+        binding.promotionMap.setVisibility(hasCoordinates ? View.VISIBLE : View.GONE);
+        binding.mapUnavailableText.setVisibility(hasCoordinates ? View.GONE : View.VISIBLE);
+        if (!hasCoordinates || promotionMap == null) return;
+
+        LatLng center = new LatLng(profile.latitude, profile.longitude);
+        promotionMap.clear();
+        promotionMap.getUiSettings().setZoomControlsEnabled(true);
+        promotionMap.addMarker(new MarkerOptions().position(center)
+                .title(getString(R.string.registration_company_data_range)));
+        promotionMap.addCircle(new CircleOptions()
+                .center(center)
+                .radius(savedServiceRadiusKm * 1000.0)
+                .strokeColor(Color.rgb(22, 65, 148))
+                .strokeWidth(2.5f)
+                .fillColor(Color.argb(38, 22, 65, 148)));
+        double zoom = 12.0 - (Math.log(Math.max(1.0, savedServiceRadiusKm)) / Math.log(2.0));
+        float cameraZoom = (float) Math.max(1.0, Math.min(15.0, zoom));
+        promotionMap.moveCamera(CameraUpdateFactory.newLatLngZoom(center, cameraZoom));
+    }
+
     private String formatAmount(long minor, String currency) {
         try {
             NumberFormat format = NumberFormat.getCurrencyInstance();
