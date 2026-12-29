@@ -285,8 +285,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         }
         if (effectiveMinimumRecipients() > 10) {
             binding.minRecipientsInfo.setVisibility(View.VISIBLE);
-            binding.minRecipientsInfo.setText("Minimum " + effectiveMinimumRecipients()
-                    + " recipients are required by the server's payment minimum.");
+            binding.minRecipientsInfo.setText(getString(R.string.promotion_min_recipients_info, effectiveMinimumRecipients()));
         } else {
             binding.minRecipientsInfo.setVisibility(View.GONE);
         }
@@ -365,7 +364,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     } else if (quoteTotalMinor > 0) {
                         binding.totalPriceText.setText(formatAmount(quoteTotalMinor, quoteCurrency));
                     } else {
-                        binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+                        binding.totalPriceText.setText(getString(R.string.promotion_quote_pending));
                     }
                     updatePayButton();
                     updateWizardButtons();
@@ -377,7 +376,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                             && audienceCount >= minimum
                             && selectedRecipients >= minimum
                             && selectedRecipients <= audienceCount;
-                    binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+                    binding.totalPriceText.setText(getString(R.string.promotion_quote_pending));
                     updatePayButton();
                     updateWizardButtons();
                     updatePaymentSummary();
@@ -510,8 +509,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     if (paid || "sent".equalsIgnoreCase(status)) {
                         int sent = intValue(result, "notificationsSent", "0");
                         showMessage(sent > 0
-                                ? "Płatność potwierdzona. Promocja wysłana do " + sent + " odbiorców."
-                                : "Płatność potwierdzona. Promocja została przekazana do wysyłki.");
+                                ? getString(R.string.promotion_payment_sent, sent)
+                                : getString(R.string.promotion_payment_dispatched));
                         clearPendingPayment();
                         finish();
                     } else if (attempt < 5) {
