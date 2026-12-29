@@ -36,6 +36,7 @@ class GeminiLiveVoiceClient {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val running = AtomicBoolean(false)
     private val muted = AtomicBoolean(false)
+    private val paused = AtomicBoolean(false)
 
     private val wsClient = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
@@ -52,10 +53,24 @@ class GeminiLiveVoiceClient {
         muted.set(isMuted)
     }
 
+    /** Pause microphone transmission and local AI playback without ending the live session. */
+    fun setPaused(isPaused: Boolean) {
+        paused.set(isPaused)
+        try {
+            if (isPaused) {
+                audioTrack?.pause()
+                audioTrack?.flush()
+            } else if (running.get()) {
+                audioTrack?.play()
+            }
+        } catch (_: Exception) { }
+    }
+
     @SuppressLint("MissingPermission")
     fun start(token: ReceptionistApi.LiveTokenResponse) {
         stop()
         running.set(true)
+        paused.set(false)
         notifyState(State.CONNECTING, null)
 
         try {
@@ -93,6 +108,7 @@ class GeminiLiveVoiceClient {
 
     fun stop() {
         running.set(false)
+        paused.set(false)
         try { webSocket?.close(1000, "ended") } catch (_: Exception) {}
         webSocket = null
 
@@ -171,7 +187,7 @@ class GeminiLiveVoiceClient {
             val buf = ByteArray(3200) // ~100ms at 16kHz 16-bit mono
             while (running.get() && !Thread.currentThread().isInterrupted) {
                 val read = rec.read(buf, 0, buf.size)
-                if (read > 0 && !muted.get()) {
+                if (read > 0 && !muted.get() && !paused.get()) {
                     val b64 = Base64.encodeToString(buf, 0, read, Base64.NO_WRAP)
                     val msg = JSONObject().put(
                         "realtimeInput",
@@ -246,7 +262,7 @@ class GeminiLiveVoiceClient {
             try {
                 audioTrack?.pause()
                 audioTrack?.flush()
-                audioTrack?.play()
+                if (!paused.get()) audioTrack?.play()
             } catch (_: Exception) {}
             mainHandler.post { onSpeakingChanged?.invoke(false) }
         }
@@ -267,7 +283,7 @@ class GeminiLiveVoiceClient {
                 if (b64.isNotEmpty()) {
                     val pcm24k = Base64.decode(b64, Base64.DEFAULT)
                     mainHandler.post { onSpeakingChanged?.invoke(true) }
-                    audioTrack?.write(pcm24k, 0, pcm24k.size)
+                    if (!paused.get()) audioTrack?.write(pcm24k, 0, pcm24k.size)
                 }
             }
         }

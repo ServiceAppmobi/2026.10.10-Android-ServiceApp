@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -22,8 +24,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Real-time Live Voice Test screen on Android connecting the microphone to Gemini 4 Live
- * via the Elastic Beanstalk ephemeral token endpoint.
+ * Real-time Live Voice Test screen on Android connecting the microphone to Gemini Live
+ * through the shared .NET 10 mobile API ephemeral-token endpoint.
  */
 class ReceptionistLiveCallActivity : AppCompatActivity() {
 
@@ -38,7 +40,21 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
     private lateinit var transcriptContainer: LinearLayout
     private lateinit var transcriptScroll: ScrollView
     private lateinit var muteBtn: Button
+    private lateinit var pauseBtn: Button
+    private lateinit var timerLabel: TextView
+    private val timerHandler = Handler(Looper.getMainLooper())
+    private var elapsedSeconds = 0
+    private var isPaused = false
+    private var isCallEnded = false
+    private var isConnected = false
     private var isMuted = false
+    private val timerTick = object : Runnable {
+        override fun run() {
+            if (isConnected && !isPaused) elapsedSeconds++
+            timerLabel.text = String.format(java.util.Locale.getDefault(), "%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60)
+            timerHandler.postDelayed(this, 1000L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +77,15 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
             setPadding(0, dp(12), 0, dp(16))
         }
         root.addView(statusLabel)
+        timerLabel = TextView(this).apply {
+            text = "00:00"
+            textSize = 26f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(12))
+        }
+        root.addView(timerLabel)
 
         transcriptScroll = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
@@ -81,47 +106,76 @@ class ReceptionistLiveCallActivity : AppCompatActivity() {
             voiceClient.setMuted(isMuted)
             muteBtn.text = if (isMuted) ReceptionistStrings.unmute else ReceptionistStrings.mute
         }
+        pauseBtn = makeControlButton(ReceptionistStrings.pause, "#334155") {
+            isPaused = !isPaused
+            voiceClient.setPaused(isPaused)
+            pauseBtn.text = if (isPaused) ReceptionistStrings.resume else ReceptionistStrings.pause
+            statusLabel.text = if (isPaused) ReceptionistStrings.paused else ReceptionistStrings.connected
+        }.apply { isEnabled = false }
         val endBtn = makeControlButton(ReceptionistStrings.endCall, "#1D4ED8") {
+            isCallEnded = true
             voiceClient.stop()
+            timerHandler.removeCallbacks(timerTick)
             finish()
         }
         controls.addView(muteBtn, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginEnd = dp(8) })
+        controls.addView(pauseBtn, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginEnd = dp(8) })
         controls.addView(endBtn, LinearLayout.LayoutParams(0, dp(50), 1f))
         root.addView(controls)
 
         setContentView(root)
         wireVoiceCallbacks()
+        timerHandler.postDelayed(timerTick, 1000L)
         ensureMicPermissionAndStart()
     }
 
     override fun onSupportNavigateUp(): Boolean {
+        isCallEnded = true
         voiceClient.stop()
+        timerHandler.removeCallbacks(timerTick)
         finish()
         return true
     }
 
     override fun onDestroy() {
+        isCallEnded = true
         super.onDestroy()
         voiceClient.stop()
+        timerHandler.removeCallbacks(timerTick)
         scope.cancel()
     }
 
     private fun wireVoiceCallbacks() {
         voiceClient.onStateChanged = { state, error ->
-            when (state) {
-                GeminiLiveVoiceClient.State.CONNECTING -> statusLabel.text = ReceptionistStrings.connecting
-                GeminiLiveVoiceClient.State.CONNECTED -> statusLabel.text = ReceptionistStrings.connected
-                GeminiLiveVoiceClient.State.ERROR -> {
-                    statusLabel.text = ReceptionistStrings.connectionError + (error ?: "check network / server availability")
+            if (!isCallEnded) when (state) {
+                GeminiLiveVoiceClient.State.CONNECTING -> {
+                    isConnected = false
+                    if (!isPaused) statusLabel.text = ReceptionistStrings.connecting
                 }
-                GeminiLiveVoiceClient.State.DISCONNECTED -> statusLabel.text = ReceptionistStrings.disconnected
+                GeminiLiveVoiceClient.State.CONNECTED -> {
+                    isConnected = true
+                    pauseBtn.isEnabled = true
+                    if (!isPaused) statusLabel.text = ReceptionistStrings.connected
+                }
+                GeminiLiveVoiceClient.State.ERROR -> {
+                    isConnected = false
+                    pauseBtn.isEnabled = false
+                    if (!isPaused) statusLabel.text = ReceptionistStrings.connectionError + (error ?: "check network / server availability")
+                }
+                GeminiLiveVoiceClient.State.DISCONNECTED -> {
+                    isConnected = false
+                    pauseBtn.isEnabled = false
+                    if (!isPaused) statusLabel.text = ReceptionistStrings.disconnected
+                }
             }
         }
         voiceClient.onSpeakingChanged = { isAI ->
-            statusLabel.text = if (isAI) ReceptionistStrings.aiSpeaking else ReceptionistStrings.listening
+            if (!isCallEnded && !isPaused) {
+                statusLabel.text = if (isAI) ReceptionistStrings.aiSpeaking else ReceptionistStrings.listening
+            }
         }
         voiceClient.onTranscript = { isAI, text ->
-            appendBubble(isAI, text)
+            if (!isCallEnded) appendBubble(isAI, text)
         }
     }
 
