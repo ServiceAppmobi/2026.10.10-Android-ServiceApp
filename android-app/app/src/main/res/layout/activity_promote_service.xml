@@ -198,18 +198,34 @@
 
                 
 
-                <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
+                <TextView
+                    android:id="@+id/sendToUsersValue"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+                    android:gravity="center"
+                    android:text="10"
+                    android:textColor="#164194"
+                    android:textSize="30sp"
+                    android:textStyle="bold" />
 
-                    <pl.mobilemanagement.izarzadca.common.SpinnerTextView
-                        android:id="@+id/sendToUsersSpinner"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:hint="@string/send_to_users_text" />
-                </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
+                <SeekBar
+                    android:id="@+id/sendToUsersSlider"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:max="9990"
+                    android:progress="0"
+                    android:progressTint="#164194"
+                    android:thumbTint="#59C9F7" />
+
+                <TextView
+                    android:id="@+id/recipientRangeText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:textColor="#64748B"
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/minRecipientsInfo"
