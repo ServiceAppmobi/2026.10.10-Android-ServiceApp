@@ -1,6 +1,5 @@
 package pl.mobilemanagement.izarzadca.tabs.profile.promote;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
@@ -64,7 +63,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private double savedServiceRadiusKm = 10.0;
     private int audienceCount;
     private int minimumRecipients = 10;
-    private int maximumRecipients = 1000;
+    private int maximumRecipients = 10000;
     private int selectedRecipients;
     private long quoteTotalMinor;
     private long minimumTotalMinor;
@@ -76,7 +75,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private int currencyDecimals = 2;
     private boolean quoteValid;
     private String checkoutKey = UUID.randomUUID().toString();
-    private String campaignId;
+    private String promotionId;
+    private String paymentIntentId;
     private String paymentIntentClientSecret;
 
     @Override
@@ -177,7 +177,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 .subscribe(policy -> {
                     minimumRecipients = Math.max(10, intValue(policy, "minRecipients", "10"));
                     maximumRecipients = Math.max(minimumRecipients,
-                            intValue(policy, "maxRecipients", "1000"));
+                            intValue(policy, "maxRecipients", "10000"));
                     minimumTotalMinor = longValue(policy, "minimumTotalAmountMinor",
                             "minimumTotalAmountMinor", "minimumTotal", "0");
                     unitAmountMinor = longValue(policy, "unitAmountMinor", "unitAmountMinor",
@@ -313,10 +313,14 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void handleCheckout(JsonObject root) {
-        campaignId = stringValue(root, "campaignId", "id");
+        // The API returns two distinct IDs: promotionId is the campaign
+        // correlation ID; paymentIntentId/id is the Stripe PaymentIntent.
+        promotionId = stringValue(root, "promotionId");
+        paymentIntentId = stringValue(root, "paymentIntentId", "id");
         paymentIntentClientSecret = stringValue(root, "clientSecret", "paymentIntentClientSecret");
-        if (campaignId == null || campaignId.isEmpty()) {
-            updatePayButton();
+        if (promotionId == null || promotionId.isEmpty()
+                || paymentIntentId == null || paymentIntentId.isEmpty()) {
+            clearPendingPayment();
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
@@ -334,29 +338,10 @@ public class PromoteServiceActivity extends AppCompatActivity {
             return;
         }
 
-        // Brazil supports both one-time PIX and Stripe card checkout for
-        // promotion campaigns. Other currencies continue through Stripe.
-        if ("brl".equalsIgnoreCase(quoteCurrency)) {
-            showPixOrCardChoice(root);
-        } else {
-            presentCardPayment(root);
-        }
-    }
-
-    private void showPixOrCardChoice(JsonObject checkout) {
-        String amountText = quoteTotalMinor > 0 ? formatAmount(quoteTotalMinor, quoteCurrency) : "";
-        String message = amountText.isEmpty()
-                ? "Escolha como pagar a promoção."
-                : amountText + "\\nEscolha como pagar a promoção.";
-        new AlertDialog.Builder(this)
-                .setTitle("Pagamento da promoção")
-                .setMessage(message)
-                .setPositiveButton("PIX", (dialog, which) ->
-                        PromotionPixActivity.startForResult(this, campaignId))
-                .setNeutralButton("Cartão", (dialog, which) -> presentCardPayment(checkout))
-                .setNegativeButton("Cancelar", (dialog, which) -> cancelPromotionPayment())
-                .setOnCancelListener(dialog -> cancelPromotionPayment())
-                .show();
+        // The deployed .NET 10 API creates a Stripe PaymentIntent for promotion.
+        // It does not expose a PIX promotion endpoint, so use the supported
+        // PaymentSheet flow for every country/currency, including BRL.
+        presentCardPayment(root);
     }
 
     private void presentCardPayment(JsonObject json) {
@@ -387,84 +372,65 @@ public class PromoteServiceActivity extends AppCompatActivity {
         paymentSheet.presentWithPaymentIntent(paymentIntentClientSecret, config.build());
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != PromotionPixActivity.REQUEST_CODE) return;
-        if (resultCode == Activity.RESULT_OK) {
-            finish();
-        } else {
-            // PIX activity cancels its pending campaign on explicit cancellation.
-            campaignId = null;
-            paymentIntentClientSecret = null;
-            updatePayButton();
-        }
-    }
-
     private void onPaymentSheetResult(PaymentSheetResult result) {
         if (result instanceof PaymentSheetResult.Completed) {
             verifyPromotionPayment(0);
         } else if (result instanceof PaymentSheetResult.Failed) {
             showMessage(getString(R.string.promotion_error_generic));
-            cancelPromotionPayment();
+            clearPendingPayment();
         } else {
-            cancelPromotionPayment();
-            updatePayButton();
+            // The current server contract has no PaymentIntent-cancel route.
+            // A user cancellation is therefore local only; it must not call a
+            // guessed campaign-cancel endpoint or claim that Stripe was cancelled.
+            clearPendingPayment();
         }
     }
 
     private void verifyPromotionPayment(int attempt) {
-        if (campaignId == null || campaignId.isEmpty()) {
+        if (promotionId == null || promotionId.isEmpty()
+                || paymentIntentId == null || paymentIntentId.isEmpty()) {
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
-        verifySubscription = promotionApi.verifyPromotionCampaign(campaignId)
+        JsonObject request = new JsonObject();
+        request.addProperty("promotionId", promotionId);
+        request.addProperty("paymentIntentId", paymentIntentId);
+        verifySubscription = promotionApi.verifyPromotionPayment(request)
                 .compose(Rx.applySchedulers())
                 .subscribe(result -> {
                     boolean paid = boolValue(result, "paid", false);
                     String status = stringValue(result, "status");
-                    if (paid || "paid".equalsIgnoreCase(status)) {
+                    if (paid || "sent".equalsIgnoreCase(status)) {
                         int sent = intValue(result, "notificationsSent", "0");
                         showMessage(sent > 0
                                 ? "Płatność potwierdzona. Promocja wysłana do " + sent + " odbiorców."
                                 : "Płatność potwierdzona. Promocja została przekazana do wysyłki.");
+                        clearPendingPayment();
                         finish();
                     } else if (attempt < 5) {
                         verifyHandler.postDelayed(() -> verifyPromotionPayment(attempt + 1), 3000L);
                     } else {
                         showMessage("Płatność nie została jeszcze potwierdzona. Nie płać ponownie; spróbuj ponownie za chwilę.");
-                        updatePayButton();
+                        // Keep the PaymentIntent IDs so the provider cannot accidentally
+                        // create a second charge while confirmation is unresolved.
+                        binding.payNowButton.setEnabled(false);
                     }
                 }, error -> {
                     if (attempt < 5) {
                         verifyHandler.postDelayed(() -> verifyPromotionPayment(attempt + 1), 3000L);
                     } else {
-                        showMessage("Płatność może być w toku. Nie płać ponownie; ponów weryfikację za chwilę.");
-                        updatePayButton();
+                        showMessage("Płatność może być w toku. Nie płać ponownie; ponów weryfikację później.");
+                        binding.payNowButton.setEnabled(false);
                     }
                 });
     }
 
-    private void cancelPromotionPayment() {
+    private void clearPendingPayment() {
         verifyHandler.removeCallbacksAndMessages(null);
-        if (campaignId == null || campaignId.isEmpty()) {
-            updatePayButton();
-            return;
-        }
-        cancelSubscription = promotionApi.cancelPromotionCampaign(campaignId)
-                .compose(Rx.applySchedulers())
-                .subscribe(result -> {
-                    campaignId = null;
-                    paymentIntentClientSecret = null;
-                    updatePayButton();
-                }, error -> {
-                    // A paid campaign must never be treated as cancelled.
-                    if (campaignId != null && !campaignId.isEmpty()) {
-                        verifyPromotionPayment(0);
-                    } else {
-                        updatePayButton();
-                    }
-                });
+        promotionId = null;
+        paymentIntentId = null;
+        paymentIntentClientSecret = null;
+        updatePayButton();
     }
 
     private double promotionRadiusKm() {
@@ -505,7 +471,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void updatePayButton() {
-        binding.payNowButton.setEnabled(quoteValid && audienceCount >= minimumRecipients
+        boolean noUnresolvedPayment = paymentIntentId == null || paymentIntentId.isEmpty();
+        binding.payNowButton.setEnabled(noUnresolvedPayment && quoteValid && audienceCount >= minimumRecipients
                 && selectedRecipients >= minimumRecipients && selectedRecipients <= audienceCount
                 && !services.isEmpty());
     }
@@ -570,7 +537,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         Rx.safeUnsubscribe(profileSubscription, distanceAreaSubscription, policySubscription, audienceSubscription,
-                quoteSubscription, checkoutSubscription, verifySubscription, cancelSubscription);
+                quoteSubscription, checkoutSubscription, verifySubscription);
         verifyHandler.removeCallbacksAndMessages(null);
     }
 
