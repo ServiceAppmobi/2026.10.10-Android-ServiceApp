@@ -24,8 +24,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Real-time Live Voice Test screen on Android connecting the microphone to Gemini 4 Live
- * via the Elastic Beanstalk ephemeral token endpoint.
+ * Real-time Live Voice Test screen on Android connecting the microphone to Gemini Live
+ * through the shared .NET 10 mobile API ephemeral-token endpoint.
  */
 class ReceptionistLiveCallActivity : AppCompatActivity() {
 
