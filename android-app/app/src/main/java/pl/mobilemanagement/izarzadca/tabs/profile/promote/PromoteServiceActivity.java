@@ -202,7 +202,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     // 10-recipient minimum and let create-promotion-payment-intent
                     // calculate the authoritative amount on the server.
                     minimumRecipients = 10;
-                    maximumRecipients = 1000;
+                    maximumRecipients = 10000;
                     minimumTotalMinor = 0L;
                     unitAmountMinor = 0L;
                     paymentRequired = true;
