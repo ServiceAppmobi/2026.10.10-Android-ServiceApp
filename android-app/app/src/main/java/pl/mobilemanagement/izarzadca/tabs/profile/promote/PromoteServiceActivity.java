@@ -195,10 +195,9 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     refreshRecipientOptions();
                     refreshQuote();
                 }, error -> {
-                    // The deployed shared WebService does not expose a separate
-                    // promotion-policy endpoint. Match iOS: use the documented
-                    // 10-recipient minimum and let create-promotion-payment-intent
-                    // calculate the authoritative amount on the server.
+                    // If the policy lookup is temporarily unavailable, retain
+                    // documented API defaults. The separate promotion-quote call
+                    // still resolves country-specific price and minimum recipients.
                     minimumRecipients = 10;
                     maximumRecipients = 10000;
                     minimumTotalMinor = 0L;
