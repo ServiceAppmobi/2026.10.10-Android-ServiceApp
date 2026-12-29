@@ -471,15 +471,15 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
     private void presentCardPayment(JsonObject json) {
         if (paymentIntentClientSecret == null || paymentIntentClientSecret.isEmpty()) {
-            updatePayButton();
+            clearPendingPayment();
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
         String publishableKey = stringValue(json, "publishableKey");
         if (publishableKey == null || publishableKey.isEmpty()) publishableKey = BuildConfig.STRIPE_PUBLISHABLE_KEY;
         if (publishableKey == null || publishableKey.isEmpty()) {
+            clearPendingPayment();
             showMessage(getString(R.string.promotion_error_generic));
-            updatePayButton();
             return;
         }
         com.stripe.android.PaymentConfiguration.init(getApplicationContext(), publishableKey);
