@@ -427,13 +427,40 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private double promotionRadiusKm() {
-        String area = profile == null || profile.companyBusinessArea == null
-                ? "" : profile.companyBusinessArea;
-        String numeric = area.replaceAll("[^0-9.,]", "").replace(',', '.');
+        String area = profile == null ? null : profile.companyBusinessArea;
+        return parsePromotionRadiusKm(area);
+    }
+
+    // Coverage areas are stored as localized labels (for example "10 000 km").
+    // Do not silently turn large configured areas into the 10 km default.
+    static double parsePromotionRadiusKm(String area) {
+        if (area == null || area.trim().isEmpty()) return 10.0;
+
+        String numeric = area.trim()
+                .replaceAll("(?i)km", "")
+                .replaceAll("\\s+", "");
+        int comma = numeric.lastIndexOf(',');
+        int dot = numeric.lastIndexOf('.');
+        if (comma >= 0 && dot >= 0) {
+            // The last separator is the decimal separator; earlier ones group thousands.
+            char decimal = comma > dot ? ',' : '.';
+            numeric = numeric.replace(decimal == ',' ? "." : ",", "");
+            if (decimal == ',') numeric = numeric.replace(',', '.');
+        } else if (comma >= 0) {
+            if (numeric.matches(".*,[0-9]{3}$") || numeric.matches(".*,[0-9]{3},[0-9]{3}$")) {
+                numeric = numeric.replace(",", "");
+            } else {
+                numeric = numeric.replace(',', '.');
+            }
+        } else if (dot >= 0 && numeric.matches(".*\\.[0-9]{3}$")) {
+            numeric = numeric.replace(".", "");
+        }
+
         try {
             double value = Double.parseDouble(numeric);
-            if (value > 0 && value <= 500) return value;
-        } catch (Exception ignored) { }
+            // 20,015 km is approximately the greatest possible surface distance on Earth.
+            if (Double.isFinite(value) && value > 0 && value <= 20015.0) return value;
+        } catch (NumberFormatException ignored) { }
         return 10.0;
     }
 
