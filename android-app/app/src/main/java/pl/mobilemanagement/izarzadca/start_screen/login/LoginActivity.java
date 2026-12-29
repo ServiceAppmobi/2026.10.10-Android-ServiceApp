@@ -116,6 +116,22 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
         }
     }
 
+    private void startOfflineDemoSession() {
+        if (!BuildConfig.DEBUG) {
+            return;
+        }
+
+        // This marker is intentionally not a server credential. MainActivity and
+        // its ViewModel recognize it as a local-only provider preview session.
+        tokenDataSource.saveTokenInfo("LOCAL_DEMO_ONLY:provider");
+        accountTypeDataSource.saveAccountType(AccountType.SERVICE_PROVIDER);
+        accountTypeDataSource.setVersionCode(BuildConfig.VERSION_CODE);
+
+        Toast.makeText(this, R.string.offline_demo_login, Toast.LENGTH_SHORT).show();
+        MainActivity.startActivity(this, TabToMove.MY_SERVICES);
+        finish();
+    }
+
     private void signIn() {
         if (signIn == 0)
             signInWithGoogle();
