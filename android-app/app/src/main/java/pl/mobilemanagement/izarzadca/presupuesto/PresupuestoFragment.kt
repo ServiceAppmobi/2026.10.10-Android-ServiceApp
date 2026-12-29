@@ -972,7 +972,7 @@ class PresupuestoFragment : Fragment() {
         rebuild()
         scope?.launch {
             try {
-                archivedQuote = PresupuestoApi.archive(requireContext(), paymentId, pkg.key, documentPayload())
+                archivedQuote = PresupuestoApi.archive(requireContext(), paymentId, pkg.key, documentPayload(), paidPrice?.currency)
                 archiveError = null
                 toast("Documento guardado en el archivo de tu cuenta.")
             } catch (e: Exception) {
