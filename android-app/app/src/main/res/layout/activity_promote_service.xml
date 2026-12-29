@@ -288,15 +288,7 @@
                         android:hint="@string/registration_company_data_range" />
                 </pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused>
 
-                <Button
-                    android:id="@+id/changeAreaButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="end"
-                    android:layout_marginTop="4dp"
-                    android:backgroundTint="#164194"
-                    android:text="@string/modify_service_area"
-                    android:textColor="#FFFFFF" />
+                
 
                 <TextView
                     android:id="@+id/mapUnavailableText"
