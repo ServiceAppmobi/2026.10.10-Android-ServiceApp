@@ -807,7 +807,7 @@ class PresupuestoFragment : Fragment() {
                     rebuild()
                     try {
                         archivedQuote = PresupuestoApi.archive(
-                            requireContext(), paymentIntentId, pkg.key, documentPayload()
+                            requireContext(), paymentIntentId, pkg.key, documentPayload(), paidPrice?.currency
                         )
                     } catch (archiveException: Exception) {
                         archiveError = archiveException.message ?: "No se pudo guardar en el archivo en la nube."
