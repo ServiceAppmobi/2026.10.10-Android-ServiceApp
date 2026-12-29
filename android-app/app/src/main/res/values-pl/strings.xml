@@ -497,4 +497,6 @@
     <string name="whatsapp_invite_not_now">Nie teraz</string>
     <string name="whatsapp_invite_share_error">Nie można otworzyć udostępniania. Spróbuj ponownie.</string>
     <string name="whatsapp_invite_channel">Zaproszenia społecznościowe</string>
+    <string name="promotion_min_recipients_info">Wymagana jest grupa co najmniej %1$d odbiorców, aby spełnić minimalną kwotę płatności.</string>
+    <string name="promotion_map_location_unavailable">Lokalizacja nie jest dostępna w Twoim profilu.</string>
 </resources>
