@@ -23,6 +23,11 @@ public class PromotionRadiusParserTest {
     }
 
     @Test
+    public void acceptsTheServerMaximumRadius() {
+        assertEquals(20015.1, PromoteServiceActivity.parsePromotionRadiusKm("20015.1 km"), 0.001);
+    }
+
+    @Test
     public void usesSafeDefaultForMissingOrInvalidArea() {
         assertEquals(10.0, PromoteServiceActivity.parsePromotionRadiusKm(null), 0.001);
         assertEquals(10.0, PromoteServiceActivity.parsePromotionRadiusKm("not set"), 0.001);
