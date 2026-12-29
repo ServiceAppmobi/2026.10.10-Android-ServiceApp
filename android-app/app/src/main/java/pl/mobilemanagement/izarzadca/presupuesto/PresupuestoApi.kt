@@ -243,10 +243,14 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
         context: Context,
         paymentIntentId: String,
         packageName: String,
-        document: Map<String, Any?>
+        document: Map<String, Any?>,
+        paidCurrency: String? = null
     ): ArchiveItem = withContext(Dispatchers.IO) {
         val country = document["country"]?.toString().orEmpty()
         val code = countryCode(country)
+        // The archive endpoint validates the document currency against the
+        // server-created PaymentIntent, so use the actual paid price currency.
+        val archiveCurrency = paidCurrency?.takeIf { it.isNotBlank() } ?: currencyForCountry(code)
         val json = post(context, "Presupuesto/Archive", mapOf(
             "paymentIntentId" to paymentIntentId,
             "documentNumber" to document["docNumber"],
@@ -257,7 +261,7 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
             "providerName" to document["company"],
             "description" to "",
             "amount" to ((document["total"] as? Number)?.toDouble() ?: 0.0),
-            "currency" to currencyForCountry(code),
+            "currency" to archiveCurrency,
             "date" to document["date"],
             "country" to country,
             "countryCode" to code,
@@ -280,7 +284,7 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
             customerName = json.str("customerName") ?: "",
             serviceName = json.str("serviceName") ?: "",
             amount = json.long("amount")?.toDouble() ?: 0.0,
-            currency = json.str("currency") ?: currencyForCountry(code),
+            currency = json.str("currency") ?: archiveCurrency,
             documents = archiveDocuments(json)
         )
     }
