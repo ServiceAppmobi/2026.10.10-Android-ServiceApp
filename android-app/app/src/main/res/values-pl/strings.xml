@@ -499,4 +499,11 @@
     <string name="whatsapp_invite_channel">Zaproszenia społecznościowe</string>
     <string name="promotion_min_recipients_info">Wymagana jest grupa co najmniej %1$d odbiorców, aby spełnić minimalną kwotę płatności.</string>
     <string name="promotion_map_location_unavailable">Lokalizacja nie jest dostępna w Twoim profilu.</string>
+    <string name="promotion_free">Gratis</string>
+    <string name="promotion_quote_pending">Kwota zostanie potwierdzona przez serwer.</string>
+    <string name="promotion_verify_payment">Sprawdź płatność</string>
+    <string name="promotion_payment_sent">Płatność potwierdzona. Promocja wysłana do %1$d odbiorców.</string>
+    <string name="promotion_payment_dispatched">Płatność potwierdzona. Promocja została przekazana do wysyłki.</string>
+    <string name="promotion_payment_pending">Płatność nie została jeszcze potwierdzona. Nie płać ponownie; spróbuj ponownie za chwilę.</string>
+    <string name="promotion_payment_verification_delayed">Płatność może być w toku. Nie płać ponownie; ponów weryfikację później.</string>
 </resources>
