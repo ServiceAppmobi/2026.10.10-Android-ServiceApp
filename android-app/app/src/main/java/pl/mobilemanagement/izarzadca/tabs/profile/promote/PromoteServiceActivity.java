@@ -524,8 +524,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
         try {
             double value = Double.parseDouble(numeric);
-            // Match the deployed API's maximum supported surface radius of 20,015.1 km.
-            if (Double.isFinite(value) && value > 0 && value <= 20015.1) return value;
+            // Match the deployed API's supported range: 1 to 20,015.1 km.
+            if (Double.isFinite(value) && value > 0 && value <= 20015.1) return Math.max(1.0, value);
         } catch (NumberFormatException ignored) { }
         return 10.0;
     }
