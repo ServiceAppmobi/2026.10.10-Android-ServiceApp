@@ -360,7 +360,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     if (!paymentAvailable) {
                         binding.totalPriceText.setText(getString(R.string.promotion_error_generic));
                     } else if (!paymentRequired) {
-                        binding.totalPriceText.setText("Gratis");
+                        binding.totalPriceText.setText(getString(R.string.promotion_free));
                     } else if (quoteTotalMinor > 0) {
                         binding.totalPriceText.setText(formatAmount(quoteTotalMinor, quoteCurrency));
                     } else {
@@ -685,7 +685,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         binding.mapUnavailableText.setVisibility(hasCoordinates ? View.GONE : View.VISIBLE);
         if (!hasCoordinates || promotionMap == null) return;
 
-        LatLng center = new LatLng(profile.latitude, profile.longitude);
+        LatLng center = new LatLng(profile.lat, profile.lng);
         promotionMap.clear();
         promotionMap.getUiSettings().setZoomControlsEnabled(true);
         promotionMap.addMarker(new MarkerOptions().position(center)
