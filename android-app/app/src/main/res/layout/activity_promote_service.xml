@@ -79,13 +79,7 @@
                     android:textSize="17sp"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
-                    android:text="Choose the service you want to promote."
-                    android:textColor="#64748B"
-                    android:textSize="13sp" />
+                
 
                 <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
                     android:layout_width="match_parent"
@@ -134,13 +128,7 @@
                     android:textSize="30sp"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:text="Verified customers in your service area"
-                    android:textColor="#64748B"
-                    android:textSize="12sp" />
+                
 
                 <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
                     android:layout_width="match_parent"
@@ -173,7 +161,7 @@
                     android:background="#F1F5F9"
                     android:gravity="center"
                     android:padding="18dp"
-                    android:text="Map location is not available in your profile."
+                    android:text="@string/promotion_map_location_unavailable"
                     android:textColor="#64748B"
                     android:textSize="12sp"
                     android:visibility="gone" />
@@ -208,13 +196,7 @@
                     android:textSize="17sp"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
-                    android:text="Choose how many verified customers should receive your promotion."
-                    android:textColor="#64748B"
-                    android:textSize="13sp" />
+                
 
                 <pl.mobilemanagement.izarzadca.tools.edittex.TextInputLayoutFocused
                     android:layout_width="match_parent"
@@ -259,7 +241,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Campaign summary"
+                    android:text="@string/payment_message_title_ok"
                     android:textColor="#0F172A"
                     android:textSize="17sp"
                     android:textStyle="bold" />
@@ -273,13 +255,7 @@
                     android:textColor="#334155"
                     android:textSize="14sp" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="Secure payment processed by Stripe"
-                    android:textColor="#64748B"
-                    android:textSize="12sp" />
+                
             </LinearLayout>
         </ScrollView>
     </FrameLayout>
