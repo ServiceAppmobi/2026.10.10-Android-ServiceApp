@@ -113,6 +113,9 @@ class ReceptionistCallSummaryActivity : AppCompatActivity() {
             ReceptionistStrings.tr("Change call status", "Zmień status połączenia", "Alterar estado da chamada", "Cambiar estado de la llamada", "Anrufstatus ändern", "Modifier le statut de l’appel"),
             "#2563EB", "#FFFFFF"
         ) { changeStatus() }
+        // Local live sessions have no server-side call ID. Do not send a synthetic ID
+        // to the backend status endpoint.
+        statusButton.visibility = if (record.id.startsWith("local-live-")) android.view.View.GONE else android.view.View.VISIBLE
         root.addView(statusButton)
     }
 
