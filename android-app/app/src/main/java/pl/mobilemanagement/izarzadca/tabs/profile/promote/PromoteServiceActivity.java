@@ -284,7 +284,15 @@ public class PromoteServiceActivity extends AppCompatActivity {
             selectedRecipients = Integer.parseInt(options.get(0));
             binding.sendToUsersSpinner.setText(options.get(0), false);
         }
+        if (effectiveMinimumRecipients() > 10) {
+            binding.minRecipientsInfo.setVisibility(View.VISIBLE);
+            binding.minRecipientsInfo.setText("Minimum " + effectiveMinimumRecipients()
+                    + " recipients are required by the server's payment minimum.");
+        } else {
+            binding.minRecipientsInfo.setVisibility(View.GONE);
+        }
         updatePayButton();
+        updateWizardButtons();
     }
 
     private int effectiveMinimumRecipients() {
