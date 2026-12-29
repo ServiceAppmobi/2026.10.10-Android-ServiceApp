@@ -319,11 +319,14 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
             }
             updatePayButton();
+            updateWizardButtons();
+            updatePaymentSummary();
             return;
         }
 
-        // The API resolves the provider's country-specific Stripe product and
-        // currency. Do not estimate a price from a global or client-side value.
+        // Do not advance using a stale quote while the server recalculates.
+        quoteValid = false;
+        updateWizardButtons();
         JsonObject request = new JsonObject();
         request.addProperty("recipientCount", selectedRecipients);
         Rx.safeUnsubscribe(quoteSubscription);
@@ -366,9 +369,10 @@ public class PromoteServiceActivity extends AppCompatActivity {
                         binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
                     }
                     updatePayButton();
+                    updateWizardButtons();
+                    updatePaymentSummary();
                 }, error -> {
-                    // If the quote endpoint is temporarily unavailable, retain
-                    // the server-authoritative checkout path instead of inventing a price.
+                    // The checkout endpoint remains authoritative if quote preview is unavailable.
                     quoteTotalMinor = 0L;
                     quoteValid = paymentAvailable && !services.isEmpty()
                             && audienceCount >= minimum
@@ -376,6 +380,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
                             && selectedRecipients <= audienceCount;
                     binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
                     updatePayButton();
+                    updateWizardButtons();
+                    updatePaymentSummary();
                 });
     }
 
