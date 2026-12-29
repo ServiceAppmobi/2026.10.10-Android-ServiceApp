@@ -115,17 +115,22 @@ public class PromoteServiceActivity extends AppCompatActivity {
             if (paymentIntentId != null && !paymentIntentId.isEmpty()) verifyPromotionPayment(0);
             else startCheckout();
         });
-        binding.serviceTypeSpinner.setOnItemClickListener((parent, view, position, id) -> refreshQuote());
+        binding.serviceTypeSpinner.setOnItemClickListener((parent, view, position, id) -> {
+            updateWizardButtons();
+            updatePaymentSummary();
+        });
         binding.sendToUsersSpinner.setOnItemClickListener((parent, view, position, id) -> {
             String selected = String.valueOf(parent.getItemAtPosition(position));
             try {
                 selectedRecipients = Integer.parseInt(selected);
                 refreshQuote();
+                updateWizardButtons();
             } catch (NumberFormatException ignored) {
                 showMessage(getString(R.string.promotion_error_generic));
             }
         });
 
+        updateWizardStep();
         loadProfile();
         loadPromotionRules();
     }
@@ -146,9 +151,11 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     if (services.isEmpty()) {
                         showMessage(getString(R.string.choose_service_type));
                         updatePayButton();
+                        updateWizardStep();
                         return;
                     }
                     binding.serviceTypeSpinner.setText(names.get(0), false);
+                    updateWizardButtons();
                     resolveSavedServiceArea(user);
                 }, error -> {
                     showMessage(getString(R.string.promotion_error_generic));
@@ -178,6 +185,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     } else {
                         applyProfileAreaFallback(user);
                     }
+                    updatePromotionMap();
                     loadAudience();
                 }, error -> {
                     applyProfileAreaFallback(user);
@@ -191,6 +199,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         if (user.companyBusinessArea != null) {
             binding.companyAreaSpinner.setText(user.companyBusinessArea, false);
         }
+        updatePromotionMap();
     }
 
     private void loadPromotionRules() {
@@ -215,6 +224,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     paymentAvailable = promotionEnabled && boolValue(policy, "paymentAvailable", true);
                     refreshRecipientOptions();
                     refreshQuote();
+                    updateWizardButtons();
                 }, error -> {
                     // If the policy lookup is temporarily unavailable, retain
                     // documented API defaults. The separate promotion-quote call
@@ -245,11 +255,14 @@ public class PromoteServiceActivity extends AppCompatActivity {
                             Math.max(effectiveMinimumRecipients(), selectedRecipients));
                     refreshRecipientOptions();
                     refreshQuote();
+                    updateWizardButtons();
+                    updatePaymentSummary();
                 }, error -> {
                     audienceCount = 0;
                     binding.countOfPotentialCustomers.setText("0");
                     quoteValid = false;
                     updatePayButton();
+                    updateWizardButtons();
                     showMessage(getString(R.string.promotion_error_generic));
                 });
     }
