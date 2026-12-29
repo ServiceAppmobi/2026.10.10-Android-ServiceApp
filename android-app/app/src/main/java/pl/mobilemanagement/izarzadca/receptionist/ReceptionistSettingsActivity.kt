@@ -34,7 +34,7 @@ import org.json.JSONObject
 
 /**
  * Android Settings screen for AI Receptionist: natural Gemini 4 Live voice picker + real WAV preview,
- * greeting text, working hours, transfer phone, SMS/WhatsApp/Push toggles, synced to Elastic Beanstalk.
+ * greeting text, working hours, transfer phone, SMS/WhatsApp/Push toggles, synced to the shared .NET 10 mobile API on AWS ECS/Fargate.
  */
 class ReceptionistSettingsActivity : AppCompatActivity() {
 
@@ -48,8 +48,10 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
     private lateinit var greetingInput: EditText
     private lateinit var hoursInput: EditText
     private lateinit var transferInput: EditText
+    private lateinit var businessPhoneInput: EditText
     private lateinit var smsSwitch: Switch
     private lateinit var waSwitch: Switch
+    private lateinit var waConsentSwitch: Switch
     private lateinit var pushSwitch: Switch
     private lateinit var voiceButtonsContainer: LinearLayout
     private lateinit var previewBtn: Button
@@ -170,6 +172,40 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         })
 
         cfgCard.addView(makeLabel(ReceptionistStrings.tr("Forwarding number (your phone)", "Numer przekierowania (Twój telefon)", "Número de reencaminhamento (o seu telefone)", "Número de desvío (tu teléfono)", "Weiterleitungsnummer (Ihr Telefon)", "Numéro de transfert (votre téléphone)", "Doorschakelnummer (uw telefoon)", "Numero di inoltro (il tuo telefono)", "Номер переадресации (ваш телефон)", "Yönlendirme numarası (telefonunuz)", "転送先番号（あなたの電話）", "转接号码（您的电话）", "轉接號碼（您的電話）", "Номер переадресації (ваш телефон)"), 15f, true).apply { setPadding(0, dp(12), 0, 0) })
+        businessPhoneInput = makeInput("", 1)
+        cfgCard.addView(makeLabel(ReceptionistStrings.tr(
+            "Existing business phone number (the number customers call)",
+            "Obecny numer telefonu firmy (numer, na który dzwonią klienci)",
+            "Número atual da empresa (para o qual os clientes ligam)",
+            "Número actual de la empresa (al que llaman los clientes)",
+            "Bestehende geschäftliche Telefonnummer (die Kunden anrufen)",
+            "Numéro professionnel actuel (appelé par les clients)",
+            "Bestaand zakelijk telefoonnummer (dat klanten bellen)",
+            "Numero aziendale attuale (che i clienti chiamano)",
+            "Текущий номер компании (на который звонят клиенты)",
+            "Mevcut iş telefonu (müşterilerin aradığı numara)",
+            "現在の会社の電話番号（お客様がかける番号）",
+            "现有企业电话号码（客户拨打的号码）",
+            "現有企業電話號碼（客戶撥打的號碼）",
+            "Поточний номер компанії (на який телефонують клієнти)"
+        ), 14f, true).apply { setPadding(0, dp(12), 0, 0) })
+        cfgCard.addView(businessPhoneInput)
+        cfgCard.addView(makeLabel(ReceptionistStrings.tr(
+            "Enter your existing business number in international format, including country code. Your carrier forwards calls to the shared AI Agent number.",
+            "Wpisz obecny numer firmy w formacie międzynarodowym z numerem kraju. Operator przekierowuje połączenia na wspólny numer AI Agenta.",
+            "Mantenha este número. A operadora encaminha chamadas para o número compartilhado do Agente de IA.",
+            "Conserva este número. Tu operador desvía las llamadas al número compartido del agente de IA.",
+            "Diese Nummer bleibt bestehen. Ihr Anbieter leitet Anrufe an die gemeinsame KI-Agent-Nummer weiter.",
+            "Conservez ce numéro. Votre opérateur transfère les appels vers le numéro partagé de l’agent IA.",
+            "Behoud dit nummer. Je provider schakelt oproepen door naar het gedeelde AI-agentnummer.",
+            "Mantieni questo numero. L'operatore inoltra le chiamate al numero condiviso dell'agente IA.",
+            "Сохраните этот номер. Оператор переадресует вызовы на общий номер ИИ-агента.",
+            "Bu numarayı koruyun. Operatör aramaları paylaşılan AI Agent numarasına yönlendirir.",
+            "この番号を維持してください。通信事業者が共有AIエージェント番号へ転送します。",
+            "保留此号码。运营商会将来电转接到共享 AI Agent 号码。",
+            "保留此號碼。電信業者會將來電轉接至共用 AI Agent 號碼。",
+            "Збережіть цей номер. Оператор переадресовує дзвінки на спільний номер AI-агента."
+        ), 12f, false))
         transferInput = makeInput(ReceptionistApi.getTransferPhone(this), 1)
         cfgCard.addView(transferInput)
 
@@ -241,9 +277,54 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
             isChecked = ReceptionistApi.isSmsEnabled(this@ReceptionistSettingsActivity)
             setPadding(0, dp(8), 0, dp(8))
         }
+        waConsentSwitch = Switch(this).apply {
+            text = ReceptionistStrings.tr(
+                "Enable WhatsApp for your business",
+                "Włącz obsługę WhatsApp w swojej firmie",
+                "Ativar o WhatsApp para a sua empresa",
+                "Activar WhatsApp para tu empresa",
+                "WhatsApp für Ihr Unternehmen aktivieren",
+                "Activer WhatsApp pour votre entreprise",
+                "WhatsApp inschakelen voor uw bedrijf",
+                "Attiva WhatsApp per la tua azienda",
+                "Включить WhatsApp для вашей компании",
+                "İşletmeniz için WhatsApp'ı etkinleştirin",
+                "ビジネスでWhatsAppを有効にする",
+                "为您的企业启用 WhatsApp",
+                "為您的企業啟用 WhatsApp",
+                "Увімкнути WhatsApp для вашого бізнесу"
+            )
+            isChecked = ReceptionistApi.isWhatsappConsentGiven(this@ReceptionistSettingsActivity)
+            setPadding(0, dp(8), 0, dp(8))
+            setOnCheckedChangeListener { _, checked ->
+                ReceptionistApi.setWhatsappConsentGiven(this@ReceptionistSettingsActivity, checked)
+                if (!checked) waSwitch.isChecked = false
+                waSwitch.isEnabled = checked
+            }
+        }
+        notifCard.addView(waConsentSwitch)
+        notifCard.addView(makeLabel(
+            ReceptionistStrings.tr(
+                "This setting does not replace each customer's own opt-in. Send only to recipients who separately consented.",
+                "To ustawienie nie zastępuje indywidualnej zgody klienta. Wysyłaj wiadomości tylko do odbiorców, którzy osobno wyrazili zgodę.",
+                "Esta opção não substitui o consentimento individual do cliente. Envie apenas para destinatários que consentiram separadamente.",
+                "Esta opción no sustituye el consentimiento individual del cliente. Envía solo a destinatarios que hayan consentido por separado.",
+                "Diese Einstellung ersetzt nicht die individuelle Zustimmung des Kunden. Senden Sie nur an Empfänger mit separater Einwilligung.",
+                "Ce réglage ne remplace pas le consentement individuel du client. Envoyez uniquement aux destinataires ayant donné leur accord séparément.",
+                "Deze instelling vervangt niet de afzonderlijke toestemming van de klant. Verstuur alleen naar ontvangers die apart toestemming hebben gegeven.",
+                "Questa impostazione non sostituisce il consenso individuale del cliente. Invia solo a destinatari che hanno acconsentito separatamente.",
+                "Эта настройка не заменяет отдельное согласие клиента. Отправляйте сообщения только получателям, давшим отдельное согласие.",
+                "Bu ayar müşterinin ayrı onayının yerini tutmaz. Yalnızca ayrıca onay veren alıcılara gönderin.",
+                "この設定はお客様個人の同意に代わるものではありません。個別に同意した受信者にのみ送信してください。",
+                "此设置不能替代每位客户的单独同意。仅向已单独同意的接收者发送。",
+                "此設定不能取代每位客戶的個別同意。僅向已個別同意的接收者傳送。",
+                "Це налаштування не замінює окрему згоду клієнта. Надсилайте лише тим, хто окремо погодився。"
+            ), 12f, false, "#6B7280"
+        ))
         waSwitch = Switch(this).apply {
             text = ReceptionistStrings.tr("WhatsApp summaries", "Podsumowania WhatsApp", "Resumos por WhatsApp", "Resúmenes de WhatsApp", "WhatsApp-Zusammenfassungen", "Résumés WhatsApp", "WhatsApp-samenvattingen", "Riepiloghi WhatsApp", "Сводки WhatsApp", "WhatsApp özetleri", "WhatsApp の要約", "WhatsApp 摘要", "WhatsApp 摘要", "Підсумки WhatsApp")
             isChecked = ReceptionistApi.isWhatsappEnabled(this@ReceptionistSettingsActivity)
+            isEnabled = ReceptionistApi.isWhatsappConsentGiven(this@ReceptionistSettingsActivity)
             setPadding(0, dp(8), 0, dp(8))
         }
         pushSwitch = Switch(this).apply {
@@ -383,6 +464,7 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 tenant.config?.let { cfg ->
                     businessNameInput.setText(cfg.businessName)
                     receptionistNameInput.setText(cfg.receptionistName)
+                    businessPhoneInput.setText(cfg.businessPhoneNumber.orEmpty())
                     servicesInput.setText(cfg.servicesText.orEmpty())
                     pricingInput.setText(cfg.pricingText.orEmpty())
                     // The weekly editor must reflect the current tenant's server
@@ -404,7 +486,9 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 hoursInput.setText(ReceptionistApi.getWorkHours(this@ReceptionistSettingsActivity))
                 transferInput.setText(ReceptionistApi.getTransferPhone(this@ReceptionistSettingsActivity))
                 smsSwitch.isChecked = ReceptionistApi.isSmsEnabled(this@ReceptionistSettingsActivity)
+                waConsentSwitch.isChecked = ReceptionistApi.isWhatsappConsentGiven(this@ReceptionistSettingsActivity)
                 waSwitch.isChecked = ReceptionistApi.isWhatsappEnabled(this@ReceptionistSettingsActivity)
+                waSwitch.isEnabled = waConsentSwitch.isChecked
                 pushSwitch.isChecked = ReceptionistApi.isPushEnabled(this@ReceptionistSettingsActivity)
                 selectedVoice = ReceptionistApi.getVoiceName(this@ReceptionistSettingsActivity)
                 runCatching { ReceptionistApi.listVoices(this@ReceptionistSettingsActivity) }
@@ -421,6 +505,8 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
                 updatingCalendarMode = false
                 businessProfileLoaded = true
                 setInteractiveControlsEnabled(root, true)
+                // Re-apply the consent gate after enabling the whole settings tree.
+                waSwitch.isEnabled = waConsentSwitch.isChecked
                 saveSettingsButton.isEnabled = true
                 saveSettingsButton.alpha = 1f
             } catch (e: Exception) {
@@ -767,14 +853,16 @@ class ReceptionistSettingsActivity : AppCompatActivity() {
         ReceptionistApi.setWorkHours(this, hoursInput.text.toString().trim())
         ReceptionistApi.setTransferPhone(this, transferInput.text.toString().trim())
         ReceptionistApi.setSmsEnabled(this, smsSwitch.isChecked)
-        ReceptionistApi.setWhatsappEnabled(this, waSwitch.isChecked)
+        ReceptionistApi.setWhatsappConsentGiven(this, waConsentSwitch.isChecked)
+        ReceptionistApi.setWhatsappEnabled(this, waSwitch.isChecked && waConsentSwitch.isChecked)
         ReceptionistApi.setPushEnabled(this, pushSwitch.isChecked)
 
         val editedConfig = ReceptionistApi.buildConfigFromPrefs(this).copy(
             businessName = businessNameInput.text.toString().trim().ifBlank { "ServiceApp" },
             receptionistName = receptionistNameInput.text.toString().trim().ifBlank { "Sofia" },
             servicesText = servicesInput.text.toString().trim().ifBlank { null },
-            pricingText = pricingInput.text.toString().trim().ifBlank { null }
+            pricingText = pricingInput.text.toString().trim().ifBlank { null },
+            businessPhoneNumber = businessPhoneInput.text.toString().trim().ifBlank { null }
         )
         scope.launch {
             try {

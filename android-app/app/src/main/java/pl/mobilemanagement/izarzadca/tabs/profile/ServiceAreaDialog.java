@@ -13,7 +13,6 @@ import java.util.List;
 import pl.mobilemanagement.izarzadca.App;
 import pl.mobilemanagement.izarzadca.R;
 import pl.mobilemanagement.izarzadca.common.model.api.DistanceArea;
-import pl.mobilemanagement.izarzadca.common.model.api.SimpleServiceModel;
 import pl.mobilemanagement.izarzadca.common.user.profile.UserProfile;
 import pl.mobilemanagement.izarzadca.common.user.profile.UserService;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.service.model.ServiceModel;
@@ -23,14 +22,13 @@ import pl.mobilemanagement.izarzadca.tabs.profile.edit.model.UpdateUserApiModel;
 import pl.mobilemanagement.izarzadca.tools.api.ApiErrorDialogHelper;
 import pl.mobilemanagement.izarzadca.tools.api.progress.ProgressDialog;
 import pl.mobilemanagement.izarzadca.tools.rx.Rx;
-import retrofit2.HttpException;
 import rx.Observable;
 
 /**
  * Shared provider service-area picker used by the Awaiting and Accepted service tabs.
  * It mirrors the iOS service-area flow: fetch the available ranges, update the
- * selected range through Account/service-area, and fall back to UpdateUserData
- * for older WebService deployments that do not expose the dedicated route.
+ * selected range through the canonical .NET 10 Account/service-area API. It does
+ * not fall back to legacy profile-write endpoints.
  */
 public final class ServiceAreaDialog {
 
@@ -112,7 +110,7 @@ public final class ServiceAreaDialog {
                 .setPositiveButton(R.string.save, (dialog, which) -> {
                     DistanceArea chosen = options.get(selectedIndex[0]);
                     if (chosen.id == data.user.companyBusinessAreaId) return;
-                    updateServiceArea(activity, profileApi, userService, data.user, chosen, onUpdated);
+                    updateServiceArea(activity, profileApi, userService, chosen, onUpdated);
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
@@ -122,7 +120,6 @@ public final class ServiceAreaDialog {
             Activity activity,
             ProfileApi profileApi,
             UserService userService,
-            UserProfile user,
             DistanceArea chosen,
             Runnable onUpdated
     ) {
@@ -131,48 +128,6 @@ public final class ServiceAreaDialog {
         request.addProperty("companyBusinessArea", chosen.value);
 
         profileApi.updateServiceArea(request)
-                .compose(Rx.applySchedulers())
-                .compose(ProgressDialog.create(activity))
-                .subscribe(
-                        ignored -> { },
-                        error -> {
-                            if (!isUsable(activity)) return;
-                            if (error instanceof HttpException && ((HttpException) error).code() == 401) {
-                                ApiErrorDialogHelper.show(activity, error);
-                            } else {
-                                updateViaLegacyProfile(activity, profileApi, userService, user, chosen, onUpdated);
-                            }
-                        },
-                        () -> refreshProfileAndNotify(activity, userService, chosen, onUpdated)
-                );
-    }
-
-    private static void updateViaLegacyProfile(
-            Activity activity,
-            ProfileApi profileApi,
-            UserService userService,
-            UserProfile user,
-            DistanceArea chosen,
-            Runnable onUpdated
-    ) {
-        List<SimpleServiceModel> services = new ArrayList<>();
-        if (user.providedServices != null) {
-            for (ServiceModel service : user.providedServices) {
-                if (service != null && !TextUtils.isEmpty(service.serviceId)) {
-                    services.add(new SimpleServiceModel(service.serviceId.trim()));
-                }
-            }
-        }
-
-        UpdateUserApiModel base = new UpdateUserApiModel(
-                user.name, user.lastName, user.email, user.street, user.number,
-                user.postalCode, user.city, user.countryId, user.phone
-        );
-        UpdateProviderApiModel request = new UpdateProviderApiModel(
-                base, user.companyName, user.nip, user.companyDescription, chosen.id, services
-        );
-
-        profileApi.updateProviderUserData(request)
                 .compose(Rx.applySchedulers())
                 .compose(ProgressDialog.create(activity))
                 .subscribe(

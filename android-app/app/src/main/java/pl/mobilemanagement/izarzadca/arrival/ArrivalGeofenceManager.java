@@ -51,8 +51,8 @@ import okhttp3.Request;
 import okhttp3.Response;
 
 /**
- * Opt-in arrival geofences using the existing ServiceApp WebService.
- * The manager never starts tracking without a session-bound consent flag.
+ * Opt-in arrival geofences using the canonical .NET 10 mobile API.
+ * Tracking remains disabled until the API contract is merged, deployed and smoke-tested.
  */
 public final class ArrivalGeofenceManager {
     public static final String PREFS = "izarzadca_preference";
@@ -73,9 +73,9 @@ public final class ArrivalGeofenceManager {
     private static LocationCallback locationCallback;
     private static final okhttp3.MediaType JSON = okhttp3.MediaType.parse("application/json; charset=utf-8");
 
-    // The deployed mobile API does not expose Provider/Arrival/Orders or
-    // Provider/Arrival/{id}/Location. Keep arrival tracking disabled until
-    // an approved server contract is available; never call guessed endpoints.
+    // The exact routes are implemented in backend PR #40, but that PR is not
+    // merged/deployed yet. Do not activate background location uploads until
+    // api.serviceapp.mobi has the routes and authenticated smoke tests pass.
     private static final boolean ARRIVAL_API_CONTRACT_AVAILABLE = false;
 
     public static boolean isArrivalApiAvailable() { return ARRIVAL_API_CONTRACT_AVAILABLE; }
@@ -84,6 +84,15 @@ public final class ArrivalGeofenceManager {
 
     public static String token(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("token", null);
+    }
+
+    public static String authorizationHeader(String rawToken) {
+        if (rawToken == null) return null;
+        String normalized = rawToken.trim();
+        while (normalized.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            normalized = normalized.substring(7).trim();
+        }
+        return normalized.isEmpty() ? null : "Bearer " + normalized;
     }
 
     public static boolean hasCurrentConsent(Context context) {
@@ -121,9 +130,14 @@ public final class ArrivalGeofenceManager {
         }
         startPeriodicReconciliation(context.getApplicationContext());
         if (!SYNC_IN_FLIGHT.compareAndSet(false, true)) return;
-        String token = token(context);
+        String authorization = authorizationHeader(token(context));
+        if (authorization == null) {
+            SYNC_IN_FLIGHT.set(false);
+            stop(context);
+            return;
+        }
         Request request = new Request.Builder().url(BuildConfig.CORE_API_BASE_URL + "Provider/Arrival/Orders")
-                .header("Authorization", token).get().build();
+                .header("Authorization", authorization).get().build();
         HTTP.newCall(request).enqueue(new Callback() {
             @Override public void onFailure(Call call, IOException e) {
                 SYNC_IN_FLIGHT.set(false);
@@ -245,8 +259,8 @@ public final class ArrivalGeofenceManager {
 
     private static void uploadLocation(Context context, String orderId, Location location) {
         if (!hasCurrentConsent(context)) return;
-        String auth = token(context);
-        if (auth == null || auth.isEmpty()) return;
+        String auth = authorizationHeader(token(context));
+        if (auth == null) return;
         try {
             JSONObject body = new JSONObject();
             body.put("latitude", location.getLatitude());

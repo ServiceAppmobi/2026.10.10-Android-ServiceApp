@@ -8,7 +8,8 @@ object ReceptionistStrings {
         val locale = Locale.getDefault()
         return when (locale.language.lowercase(Locale.ROOT)) {
             "zh" -> if (locale.script.equals("Hant", true) || locale.country in setOf("TW", "HK", "MO")) "zh-Hant" else "zh-Hans"
-            "en", "pl", "pt", "es", "de", "fr", "nl", "it", "ru", "tr", "ja", "uk" -> locale.language.lowercase(Locale.ROOT)
+            "en", "pl", "pt", "es", "de", "fr", "nl", "it", "ru", "tr", "ja", "uk",
+            "ar", "bn", "hi", "ko", "ur", "vi" -> locale.language.lowercase(Locale.ROOT)
             else -> "en"
         }
     }
