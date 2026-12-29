@@ -16,6 +16,9 @@ public interface PromotionApi {
     @GET("Payment/promotion-audience")
     Observable<JsonObject> getPromotionAudience(@Query("radius") double radiusKm);
 
+    @POST("Payment/promotion-quote")
+    Observable<JsonObject> getPromotionQuote(@Body JsonObject request);
+
     @POST("Payment/create-promotion-payment-intent")
     Observable<JsonObject> createPromotionPaymentIntent(@Body JsonObject request);
 
