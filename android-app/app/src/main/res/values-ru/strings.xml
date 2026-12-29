@@ -410,4 +410,13 @@
     <string name="whatsapp_invite_not_now">Не сейчас</string>
     <string name="whatsapp_invite_share_error">Не удалось открыть меню отправки. Попробуйте еще раз.</string>
     <string name="whatsapp_invite_channel">Социальные приглашения</string>
+    <string name="promotion_min_recipients_info">Для достижения минимальной суммы оплаты требуется не менее %1$d получателей.</string>
+    <string name="promotion_map_location_unavailable">Местоположение недоступно в вашем профиле.</string>
+    <string name="promotion_free">Бесплатно</string>
+    <string name="promotion_quote_pending">Стоимость будет подтверждена сервером.</string>
+    <string name="promotion_verify_payment">Проверить оплату</string>
+    <string name="promotion_payment_sent">Оплата подтверждена. Продвижение отправлено %1$d получателям.</string>
+    <string name="promotion_payment_dispatched">Оплата подтверждена. Продвижение поставлено в очередь на отправку.</string>
+    <string name="promotion_payment_pending">Оплата ещё не подтверждена. Не оплачивайте повторно; попробуйте проверить позже.</string>
+    <string name="promotion_payment_verification_delayed">Платёж может ещё обрабатываться. Не оплачивайте повторно; проверьте позже.</string>
 </resources>
