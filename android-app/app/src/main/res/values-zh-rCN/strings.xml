@@ -407,4 +407,13 @@
     <string name="whatsapp_invite_not_now">暂不</string>
     <string name="whatsapp_invite_share_error">无法打开分享功能，请重试。</string>
     <string name="whatsapp_invite_channel">社交邀请</string>
+    <string name="promotion_min_recipients_info">至少需要%1$d位接收者才能达到最低付款金额。</string>
+    <string name="promotion_map_location_unavailable">个人资料中没有可用的位置。</string>
+    <string name="promotion_free">免费</string>
+    <string name="promotion_quote_pending">价格将由服务器确认。</string>
+    <string name="promotion_verify_payment">检查付款</string>
+    <string name="promotion_payment_sent">付款已确认。推广已发送给%1$d位接收者。</string>
+    <string name="promotion_payment_dispatched">付款已确认。推广已加入发送队列。</string>
+    <string name="promotion_payment_pending">付款尚未确认。请勿重复付款；稍后再试。</string>
+    <string name="promotion_payment_verification_delayed">付款可能仍在处理中。请勿重复付款；稍后再次检查。</string>
 </resources>
