@@ -23,6 +23,11 @@ public class PromotionRadiusParserTest {
     }
 
     @Test
+    public void enforcesTheServerMinimumRadius() {
+        assertEquals(1.0, PromoteServiceActivity.parsePromotionRadiusKm("0.5 km"), 0.001);
+    }
+
+    @Test
     public void acceptsTheServerMaximumRadius() {
         assertEquals(20015.1, PromoteServiceActivity.parsePromotionRadiusKm("20015.1 km"), 0.001);
     }
