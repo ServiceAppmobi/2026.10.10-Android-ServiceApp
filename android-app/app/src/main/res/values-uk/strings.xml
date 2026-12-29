@@ -331,4 +331,13 @@
     <string name="whatsapp_invite_not_now">Не зараз</string>
     <string name="whatsapp_invite_share_error">Не вдалося відкрити поширення. Спробуйте ще раз.</string>
     <string name="whatsapp_invite_channel">Соціальні запрошення</string>
+    <string name="promotion_min_recipients_info">Для досягнення мінімальної суми платежу потрібно щонайменше %1$d отримувачів.</string>
+    <string name="promotion_map_location_unavailable">Місцезнаходження недоступне у вашому профілі.</string>
+    <string name="promotion_free">Безкоштовно</string>
+    <string name="promotion_quote_pending">Ціну буде підтверджено сервером.</string>
+    <string name="promotion_verify_payment">Перевірити оплату</string>
+    <string name="promotion_payment_sent">Оплату підтверджено. Просування надіслано %1$d отримувачам.</string>
+    <string name="promotion_payment_dispatched">Оплату підтверджено. Просування додано до черги на надсилання.</string>
+    <string name="promotion_payment_pending">Оплату ще не підтверджено. Не сплачуйте повторно; спробуйте перевірити трохи пізніше.</string>
+    <string name="promotion_payment_verification_delayed">Оплата може ще оброблятися. Не сплачуйте повторно; перевірте пізніше.</string>
 </resources>

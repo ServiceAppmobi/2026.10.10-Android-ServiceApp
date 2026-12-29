@@ -411,4 +411,13 @@
     <string name="whatsapp_invite_not_now">Şimdi değil</string>
     <string name="whatsapp_invite_share_error">Paylaşım açılamadı. Lütfen tekrar dene.</string>
     <string name="whatsapp_invite_channel">Sosyal davetler</string>
+    <string name="promotion_min_recipients_info">Minimum ödeme tutarı için en az %1$d alıcı gerekir.</string>
+    <string name="promotion_map_location_unavailable">Konum profilinizde mevcut değil.</string>
+    <string name="promotion_free">Ücretsiz</string>
+    <string name="promotion_quote_pending">Fiyat sunucu tarafından onaylanacaktır.</string>
+    <string name="promotion_verify_payment">Ödemeyi kontrol et</string>
+    <string name="promotion_payment_sent">Ödeme onaylandı. Tanıtım %1$d alıcıya gönderildi.</string>
+    <string name="promotion_payment_dispatched">Ödeme onaylandı. Tanıtım gönderim kuyruğuna alındı.</string>
+    <string name="promotion_payment_pending">Ödeme henüz onaylanmadı. Tekrar ödeme yapmayın; biraz sonra yeniden kontrol edin.</string>
+    <string name="promotion_payment_verification_delayed">Ödeme hâlâ işleniyor olabilir. Tekrar ödeme yapmayın; daha sonra kontrol edin.</string>
 </resources>

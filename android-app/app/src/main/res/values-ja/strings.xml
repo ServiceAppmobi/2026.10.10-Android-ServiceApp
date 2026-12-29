@@ -409,4 +409,13 @@
     <string name="whatsapp_invite_not_now">今はしない</string>
     <string name="whatsapp_invite_share_error">共有を開けませんでした。もう一度お試しください。</string>
     <string name="whatsapp_invite_channel">ソーシャル招待</string>
+    <string name="promotion_min_recipients_info">最低支払額を満たすには、少なくとも%1$d人の受信者が必要です。</string>
+    <string name="promotion_map_location_unavailable">プロフィールで位置情報を利用できません。</string>
+    <string name="promotion_free">無料</string>
+    <string name="promotion_quote_pending">料金はサーバーで確認されます。</string>
+    <string name="promotion_verify_payment">支払いを確認</string>
+    <string name="promotion_payment_sent">支払いが確認されました。プロモーションを%1$d人に送信しました。</string>
+    <string name="promotion_payment_dispatched">支払いが確認されました。プロモーションは送信待ちです。</string>
+    <string name="promotion_payment_pending">支払いはまだ確認されていません。二重に支払わず、しばらくしてから再確認してください。</string>
+    <string name="promotion_payment_verification_delayed">支払い処理中の可能性があります。二重に支払わず、後でもう一度確認してください。</string>
 </resources>

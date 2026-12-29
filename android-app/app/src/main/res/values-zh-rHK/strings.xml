@@ -395,4 +395,13 @@
     <string name="service_summary">服务概要</string>
 
     <string name="principal">主要的</string>
+    <string name="promotion_min_recipients_info">至少需要%1$d位接收者才能達到最低付款金額。</string>
+    <string name="promotion_map_location_unavailable">個人資料中沒有可用的位置。</string>
+    <string name="promotion_free">免費</string>
+    <string name="promotion_quote_pending">價格將由伺服器確認。</string>
+    <string name="promotion_verify_payment">檢查付款</string>
+    <string name="promotion_payment_sent">付款已確認。推廣已發送給%1$d位接收者。</string>
+    <string name="promotion_payment_dispatched">付款已確認。推廣已加入傳送佇列。</string>
+    <string name="promotion_payment_pending">付款尚未確認。請勿重複付款；稍後再試。</string>
+    <string name="promotion_payment_verification_delayed">付款可能仍在處理中。請勿重複付款；稍後再次檢查。</string>
 </resources>

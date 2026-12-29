@@ -331,4 +331,13 @@
     <string name="whatsapp_invite_not_now">Niet nu</string>
     <string name="whatsapp_invite_share_error">Delen kon niet worden geopend. Probeer het opnieuw.</string>
     <string name="whatsapp_invite_channel">Sociale uitnodigingen</string>
+    <string name="promotion_min_recipients_info">Minimaal %1$d ontvangers zijn vereist om het minimale betalingsbedrag te bereiken.</string>
+    <string name="promotion_map_location_unavailable">Locatie is niet beschikbaar in je profiel.</string>
+    <string name="promotion_free">Gratis</string>
+    <string name="promotion_quote_pending">De prijs wordt door de server bevestigd.</string>
+    <string name="promotion_verify_payment">Betaling controleren</string>
+    <string name="promotion_payment_sent">Betaling bevestigd. Promotie verzonden naar %1$d ontvangers.</string>
+    <string name="promotion_payment_dispatched">Betaling bevestigd. Promotie is klaargezet voor verzending.</string>
+    <string name="promotion_payment_pending">Betaling is nog niet bevestigd. Betaal niet opnieuw; probeer het zo meteen nog eens.</string>
+    <string name="promotion_payment_verification_delayed">De betaling wordt mogelijk nog verwerkt. Betaal niet opnieuw; controleer het later.</string>
 </resources>

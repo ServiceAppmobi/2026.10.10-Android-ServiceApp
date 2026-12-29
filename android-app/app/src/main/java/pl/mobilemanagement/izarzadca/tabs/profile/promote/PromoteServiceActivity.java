@@ -2,12 +2,15 @@ package pl.mobilemanagement.izarzadca.tabs.profile.promote;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.MenuItem;
+import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.TextView;
+import android.widget.SeekBar;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
@@ -15,6 +18,11 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
 import com.google.gson.JsonObject;
+import com.google.android.gms.maps.CameraUpdateFactory;
+import com.google.android.gms.maps.GoogleMap;
+import com.google.android.gms.maps.model.CircleOptions;
+import com.google.android.gms.maps.model.LatLng;
+import com.google.android.gms.maps.model.MarkerOptions;
 import com.stripe.android.paymentsheet.PaymentSheet;
 import com.stripe.android.paymentsheet.PaymentSheetResult;
 
@@ -47,6 +55,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
     private ActivityPromoteServiceBinding binding;
     private PaymentSheet paymentSheet;
+    private GoogleMap promotionMap;
+    private int currentStep = 1;
     private Subscription profileSubscription;
     private Subscription distanceAreaSubscription;
     private Subscription policySubscription;
@@ -85,6 +95,11 @@ public class PromoteServiceActivity extends AppCompatActivity {
         App.component.inject(this);
         binding = ActivityPromoteServiceBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        binding.promotionMap.onCreate(savedInstanceState);
+        binding.promotionMap.getMapAsync(map -> {
+            promotionMap = map;
+            updatePromotionMap();
+        });
 
         Toolbar toolbar = binding.toolbar.toolbarWhiteArrow;
         setSupportActionBar(toolbar);
@@ -92,26 +107,46 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
         defaultPayButtonLabel = binding.payNowButton.getText();
         binding.payNowButton.setEnabled(false);
+        binding.backButton.setOnClickListener(v -> goToPreviousStep());
+        binding.nextButton.setOnClickListener(v -> goToNextStep());
         binding.payNowButton.setOnClickListener(v -> {
             if (paymentIntentId != null && !paymentIntentId.isEmpty()) verifyPromotionPayment(0);
             else startCheckout();
         });
-        binding.serviceTypeSpinner.setOnItemClickListener((parent, view, position, id) -> refreshQuote());
-        binding.sendToUsersSpinner.setOnItemClickListener((parent, view, position, id) -> {
-            String selected = String.valueOf(parent.getItemAtPosition(position));
-            try {
-                selectedRecipients = Integer.parseInt(selected);
+        binding.serviceTypeSpinner.setOnItemClickListener((parent, view, position, id) -> {
+            updateWizardButtons();
+            updatePaymentSummary();
+        });
+        binding.sendToUsersSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                selectedRecipients = effectiveMinimumRecipients() + progress;
+                binding.sendToUsersValue.setText(String.valueOf(selectedRecipients));
+                Rx.safeUnsubscribe(quoteSubscription);
+                quoteTotalMinor = 0L;
+                quoteValid = false;
+                binding.totalPriceText.setText(getString(R.string.promotion_quote_pending));
+                updatePayButton();
+                updateWizardButtons();
+                updatePaymentSummary();
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar seekBar) { }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
                 refreshQuote();
-            } catch (NumberFormatException ignored) {
-                showMessage(getString(R.string.promotion_error_generic));
             }
         });
 
+        updateWizardStep();
         loadProfile();
         loadPromotionRules();
     }
 
     private void loadProfile() {
+        Rx.safeUnsubscribe(profileSubscription, distanceAreaSubscription, audienceSubscription, quoteSubscription);
         // Use the current server profile and resolve its saved service-area ID
         // against the same distance-area dictionary used by the Profile editor.
         profileSubscription = userService.getProfileFromApi()
@@ -127,9 +162,11 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     if (services.isEmpty()) {
                         showMessage(getString(R.string.choose_service_type));
                         updatePayButton();
+                        updateWizardStep();
                         return;
                     }
                     binding.serviceTypeSpinner.setText(names.get(0), false);
+                    updateWizardButtons();
                     resolveSavedServiceArea(user);
                 }, error -> {
                     showMessage(getString(R.string.promotion_error_generic));
@@ -138,6 +175,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void resolveSavedServiceArea(UserProfile user) {
+        Rx.safeUnsubscribe(distanceAreaSubscription);
         distanceAreaSubscription = profileApi.getDistanceArea()
                 .compose(Rx.applySchedulers())
                 .subscribe(areas -> {
@@ -159,6 +197,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     } else {
                         applyProfileAreaFallback(user);
                     }
+                    updatePromotionMap();
                     loadAudience();
                 }, error -> {
                     applyProfileAreaFallback(user);
@@ -172,6 +211,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         if (user.companyBusinessArea != null) {
             binding.companyAreaSpinner.setText(user.companyBusinessArea, false);
         }
+        updatePromotionMap();
     }
 
     private void loadPromotionRules() {
@@ -196,6 +236,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     paymentAvailable = promotionEnabled && boolValue(policy, "paymentAvailable", true);
                     refreshRecipientOptions();
                     refreshQuote();
+                    updateWizardButtons();
                 }, error -> {
                     // If the policy lookup is temporarily unavailable, retain
                     // documented API defaults. The separate promotion-quote call
@@ -214,6 +255,11 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void loadAudience() {
+        Rx.safeUnsubscribe(audienceSubscription, quoteSubscription);
+        audienceCount = 0;
+        quoteValid = false;
+        binding.countOfPotentialCustomers.setText("…");
+        updateWizardButtons();
         audienceSubscription = promotionApi.getPromotionAudience(promotionRadiusKm())
                 .compose(Rx.applySchedulers())
                 .subscribe(audience -> {
@@ -226,33 +272,44 @@ public class PromoteServiceActivity extends AppCompatActivity {
                             Math.max(effectiveMinimumRecipients(), selectedRecipients));
                     refreshRecipientOptions();
                     refreshQuote();
+                    updateWizardButtons();
+                    updatePaymentSummary();
                 }, error -> {
                     audienceCount = 0;
                     binding.countOfPotentialCustomers.setText("0");
                     quoteValid = false;
                     updatePayButton();
+                    updateWizardButtons();
                     showMessage(getString(R.string.promotion_error_generic));
                 });
     }
 
     private void refreshRecipientOptions() {
-        List<String> options = new ArrayList<>();
+        int minimum = effectiveMinimumRecipients();
         int upper = Math.min(audienceCount, maximumRecipients);
-        int start = effectiveMinimumRecipients();
-        if (upper >= start) {
-            options.add(String.valueOf(start));
-            for (int n = start + 10; n < upper; n += 10) options.add(String.valueOf(n));
-            if (upper > start && !options.contains(String.valueOf(upper))) options.add(String.valueOf(upper));
+        if (upper < minimum) {
+            selectedRecipients = Math.max(0, upper);
+            binding.sendToUsersSlider.setMax(0);
+            binding.sendToUsersSlider.setProgress(0);
+            binding.sendToUsersSlider.setEnabled(false);
+            binding.sendToUsersValue.setText(String.valueOf(selectedRecipients));
+            binding.recipientRangeText.setText("");
+        } else {
+            selectedRecipients = Math.max(minimum, Math.min(upper, selectedRecipients));
+            binding.sendToUsersSlider.setMax(upper - minimum);
+            binding.sendToUsersSlider.setProgress(selectedRecipients - minimum);
+            binding.sendToUsersSlider.setEnabled(true);
+            binding.sendToUsersValue.setText(String.valueOf(selectedRecipients));
+            binding.recipientRangeText.setText(minimum + " – " + upper);
         }
-        binding.sendToUsersSpinner.setAdapter(new ArrayAdapter<>(this,
-                android.R.layout.simple_list_item_1, options));
-        if (selectedRecipients > 0 && upper >= selectedRecipients) {
-            binding.sendToUsersSpinner.setText(String.valueOf(selectedRecipients), false);
-        } else if (!options.isEmpty()) {
-            selectedRecipients = Integer.parseInt(options.get(0));
-            binding.sendToUsersSpinner.setText(options.get(0), false);
+        if (minimum > 10) {
+            binding.minRecipientsInfo.setVisibility(View.VISIBLE);
+            binding.minRecipientsInfo.setText(getString(R.string.promotion_min_recipients_info, minimum));
+        } else {
+            binding.minRecipientsInfo.setVisibility(View.GONE);
         }
         updatePayButton();
+        updateWizardButtons();
     }
 
     private int effectiveMinimumRecipients() {
@@ -274,16 +331,19 @@ public class PromoteServiceActivity extends AppCompatActivity {
             if (!paymentAvailable) {
                 binding.totalPriceText.setText(getString(R.string.promotion_error_generic));
             } else if (!paymentRequired) {
-                binding.totalPriceText.setText("Gratis");
+                binding.totalPriceText.setText(getString(R.string.promotion_free));
             } else {
-                binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+                binding.totalPriceText.setText(getString(R.string.promotion_quote_pending));
             }
             updatePayButton();
+            updateWizardButtons();
+            updatePaymentSummary();
             return;
         }
 
-        // The API resolves the provider's country-specific Stripe product and
-        // currency. Do not estimate a price from a global or client-side value.
+        // Do not advance using a stale quote while the server recalculates.
+        quoteValid = false;
+        updateWizardButtons();
         JsonObject request = new JsonObject();
         request.addProperty("recipientCount", selectedRecipients);
         Rx.safeUnsubscribe(quoteSubscription);
@@ -319,23 +379,26 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     if (!paymentAvailable) {
                         binding.totalPriceText.setText(getString(R.string.promotion_error_generic));
                     } else if (!paymentRequired) {
-                        binding.totalPriceText.setText("Gratis");
+                        binding.totalPriceText.setText(getString(R.string.promotion_free));
                     } else if (quoteTotalMinor > 0) {
                         binding.totalPriceText.setText(formatAmount(quoteTotalMinor, quoteCurrency));
                     } else {
-                        binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+                        binding.totalPriceText.setText(getString(R.string.promotion_quote_pending));
                     }
                     updatePayButton();
+                    updateWizardButtons();
+                    updatePaymentSummary();
                 }, error -> {
-                    // If the quote endpoint is temporarily unavailable, retain
-                    // the server-authoritative checkout path instead of inventing a price.
+                    // The checkout endpoint remains authoritative if quote preview is unavailable.
                     quoteTotalMinor = 0L;
                     quoteValid = paymentAvailable && !services.isEmpty()
                             && audienceCount >= minimum
                             && selectedRecipients >= minimum
                             && selectedRecipients <= audienceCount;
-                    binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+                    binding.totalPriceText.setText(getString(R.string.promotion_quote_pending));
                     updatePayButton();
+                    updateWizardButtons();
+                    updatePaymentSummary();
                 });
     }
 
@@ -394,6 +457,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
             binding.totalPriceText.setText(formatAmount(amount, quoteCurrency));
         }
         paymentRequired = boolValue(root, "paymentRequired", true);
+        updatePayButton();
         if (!paymentRequired) {
             verifyPromotionPayment(0);
             return;
@@ -407,15 +471,15 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
     private void presentCardPayment(JsonObject json) {
         if (paymentIntentClientSecret == null || paymentIntentClientSecret.isEmpty()) {
-            updatePayButton();
+            clearPendingPayment();
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
         String publishableKey = stringValue(json, "publishableKey");
         if (publishableKey == null || publishableKey.isEmpty()) publishableKey = BuildConfig.STRIPE_PUBLISHABLE_KEY;
         if (publishableKey == null || publishableKey.isEmpty()) {
+            clearPendingPayment();
             showMessage(getString(R.string.promotion_error_generic));
-            updatePayButton();
             return;
         }
         com.stripe.android.PaymentConfiguration.init(getApplicationContext(), publishableKey);
@@ -465,14 +529,14 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     if (paid || "sent".equalsIgnoreCase(status)) {
                         int sent = intValue(result, "notificationsSent", "0");
                         showMessage(sent > 0
-                                ? "Płatność potwierdzona. Promocja wysłana do " + sent + " odbiorców."
-                                : "Płatność potwierdzona. Promocja została przekazana do wysyłki.");
+                                ? getString(R.string.promotion_payment_sent, sent)
+                                : getString(R.string.promotion_payment_dispatched));
                         clearPendingPayment();
                         finish();
                     } else if (attempt < 5) {
                         verifyHandler.postDelayed(() -> verifyPromotionPayment(attempt + 1), 3000L);
                     } else {
-                        showMessage("Płatność nie została jeszcze potwierdzona. Nie płać ponownie; spróbuj ponownie za chwilę.");
+                        showMessage(getString(R.string.promotion_payment_pending));
                         // Keep the PaymentIntent IDs so the provider cannot accidentally
                         // create a second charge while confirmation is unresolved.
                         updatePayButton();
@@ -481,7 +545,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     if (attempt < 5) {
                         verifyHandler.postDelayed(() -> verifyPromotionPayment(attempt + 1), 3000L);
                     } else {
-                        showMessage("Płatność może być w toku. Nie płać ponownie; ponów weryfikację później.");
+                        showMessage(getString(R.string.promotion_payment_verification_delayed));
                         updatePayButton();
                     }
                 });
@@ -535,14 +599,135 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private void updatePayButton() {
         boolean unresolvedPayment = paymentIntentId != null && !paymentIntentId.isEmpty();
         if (unresolvedPayment) {
-            binding.payNowButton.setText("Sprawdź płatność");
+            binding.payNowButton.setText(getString(R.string.promotion_verify_payment));
             binding.payNowButton.setEnabled(true);
+            updateWizardButtons();
             return;
         }
         if (defaultPayButtonLabel != null) binding.payNowButton.setText(defaultPayButtonLabel);
         binding.payNowButton.setEnabled(quoteValid && audienceCount >= minimumRecipients
                 && selectedRecipients >= minimumRecipients && selectedRecipients <= audienceCount
                 && !services.isEmpty());
+        updateWizardButtons();
+    }
+
+    private void updateWizardStep() {
+        binding.step1Container.setVisibility(currentStep == 1 ? View.VISIBLE : View.GONE);
+        binding.step2Container.setVisibility(currentStep == 2 ? View.VISIBLE : View.GONE);
+        binding.step3Container.setVisibility(currentStep == 3 ? View.VISIBLE : View.GONE);
+        binding.step4Container.setVisibility(currentStep == 4 ? View.VISIBLE : View.GONE);
+        binding.stepCaption.setText(currentStep + "/4");
+        binding.stepProgress.setProgress(currentStep * 25);
+        String title;
+        switch (currentStep) {
+            case 1: title = getString(R.string.choose_service_type); break;
+            case 2: title = getString(R.string.potential_customers_text); break;
+            case 3: title = getString(R.string.send_to_users_text); break;
+            default: title = getString(R.string.payment_message_title_ok); break;
+        }
+        binding.stepTitle.setText(title);
+        if (getSupportActionBar() != null) getSupportActionBar().setTitle(getString(R.string.promote_my_service));
+        binding.priceFooter.setVisibility(currentStep >= 3 ? View.VISIBLE : View.GONE);
+        updateWizardButtons();
+        updatePayButton();
+        if (currentStep == 4) updatePaymentSummary();
+    }
+
+    private void updateWizardButtons() {
+        if (binding == null) return;
+        binding.backButton.setVisibility(currentStep > 1 ? View.VISIBLE : View.GONE);
+        boolean paymentPending = paymentIntentId != null && !paymentIntentId.isEmpty();
+        binding.backButton.setEnabled(!paymentPending);
+        binding.backButton.setAlpha(paymentPending ? 0.5f : 1f);
+        binding.nextButton.setVisibility(currentStep < 4 ? View.VISIBLE : View.GONE);
+        binding.payNowButton.setVisibility(currentStep == 4 ? View.VISIBLE : View.GONE);
+        boolean canAdvance;
+        if (currentStep == 1) {
+            canAdvance = !services.isEmpty();
+        } else if (currentStep == 2) {
+            canAdvance = profile != null && audienceCount >= effectiveMinimumRecipients();
+        } else if (currentStep == 3) {
+            canAdvance = quoteValid;
+        } else {
+            canAdvance = false;
+        }
+        binding.nextButton.setEnabled(canAdvance);
+        binding.nextButton.setAlpha(canAdvance ? 1f : 0.5f);
+    }
+
+    private void goToNextStep() {
+        if (currentStep == 1) {
+            if (services.isEmpty()) {
+                showMessage(getString(R.string.choose_service_type));
+                return;
+            }
+            currentStep = 2;
+        } else if (currentStep == 2) {
+            if (audienceCount < effectiveMinimumRecipients()) {
+                showMessage(getString(R.string.promotion_error_generic));
+                return;
+            }
+            currentStep = 3;
+            refreshQuote();
+        } else if (currentStep == 3) {
+            if (!quoteValid) {
+                showMessage(getString(R.string.promotion_error_generic));
+                return;
+            }
+            currentStep = 4;
+            updatePaymentSummary();
+        }
+        updateWizardStep();
+    }
+
+    private void goToPreviousStep() {
+        if (paymentIntentId != null && !paymentIntentId.isEmpty()) {
+            showMessage(getString(R.string.promotion_payment_pending));
+            return;
+        }
+        if (currentStep <= 1) {
+            finish();
+            return;
+        }
+        currentStep--;
+        updateWizardStep();
+    }
+
+    private void updatePaymentSummary() {
+        if (binding == null) return;
+        String serviceName = binding.serviceTypeSpinner.getText() == null
+                ? "" : binding.serviceTypeSpinner.getText().toString();
+        String areaName = binding.companyAreaSpinner.getText() == null
+                ? "" : binding.companyAreaSpinner.getText().toString();
+        String summary = getString(R.string.summary_order) + ": " + serviceName
+                + "\n" + getString(R.string.registration_company_data_range) + ": " + areaName
+                + "\n" + getString(R.string.potential_customers_text) + ": " + audienceCount
+                + "\n" + getString(R.string.send_to_users_text) + ": " + selectedRecipients;
+        binding.paymentSummaryText.setText(summary);
+    }
+
+    private void updatePromotionMap() {
+        if (binding == null) return;
+        boolean hasCoordinates = profile != null
+                && (Math.abs(profile.lat) > 0.000001 || Math.abs(profile.lng) > 0.000001);
+        binding.promotionMap.setVisibility(hasCoordinates ? View.VISIBLE : View.GONE);
+        binding.mapUnavailableText.setVisibility(hasCoordinates ? View.GONE : View.VISIBLE);
+        if (!hasCoordinates || promotionMap == null) return;
+
+        LatLng center = new LatLng(profile.lat, profile.lng);
+        promotionMap.clear();
+        promotionMap.getUiSettings().setZoomControlsEnabled(true);
+        promotionMap.addMarker(new MarkerOptions().position(center)
+                .title(getString(R.string.registration_company_data_range)));
+        promotionMap.addCircle(new CircleOptions()
+                .center(center)
+                .radius(savedServiceRadiusKm * 1000.0)
+                .strokeColor(Color.rgb(22, 65, 148))
+                .strokeWidth(2.5f)
+                .fillColor(Color.argb(38, 22, 65, 148)));
+        double zoom = 12.0 - (Math.log(Math.max(1.0, savedServiceRadiusKm)) / Math.log(2.0));
+        float cameraZoom = (float) Math.max(1.0, Math.min(15.0, zoom));
+        promotionMap.moveCamera(CameraUpdateFactory.newLatLngZoom(center, cameraZoom));
     }
 
     private String formatAmount(long minor, String currency) {
@@ -602,11 +787,48 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        binding.promotionMap.onStart();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        binding.promotionMap.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        binding.promotionMap.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        binding.promotionMap.onStop();
+        super.onStop();
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        binding.promotionMap.onLowMemory();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        binding.promotionMap.onSaveInstanceState(outState);
+    }
+
+    @Override
     protected void onDestroy() {
-        super.onDestroy();
+        binding.promotionMap.onDestroy();
         Rx.safeUnsubscribe(profileSubscription, distanceAreaSubscription, policySubscription, audienceSubscription,
                 quoteSubscription, checkoutSubscription, verifySubscription);
         verifyHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     public static void start(Context context) {
@@ -614,9 +836,14 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     @Override
+    public void onBackPressed() {
+        goToPreviousStep();
+    }
+
+    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
-            finish();
+            goToPreviousStep();
             return true;
         }
         return super.onOptionsItemSelected(item);

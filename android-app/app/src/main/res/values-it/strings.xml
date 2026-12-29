@@ -331,4 +331,13 @@
     <string name="whatsapp_invite_not_now">Non ora</string>
     <string name="whatsapp_invite_share_error">Impossibile aprire la condivisione. Riprova.</string>
     <string name="whatsapp_invite_channel">Inviti social</string>
+    <string name="promotion_min_recipients_info">Sono necessari almeno %1$d destinatari per raggiungere l\'importo minimo del pagamento.</string>
+    <string name="promotion_map_location_unavailable">La posizione non è disponibile nel tuo profilo.</string>
+    <string name="promotion_free">Gratis</string>
+    <string name="promotion_quote_pending">Il prezzo sarà confermato dal server.</string>
+    <string name="promotion_verify_payment">Verifica pagamento</string>
+    <string name="promotion_payment_sent">Pagamento confermato. Promozione inviata a %1$d destinatari.</string>
+    <string name="promotion_payment_dispatched">Pagamento confermato. La promozione è stata messa in coda per l\'invio.</string>
+    <string name="promotion_payment_pending">Pagamento non ancora confermato. Non pagare di nuovo; riprova tra poco.</string>
+    <string name="promotion_payment_verification_delayed">Il pagamento potrebbe essere ancora in elaborazione. Non pagare di nuovo; controlla più tardi.</string>
 </resources>
