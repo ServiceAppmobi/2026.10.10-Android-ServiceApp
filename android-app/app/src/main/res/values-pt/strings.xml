@@ -424,4 +424,13 @@
     <string name="whatsapp_invite_not_now">Agora não</string>
     <string name="whatsapp_invite_share_error">Não foi possível abrir o compartilhamento. Tente novamente.</string>
     <string name="whatsapp_invite_channel">Convites sociais</string>
+    <string name="promotion_min_recipients_info">São necessários pelo menos %1$d destinatários para atingir o valor mínimo de pagamento.</string>
+    <string name="promotion_map_location_unavailable">A localização não está disponível no seu perfil.</string>
+    <string name="promotion_free">Grátis</string>
+    <string name="promotion_quote_pending">O preço será confirmado pelo servidor.</string>
+    <string name="promotion_verify_payment">Verificar pagamento</string>
+    <string name="promotion_payment_sent">Pagamento confirmado. Promoção enviada para %1$d destinatários.</string>
+    <string name="promotion_payment_dispatched">Pagamento confirmado. A promoção foi encaminhada para envio.</string>
+    <string name="promotion_payment_pending">O pagamento ainda não foi confirmado. Não pague novamente; tente verificar novamente em instantes.</string>
+    <string name="promotion_payment_verification_delayed">O pagamento pode ainda estar a ser processado. Não pague novamente; verifique mais tarde.</string>
 </resources>
