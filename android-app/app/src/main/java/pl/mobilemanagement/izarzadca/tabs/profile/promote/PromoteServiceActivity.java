@@ -267,18 +267,74 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 && audienceCount >= minimum
                 && selectedRecipients >= minimum
                 && selectedRecipients <= audienceCount;
-        quoteTotalMinor = unitAmountMinor > 0
-                ? unitAmountMinor * (long) selectedRecipients : 0L;
-        if (!paymentAvailable) {
-            binding.totalPriceText.setText(getString(R.string.promotion_error_generic));
-        } else if (!paymentRequired) {
-            binding.totalPriceText.setText("Gratis");
-        } else if (quoteTotalMinor > 0) {
-            binding.totalPriceText.setText(formatAmount(quoteTotalMinor, quoteCurrency));
-        } else {
-            binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+        if (!quoteValid) {
+            quoteTotalMinor = 0L;
+            if (!paymentAvailable) {
+                binding.totalPriceText.setText(getString(R.string.promotion_error_generic));
+            } else if (!paymentRequired) {
+                binding.totalPriceText.setText("Gratis");
+            } else {
+                binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+            }
+            updatePayButton();
+            return;
         }
-        updatePayButton();
+
+        // The API resolves the provider's country-specific Stripe product and
+        // currency. Do not estimate a price from a global or client-side value.
+        JsonObject request = new JsonObject();
+        request.addProperty("recipientCount", selectedRecipients);
+        Rx.safeUnsubscribe(quoteSubscription);
+        quoteSubscription = promotionApi.getPromotionQuote(request)
+                .compose(Rx.applySchedulers())
+                .subscribe(quote -> {
+                    paymentAvailable = boolValue(quote, "paymentAvailable", true);
+                    paymentRequired = boolValue(quote, "paymentRequired", true);
+                    minimumRecipients = Math.max(10, intValue(quote, "minRecipients", "10"));
+                    unitAmountMinor = longValue(quote, "unitAmountMinor", "unitAmountMinor", "0");
+                    minimumTotalMinor = longValue(quote, "minimumTotalAmountMinor",
+                            "minimumTotalAmountMinor", "0");
+                    currencyDecimals = Math.max(0, Math.min(3,
+                            intValue(quote, "currencyDecimals", "2")));
+                    String currency = stringValue(quote, "currency");
+                    if (currency != null && !currency.isEmpty()) {
+                        quoteCurrency = currency.toLowerCase(Locale.ROOT);
+                    }
+
+                    int required = effectiveMinimumRecipients();
+                    if (selectedRecipients < required && audienceCount >= required) {
+                        selectedRecipients = required;
+                        refreshRecipientOptions();
+                        refreshQuote();
+                        return;
+                    }
+
+                    quoteTotalMinor = longValue(quote, "totalAmountMinor", "totalAmountMinor", "0");
+                    quoteValid = paymentAvailable && !services.isEmpty()
+                            && audienceCount >= required
+                            && selectedRecipients >= required
+                            && selectedRecipients <= audienceCount;
+                    if (!paymentAvailable) {
+                        binding.totalPriceText.setText(getString(R.string.promotion_error_generic));
+                    } else if (!paymentRequired) {
+                        binding.totalPriceText.setText("Gratis");
+                    } else if (quoteTotalMinor > 0) {
+                        binding.totalPriceText.setText(formatAmount(quoteTotalMinor, quoteCurrency));
+                    } else {
+                        binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+                    }
+                    updatePayButton();
+                }, error -> {
+                    // If the quote endpoint is temporarily unavailable, retain
+                    // the server-authoritative checkout path instead of inventing a price.
+                    quoteTotalMinor = 0L;
+                    quoteValid = paymentAvailable && !services.isEmpty()
+                            && audienceCount >= minimum
+                            && selectedRecipients >= minimum
+                            && selectedRecipients <= audienceCount;
+                    binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+                    updatePayButton();
+                });
     }
 
     private void startCheckout() {
