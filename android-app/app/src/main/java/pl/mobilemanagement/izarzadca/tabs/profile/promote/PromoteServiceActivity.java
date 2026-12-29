@@ -313,9 +313,9 @@ public class PromoteServiceActivity extends AppCompatActivity {
             if (!paymentAvailable) {
                 binding.totalPriceText.setText(getString(R.string.promotion_error_generic));
             } else if (!paymentRequired) {
-                binding.totalPriceText.setText("Gratis");
+                binding.totalPriceText.setText(getString(R.string.promotion_free));
             } else {
-                binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+                binding.totalPriceText.setText(getString(R.string.promotion_quote_pending));
             }
             updatePayButton();
             updateWizardButtons();
@@ -517,7 +517,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     } else if (attempt < 5) {
                         verifyHandler.postDelayed(() -> verifyPromotionPayment(attempt + 1), 3000L);
                     } else {
-                        showMessage("Płatność nie została jeszcze potwierdzona. Nie płać ponownie; spróbuj ponownie za chwilę.");
+                        showMessage(getString(R.string.promotion_payment_pending));
                         // Keep the PaymentIntent IDs so the provider cannot accidentally
                         // create a second charge while confirmation is unresolved.
                         updatePayButton();
@@ -526,7 +526,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     if (attempt < 5) {
                         verifyHandler.postDelayed(() -> verifyPromotionPayment(attempt + 1), 3000L);
                     } else {
-                        showMessage("Płatność może być w toku. Nie płać ponownie; ponów weryfikację później.");
+                        showMessage(getString(R.string.promotion_payment_verification_delayed));
                         updatePayButton();
                     }
                 });
@@ -580,7 +580,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private void updatePayButton() {
         boolean unresolvedPayment = paymentIntentId != null && !paymentIntentId.isEmpty();
         if (unresolvedPayment) {
-            binding.payNowButton.setText("Sprawdź płatność");
+            binding.payNowButton.setText(getString(R.string.promotion_verify_payment));
             binding.payNowButton.setEnabled(true);
             return;
         }
@@ -595,7 +595,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         binding.step2Container.setVisibility(currentStep == 2 ? View.VISIBLE : View.GONE);
         binding.step3Container.setVisibility(currentStep == 3 ? View.VISIBLE : View.GONE);
         binding.step4Container.setVisibility(currentStep == 4 ? View.VISIBLE : View.GONE);
-        binding.stepCaption.setText("Krok " + currentStep + " z 4");
+        binding.stepCaption.setText(currentStep + "/4");
         binding.stepProgress.setProgress(currentStep * 25);
         String title;
         switch (currentStep) {
