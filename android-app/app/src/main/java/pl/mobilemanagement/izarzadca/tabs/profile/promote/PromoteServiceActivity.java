@@ -135,6 +135,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void loadProfile() {
+        Rx.safeUnsubscribe(profileSubscription, distanceAreaSubscription, audienceSubscription);
         // Use the current server profile and resolve its saved service-area ID
         // against the same distance-area dictionary used by the Profile editor.
         profileSubscription = userService.getProfileFromApi()
@@ -163,6 +164,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void resolveSavedServiceArea(UserProfile user) {
+        Rx.safeUnsubscribe(distanceAreaSubscription);
         distanceAreaSubscription = profileApi.getDistanceArea()
                 .compose(Rx.applySchedulers())
                 .subscribe(areas -> {
@@ -242,6 +244,11 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void loadAudience() {
+        Rx.safeUnsubscribe(audienceSubscription);
+        audienceCount = 0;
+        quoteValid = false;
+        binding.countOfPotentialCustomers.setText("…");
+        updateWizardButtons();
         audienceSubscription = promotionApi.getPromotionAudience(promotionRadiusKm())
                 .compose(Rx.applySchedulers())
                 .subscribe(audience -> {
