@@ -606,7 +606,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
             default: title = getString(R.string.payment_message_title_ok); break;
         }
         binding.stepTitle.setText(title);
-        if (getSupportActionBar() != null) getSupportActionBar().setTitle(getString(R.string.menu_promote_my_services));
+        if (getSupportActionBar() != null) getSupportActionBar().setTitle(getString(R.string.promote_my_service));
         binding.priceFooter.setVisibility(currentStep >= 3 ? View.VISIBLE : View.GONE);
         updateWizardButtons();
         updatePayButton();
@@ -682,7 +682,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private void updatePromotionMap() {
         if (binding == null) return;
         boolean hasCoordinates = profile != null
-                && (Math.abs(profile.latitude) > 0.000001 || Math.abs(profile.longitude) > 0.000001);
+                && (Math.abs(profile.lat) > 0.000001 || Math.abs(profile.lng) > 0.000001);
         binding.promotionMap.setVisibility(hasCoordinates ? View.VISIBLE : View.GONE);
         binding.mapUnavailableText.setVisibility(hasCoordinates ? View.GONE : View.VISIBLE);
         if (!hasCoordinates || promotionMap == null) return;
@@ -760,11 +760,48 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        binding.promotionMap.onStart();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        binding.promotionMap.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        binding.promotionMap.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        binding.promotionMap.onStop();
+        super.onStop();
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        binding.promotionMap.onLowMemory();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        binding.promotionMap.onSaveInstanceState(outState);
+    }
+
+    @Override
     protected void onDestroy() {
-        super.onDestroy();
+        binding.promotionMap.onDestroy();
         Rx.safeUnsubscribe(profileSubscription, distanceAreaSubscription, policySubscription, audienceSubscription,
                 quoteSubscription, checkoutSubscription, verifySubscription);
         verifyHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     public static void start(Context context) {
@@ -772,9 +809,14 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     @Override
+    public void onBackPressed() {
+        goToPreviousStep();
+    }
+
+    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
-            finish();
+            goToPreviousStep();
             return true;
         }
         return super.onOptionsItemSelected(item);
