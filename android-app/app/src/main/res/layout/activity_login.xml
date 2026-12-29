@@ -176,6 +176,20 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/or" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/demoLoginButton"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/offline_demo_login"
+                android:textAllCaps="false"
+                android:visibility="gone"
+                app:strokeColor="@color/main"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/btnGoogle" />
+
             <TextView
                 android:id="@+id/dont_have_account"
                 android:layout_width="wrap_content"
@@ -204,7 +218,7 @@
                 android:textStyle="bold"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toEndOf="@id/dont_have_account"
-                app:layout_constraintTop_toBottomOf="@id/btnGoogle" />
+                app:layout_constraintTop_toBottomOf="@id/demoLoginButton" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
     </ScrollView>

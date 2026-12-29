@@ -14,7 +14,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import pl.mobilemanagement.izarzadca.BuildConfig
 import pl.mobilemanagement.izarzadca.common.user.token.AccountTypeDataSource
+import pl.mobilemanagement.izarzadca.common.user.token.TokenDataSource
 import pl.mobilemanagement.izarzadca.tabs.profile.community.model.RequestDepositRequest
 import pl.mobilemanagement.izarzadca.tabs.profile.community.tabs.home.HomeApi
 import pl.mobilemanagement.izarzadca.tabs.profile.community.tabs.home.models.Apartment
@@ -25,7 +27,8 @@ import kotlin.coroutines.resumeWithException
 
 class MainActivityViewModel @Inject constructor(
     private val homeApi: HomeApi,
-    private val accountTypeDataSource: AccountTypeDataSource
+    private val accountTypeDataSource: AccountTypeDataSource,
+    private val tokenDataSource: TokenDataSource
 ): ViewModel() {
 
     enum class UserType {
@@ -63,6 +66,15 @@ class MainActivityViewModel @Inject constructor(
     val aiReceptionistLoaded: LiveData<Boolean> = _aiReceptionistLoaded
 
     init {
+        val token = tokenDataSource.getTokenInfo()
+        if (BuildConfig.DEBUG && token != null && token.startsWith("LOCAL_DEMO_ONLY:")) {
+            // Demo mode is a local UI preview only. Never call authenticated APIs.
+            _apartments.value = emptyList()
+            _userType.value = UserType.SERVICE_PROVIDER
+            _isProfessional.value = true
+            _aiReceptionist.value = false
+            _aiReceptionistLoaded.value = true
+        } else {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 _loading.postValue(true)
@@ -100,6 +112,7 @@ class MainActivityViewModel @Inject constructor(
             } finally {
                 _loading.postValue(false)
             }
+        }
         }
     }
 

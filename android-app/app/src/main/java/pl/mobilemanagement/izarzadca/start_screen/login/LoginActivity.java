@@ -20,6 +20,8 @@ import com.google.android.gms.tasks.Task;
 import javax.inject.Inject;
 
 import pl.mobilemanagement.izarzadca.App;
+import pl.mobilemanagement.izarzadca.BuildConfig;
+import pl.mobilemanagement.izarzadca.common.user.AccountType;
 import pl.mobilemanagement.izarzadca.R;
 import pl.mobilemanagement.izarzadca.common.di.DaggerViewModelFactory;
 import pl.mobilemanagement.izarzadca.common.notification.api.NotificationRegisterService;
@@ -80,6 +82,8 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
 
         viewModel = ViewModelProviders.of(this, viewModelFactory).get(LoginViewModel.class);
 
+        binding.demoLoginButton.setVisibility(BuildConfig.DEBUG ? View.VISIBLE : View.GONE);
+        binding.demoLoginButton.setOnClickListener(v -> startOfflineDemoSession());
         binding.loginButton.setOnClickListener(this);
         binding.forgotButton.setOnClickListener(this);
         binding.btnGoogle.setOnClickListener(this);
@@ -110,6 +114,22 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
         } else if (id == R.id.signUpText) {
             startActivity(new Intent(this, RegisterActivity.class));
         }
+    }
+
+    private void startOfflineDemoSession() {
+        if (!BuildConfig.DEBUG) {
+            return;
+        }
+
+        // This marker is intentionally not a server credential. MainActivity and
+        // its ViewModel recognize it as a local-only provider preview session.
+        tokenDataSource.saveTokenInfo("LOCAL_DEMO_ONLY:provider");
+        accountTypeDataSource.saveAccountType(AccountType.SERVICE_PROVIDER);
+        accountTypeDataSource.setVersionCode(BuildConfig.VERSION_CODE);
+
+        Toast.makeText(this, R.string.offline_demo_login, Toast.LENGTH_SHORT).show();
+        MainActivity.startActivity(this, TabToMove.MY_SERVICES);
+        finish();
     }
 
     private void signIn() {

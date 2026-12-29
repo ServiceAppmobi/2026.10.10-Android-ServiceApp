@@ -506,4 +506,6 @@
     <string name="promotion_payment_dispatched">Płatność potwierdzona. Promocja została przekazana do wysyłki.</string>
     <string name="promotion_payment_pending">Płatność nie została jeszcze potwierdzona. Nie płać ponownie; spróbuj ponownie za chwilę.</string>
     <string name="promotion_payment_verification_delayed">Płatność może być w toku. Nie płać ponownie; ponów weryfikację później.</string>
+    <string name="offline_demo_login">Otwórz wersję demonstracyjną offline</string>
+    <string name="offline_demo_banner">DEMO OFFLINE · lokalny profil przykładowy · bez danych na żywo</string>
 </resources>
