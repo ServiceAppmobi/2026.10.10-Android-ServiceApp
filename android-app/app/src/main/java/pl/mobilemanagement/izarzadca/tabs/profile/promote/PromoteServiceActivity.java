@@ -2,11 +2,14 @@ package pl.mobilemanagement.izarzadca.tabs.profile.promote;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.MenuItem;
+import android.view.View;
 import android.widget.ArrayAdapter;
+import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -15,6 +18,11 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
 import com.google.gson.JsonObject;
+import com.google.android.gms.maps.CameraUpdateFactory;
+import com.google.android.gms.maps.GoogleMap;
+import com.google.android.gms.maps.model.CircleOptions;
+import com.google.android.gms.maps.model.LatLng;
+import com.google.android.gms.maps.model.MarkerOptions;
 import com.stripe.android.paymentsheet.PaymentSheet;
 import com.stripe.android.paymentsheet.PaymentSheetResult;
 
@@ -35,6 +43,7 @@ import pl.mobilemanagement.izarzadca.common.user.profile.UserService;
 import pl.mobilemanagement.izarzadca.databinding.ActivityPromoteServiceBinding;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.service.model.ServiceModel;
 import pl.mobilemanagement.izarzadca.tabs.profile.api.ProfileApi;
+import pl.mobilemanagement.izarzadca.tabs.profile.ServiceAreaDialog;
 import pl.mobilemanagement.izarzadca.tabs.profile.promote.api.PromotionApi;
 import pl.mobilemanagement.izarzadca.tools.rx.Rx;
 import rx.Subscription;
@@ -47,6 +56,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
     private ActivityPromoteServiceBinding binding;
     private PaymentSheet paymentSheet;
+    private GoogleMap promotionMap;
+    private int currentStep = 1;
     private Subscription profileSubscription;
     private Subscription distanceAreaSubscription;
     private Subscription policySubscription;
@@ -85,6 +96,11 @@ public class PromoteServiceActivity extends AppCompatActivity {
         App.component.inject(this);
         binding = ActivityPromoteServiceBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        binding.promotionMap.onCreate(savedInstanceState);
+        binding.promotionMap.getMapAsync(map -> {
+            promotionMap = map;
+            updatePromotionMap();
+        });
 
         Toolbar toolbar = binding.toolbar.toolbarWhiteArrow;
         setSupportActionBar(toolbar);
@@ -92,6 +108,9 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
         defaultPayButtonLabel = binding.payNowButton.getText();
         binding.payNowButton.setEnabled(false);
+        binding.backButton.setOnClickListener(v -> goToPreviousStep());
+        binding.nextButton.setOnClickListener(v -> goToNextStep());
+        binding.changeAreaButton.setOnClickListener(v -> ServiceAreaDialog.show(this, this::loadProfile));
         binding.payNowButton.setOnClickListener(v -> {
             if (paymentIntentId != null && !paymentIntentId.isEmpty()) verifyPromotionPayment(0);
             else startCheckout();
