@@ -409,6 +409,13 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void unregisterAndLogout() {
+        if (isOfflineDemoSession()) {
+            tokenDataSource.clear();
+            accountTypeDataSource.clear();
+            LoginOrRegisterActivity.startOnTop(this);
+            finish();
+            return;
+        }
         NotificationRegisterService.markLogoutPending(this, tokenDataSource.getTokenInfo());
         notificationRegisterService.register(false, new Action0() {
             @Override
