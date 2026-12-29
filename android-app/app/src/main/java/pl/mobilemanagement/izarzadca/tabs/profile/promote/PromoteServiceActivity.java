@@ -126,6 +126,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 selectedRecipients = effectiveMinimumRecipients() + progress;
                 binding.sendToUsersValue.setText(String.valueOf(selectedRecipients));
                 quoteValid = false;
+                binding.totalPriceText.setText(getString(R.string.promotion_quote_pending));
                 updatePayButton();
                 updateWizardButtons();
                 updatePaymentSummary();
@@ -632,6 +633,9 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private void updateWizardButtons() {
         if (binding == null) return;
         binding.backButton.setVisibility(currentStep > 1 ? View.VISIBLE : View.GONE);
+        boolean paymentPending = paymentIntentId != null && !paymentIntentId.isEmpty();
+        binding.backButton.setEnabled(!paymentPending);
+        binding.backButton.setAlpha(paymentPending ? 0.5f : 1f);
         binding.nextButton.setVisibility(currentStep < 4 ? View.VISIBLE : View.GONE);
         binding.payNowButton.setVisibility(currentStep == 4 ? View.VISIBLE : View.GONE);
         boolean canAdvance;
@@ -674,6 +678,10 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void goToPreviousStep() {
+        if (paymentIntentId != null && !paymentIntentId.isEmpty()) {
+            showMessage(getString(R.string.promotion_payment_pending));
+            return;
+        }
         if (currentStep <= 1) {
             finish();
             return;
