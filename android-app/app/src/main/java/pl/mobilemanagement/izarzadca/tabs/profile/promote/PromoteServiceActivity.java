@@ -1,7 +1,5 @@
 package pl.mobilemanagement.izarzadca.tabs.profile.promote;
 
-import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
@@ -31,10 +29,12 @@ import javax.inject.Inject;
 import pl.mobilemanagement.izarzadca.App;
 import pl.mobilemanagement.izarzadca.BuildConfig;
 import pl.mobilemanagement.izarzadca.R;
+import pl.mobilemanagement.izarzadca.common.model.api.DistanceArea;
 import pl.mobilemanagement.izarzadca.common.user.profile.UserProfile;
 import pl.mobilemanagement.izarzadca.common.user.profile.UserService;
 import pl.mobilemanagement.izarzadca.databinding.ActivityPromoteServiceBinding;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.service.model.ServiceModel;
+import pl.mobilemanagement.izarzadca.tabs.profile.api.ProfileApi;
 import pl.mobilemanagement.izarzadca.tabs.profile.promote.api.PromotionApi;
 import pl.mobilemanagement.izarzadca.tools.rx.Rx;
 import rx.Subscription;
@@ -43,23 +43,26 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
     @Inject UserService userService;
     @Inject PromotionApi promotionApi;
+    @Inject ProfileApi profileApi;
 
     private ActivityPromoteServiceBinding binding;
     private PaymentSheet paymentSheet;
     private Subscription profileSubscription;
+    private Subscription distanceAreaSubscription;
     private Subscription policySubscription;
     private Subscription audienceSubscription;
     private Subscription quoteSubscription;
     private Subscription checkoutSubscription;
     private Subscription verifySubscription;
-    private Subscription cancelSubscription;
     private final Handler verifyHandler = new Handler(Looper.getMainLooper());
+    private CharSequence defaultPayButtonLabel;
 
     private final List<ServiceModel> services = new ArrayList<>();
     private UserProfile profile;
+    private double savedServiceRadiusKm = 10.0;
     private int audienceCount;
     private int minimumRecipients = 10;
-    private int maximumRecipients = 1000;
+    private int maximumRecipients = 10000;
     private int selectedRecipients;
     private long quoteTotalMinor;
     private long minimumTotalMinor;
@@ -68,10 +71,12 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private String quotePriceId = "";
     private boolean paymentRequired = true;
     private boolean paymentAvailable = true;
+    private boolean promotionEnabled = true;
     private int currencyDecimals = 2;
     private boolean quoteValid;
     private String checkoutKey = UUID.randomUUID().toString();
-    private String campaignId;
+    private String promotionId;
+    private String paymentIntentId;
     private String paymentIntentClientSecret;
 
     @Override
@@ -85,8 +90,12 @@ public class PromoteServiceActivity extends AppCompatActivity {
         setSupportActionBar(toolbar);
         paymentSheet = new PaymentSheet(this, this::onPaymentSheetResult);
 
+        defaultPayButtonLabel = binding.payNowButton.getText();
         binding.payNowButton.setEnabled(false);
-        binding.payNowButton.setOnClickListener(v -> startCheckout());
+        binding.payNowButton.setOnClickListener(v -> {
+            if (paymentIntentId != null && !paymentIntentId.isEmpty()) verifyPromotionPayment(0);
+            else startCheckout();
+        });
         binding.serviceTypeSpinner.setOnItemClickListener((parent, view, position, id) -> refreshQuote());
         binding.sendToUsersSpinner.setOnItemClickListener((parent, view, position, id) -> {
             String selected = String.valueOf(parent.getItemAtPosition(position));
@@ -103,7 +112,9 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void loadProfile() {
-        profileSubscription = userService.getProfileFromCacheAndApi()
+        // Use the current server profile and resolve its saved service-area ID
+        // against the same distance-area dictionary used by the Profile editor.
+        profileSubscription = userService.getProfileFromApi()
                 .compose(Rx.applySchedulers())
                 .subscribe(user -> {
                     profile = user;
@@ -113,20 +124,54 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     for (ServiceModel service : services) names.add(service.name);
                     binding.serviceTypeSpinner.setAdapter(new ArrayAdapter<>(this,
                             android.R.layout.simple_list_item_1, names));
-                    if (user.companyBusinessArea != null) {
-                        binding.companyAreaSpinner.setText(user.companyBusinessArea, false);
-                    }
                     if (services.isEmpty()) {
                         showMessage(getString(R.string.choose_service_type));
                         updatePayButton();
-                    } else {
-                        binding.serviceTypeSpinner.setText(names.get(0), false);
-                        loadAudience();
+                        return;
                     }
+                    binding.serviceTypeSpinner.setText(names.get(0), false);
+                    resolveSavedServiceArea(user);
                 }, error -> {
                     showMessage(getString(R.string.promotion_error_generic));
                     updatePayButton();
                 });
+    }
+
+    private void resolveSavedServiceArea(UserProfile user) {
+        distanceAreaSubscription = profileApi.getDistanceArea()
+                .compose(Rx.applySchedulers())
+                .subscribe(areas -> {
+                    DistanceArea selected = null;
+                    if (areas != null) {
+                        for (DistanceArea area : areas) {
+                            if (area != null && area.id == user.companyBusinessAreaId) {
+                                selected = area;
+                                break;
+                            }
+                        }
+                    }
+                    if (selected != null) {
+                        double parsed = parsePromotionRadiusKm(selected.value);
+                        if (parsed > 0) {
+                            savedServiceRadiusKm = parsed;
+                            binding.companyAreaSpinner.setText(selected.value, false);
+                        }
+                    } else {
+                        applyProfileAreaFallback(user);
+                    }
+                    loadAudience();
+                }, error -> {
+                    applyProfileAreaFallback(user);
+                    loadAudience();
+                });
+    }
+
+    private void applyProfileAreaFallback(UserProfile user) {
+        double parsed = parsePromotionRadiusKm(user.companyBusinessArea);
+        if (parsed > 0) savedServiceRadiusKm = parsed;
+        if (user.companyBusinessArea != null) {
+            binding.companyAreaSpinner.setText(user.companyBusinessArea, false);
+        }
     }
 
     private void loadPromotionRules() {
@@ -136,7 +181,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 .subscribe(policy -> {
                     minimumRecipients = Math.max(10, intValue(policy, "minRecipients", "10"));
                     maximumRecipients = Math.max(minimumRecipients,
-                            intValue(policy, "maxRecipients", "1000"));
+                            intValue(policy, "maxRecipients", "10000"));
                     minimumTotalMinor = longValue(policy, "minimumTotalAmountMinor",
                             "minimumTotalAmountMinor", "minimumTotal", "0");
                     unitAmountMinor = longValue(policy, "unitAmountMinor", "unitAmountMinor",
@@ -147,19 +192,20 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     currencyDecimals = Math.max(0, Math.min(3,
                             intValue(policy, "currencyDecimals", "2")));
                     paymentRequired = boolValue(policy, "paymentRequired", true);
-                    paymentAvailable = boolValue(policy, "paymentAvailable", true);
+                    promotionEnabled = boolValue(policy, "enabled", true);
+                    paymentAvailable = promotionEnabled && boolValue(policy, "paymentAvailable", true);
                     refreshRecipientOptions();
                     refreshQuote();
                 }, error -> {
-                    // The deployed shared WebService does not expose a separate
-                    // promotion-policy endpoint. Match iOS: use the documented
-                    // 10-recipient minimum and let create-promotion-payment-intent
-                    // calculate the authoritative amount on the server.
+                    // If the policy lookup is temporarily unavailable, retain
+                    // documented API defaults. The separate promotion-quote call
+                    // still resolves country-specific price and minimum recipients.
                     minimumRecipients = 10;
-                    maximumRecipients = 1000;
+                    maximumRecipients = 10000;
                     minimumTotalMinor = 0L;
                     unitAmountMinor = 0L;
                     paymentRequired = true;
+                    promotionEnabled = true;
                     paymentAvailable = true;
                     quoteCurrency = ""; // Do not assume Brazil/PIX when policy lookup fails.
                     refreshRecipientOptions();
@@ -223,18 +269,74 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 && audienceCount >= minimum
                 && selectedRecipients >= minimum
                 && selectedRecipients <= audienceCount;
-        quoteTotalMinor = unitAmountMinor > 0
-                ? unitAmountMinor * (long) selectedRecipients : 0L;
-        if (!paymentAvailable) {
-            binding.totalPriceText.setText(getString(R.string.promotion_error_generic));
-        } else if (!paymentRequired) {
-            binding.totalPriceText.setText("Gratis");
-        } else if (quoteTotalMinor > 0) {
-            binding.totalPriceText.setText(formatAmount(quoteTotalMinor, quoteCurrency));
-        } else {
-            binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+        if (!quoteValid) {
+            quoteTotalMinor = 0L;
+            if (!paymentAvailable) {
+                binding.totalPriceText.setText(getString(R.string.promotion_error_generic));
+            } else if (!paymentRequired) {
+                binding.totalPriceText.setText("Gratis");
+            } else {
+                binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+            }
+            updatePayButton();
+            return;
         }
-        updatePayButton();
+
+        // The API resolves the provider's country-specific Stripe product and
+        // currency. Do not estimate a price from a global or client-side value.
+        JsonObject request = new JsonObject();
+        request.addProperty("recipientCount", selectedRecipients);
+        Rx.safeUnsubscribe(quoteSubscription);
+        quoteSubscription = promotionApi.getPromotionQuote(request)
+                .compose(Rx.applySchedulers())
+                .subscribe(quote -> {
+                    paymentAvailable = promotionEnabled && boolValue(quote, "paymentAvailable", true);
+                    paymentRequired = boolValue(quote, "paymentRequired", true);
+                    minimumRecipients = Math.max(10, intValue(quote, "minRecipients", "10"));
+                    unitAmountMinor = longValue(quote, "unitAmountMinor", "unitAmountMinor", "0");
+                    minimumTotalMinor = longValue(quote, "minimumTotalAmountMinor",
+                            "minimumTotalAmountMinor", "0");
+                    currencyDecimals = Math.max(0, Math.min(3,
+                            intValue(quote, "currencyDecimals", "2")));
+                    String currency = stringValue(quote, "currency");
+                    if (currency != null && !currency.isEmpty()) {
+                        quoteCurrency = currency.toLowerCase(Locale.ROOT);
+                    }
+
+                    int required = effectiveMinimumRecipients();
+                    if (selectedRecipients < required && audienceCount >= required) {
+                        selectedRecipients = required;
+                        refreshRecipientOptions();
+                        refreshQuote();
+                        return;
+                    }
+
+                    quoteTotalMinor = longValue(quote, "totalAmountMinor", "totalAmountMinor", "0");
+                    quoteValid = paymentAvailable && !services.isEmpty()
+                            && audienceCount >= required
+                            && selectedRecipients >= required
+                            && selectedRecipients <= audienceCount;
+                    if (!paymentAvailable) {
+                        binding.totalPriceText.setText(getString(R.string.promotion_error_generic));
+                    } else if (!paymentRequired) {
+                        binding.totalPriceText.setText("Gratis");
+                    } else if (quoteTotalMinor > 0) {
+                        binding.totalPriceText.setText(formatAmount(quoteTotalMinor, quoteCurrency));
+                    } else {
+                        binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+                    }
+                    updatePayButton();
+                }, error -> {
+                    // If the quote endpoint is temporarily unavailable, retain
+                    // the server-authoritative checkout path instead of inventing a price.
+                    quoteTotalMinor = 0L;
+                    quoteValid = paymentAvailable && !services.isEmpty()
+                            && audienceCount >= minimum
+                            && selectedRecipients >= minimum
+                            && selectedRecipients <= audienceCount;
+                    binding.totalPriceText.setText("Kwota zostanie potwierdzona przez serwer");
+                    updatePayButton();
+                });
     }
 
     private void startCheckout() {
@@ -272,10 +374,14 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void handleCheckout(JsonObject root) {
-        campaignId = stringValue(root, "campaignId", "id");
+        // The API returns two distinct IDs: promotionId is the campaign
+        // correlation ID; paymentIntentId/id is the Stripe PaymentIntent.
+        promotionId = stringValue(root, "promotionId");
+        paymentIntentId = stringValue(root, "paymentIntentId", "id");
         paymentIntentClientSecret = stringValue(root, "clientSecret", "paymentIntentClientSecret");
-        if (campaignId == null || campaignId.isEmpty()) {
-            updatePayButton();
+        if (promotionId == null || promotionId.isEmpty()
+                || paymentIntentId == null || paymentIntentId.isEmpty()) {
+            clearPendingPayment();
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
@@ -293,29 +399,10 @@ public class PromoteServiceActivity extends AppCompatActivity {
             return;
         }
 
-        // Brazil supports both one-time PIX and Stripe card checkout for
-        // promotion campaigns. Other currencies continue through Stripe.
-        if ("brl".equalsIgnoreCase(quoteCurrency)) {
-            showPixOrCardChoice(root);
-        } else {
-            presentCardPayment(root);
-        }
-    }
-
-    private void showPixOrCardChoice(JsonObject checkout) {
-        String amountText = quoteTotalMinor > 0 ? formatAmount(quoteTotalMinor, quoteCurrency) : "";
-        String message = amountText.isEmpty()
-                ? "Escolha como pagar a promoção."
-                : amountText + "\\nEscolha como pagar a promoção.";
-        new AlertDialog.Builder(this)
-                .setTitle("Pagamento da promoção")
-                .setMessage(message)
-                .setPositiveButton("PIX", (dialog, which) ->
-                        PromotionPixActivity.startForResult(this, campaignId))
-                .setNeutralButton("Cartão", (dialog, which) -> presentCardPayment(checkout))
-                .setNegativeButton("Cancelar", (dialog, which) -> cancelPromotionPayment())
-                .setOnCancelListener(dialog -> cancelPromotionPayment())
-                .show();
+        // The deployed .NET 10 API creates a Stripe PaymentIntent for promotion.
+        // It does not expose a PIX promotion endpoint, so use the supported
+        // PaymentSheet flow for every country/currency, including BRL.
+        presentCardPayment(root);
     }
 
     private void presentCardPayment(JsonObject json) {
@@ -333,7 +420,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         }
         com.stripe.android.PaymentConfiguration.init(getApplicationContext(), publishableKey);
         PaymentSheet.Configuration.Builder config = new PaymentSheet.Configuration.Builder("ServiceApp")
-                .allowsDelayedPaymentMethods(false);
+                .allowsDelayedPaymentMethods(true);
         JsonObject customer = json.has("customer") && json.get("customer").isJsonObject()
                 ? json.getAsJsonObject("customer") : new JsonObject();
         String customerId = stringValue(customer, "id");
@@ -346,98 +433,113 @@ public class PromoteServiceActivity extends AppCompatActivity {
         paymentSheet.presentWithPaymentIntent(paymentIntentClientSecret, config.build());
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != PromotionPixActivity.REQUEST_CODE) return;
-        if (resultCode == Activity.RESULT_OK) {
-            finish();
-        } else {
-            // PIX activity cancels its pending campaign on explicit cancellation.
-            campaignId = null;
-            paymentIntentClientSecret = null;
-            updatePayButton();
-        }
-    }
-
     private void onPaymentSheetResult(PaymentSheetResult result) {
         if (result instanceof PaymentSheetResult.Completed) {
             verifyPromotionPayment(0);
         } else if (result instanceof PaymentSheetResult.Failed) {
             showMessage(getString(R.string.promotion_error_generic));
-            cancelPromotionPayment();
+            clearPendingPayment();
         } else {
-            cancelPromotionPayment();
-            updatePayButton();
+            // The current server contract has no PaymentIntent-cancel route.
+            // A user cancellation is therefore local only; it must not call a
+            // guessed campaign-cancel endpoint or claim that Stripe was cancelled.
+            clearPendingPayment();
         }
     }
 
     private void verifyPromotionPayment(int attempt) {
-        if (campaignId == null || campaignId.isEmpty()) {
+        if (promotionId == null || promotionId.isEmpty()
+                || paymentIntentId == null || paymentIntentId.isEmpty()) {
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
-        verifySubscription = promotionApi.verifyPromotionCampaign(campaignId)
+        binding.payNowButton.setEnabled(false);
+        JsonObject request = new JsonObject();
+        request.addProperty("promotionId", promotionId);
+        request.addProperty("paymentIntentId", paymentIntentId);
+        verifySubscription = promotionApi.verifyPromotionPayment(request)
                 .compose(Rx.applySchedulers())
                 .subscribe(result -> {
                     boolean paid = boolValue(result, "paid", false);
                     String status = stringValue(result, "status");
-                    if (paid || "paid".equalsIgnoreCase(status)) {
+                    if (paid || "sent".equalsIgnoreCase(status)) {
                         int sent = intValue(result, "notificationsSent", "0");
                         showMessage(sent > 0
                                 ? "Płatność potwierdzona. Promocja wysłana do " + sent + " odbiorców."
                                 : "Płatność potwierdzona. Promocja została przekazana do wysyłki.");
+                        clearPendingPayment();
                         finish();
                     } else if (attempt < 5) {
                         verifyHandler.postDelayed(() -> verifyPromotionPayment(attempt + 1), 3000L);
                     } else {
                         showMessage("Płatność nie została jeszcze potwierdzona. Nie płać ponownie; spróbuj ponownie za chwilę.");
+                        // Keep the PaymentIntent IDs so the provider cannot accidentally
+                        // create a second charge while confirmation is unresolved.
                         updatePayButton();
                     }
                 }, error -> {
                     if (attempt < 5) {
                         verifyHandler.postDelayed(() -> verifyPromotionPayment(attempt + 1), 3000L);
                     } else {
-                        showMessage("Płatność może być w toku. Nie płać ponownie; ponów weryfikację za chwilę.");
+                        showMessage("Płatność może być w toku. Nie płać ponownie; ponów weryfikację później.");
                         updatePayButton();
                     }
                 });
     }
 
-    private void cancelPromotionPayment() {
+    private void clearPendingPayment() {
         verifyHandler.removeCallbacksAndMessages(null);
-        if (campaignId == null || campaignId.isEmpty()) {
-            updatePayButton();
-            return;
-        }
-        cancelSubscription = promotionApi.cancelPromotionCampaign(campaignId)
-                .compose(Rx.applySchedulers())
-                .subscribe(result -> {
-                    campaignId = null;
-                    paymentIntentClientSecret = null;
-                    updatePayButton();
-                }, error -> {
-                    // A paid campaign must never be treated as cancelled.
-                    if (campaignId != null && !campaignId.isEmpty()) {
-                        verifyPromotionPayment(0);
-                    } else {
-                        updatePayButton();
-                    }
-                });
+        promotionId = null;
+        paymentIntentId = null;
+        paymentIntentClientSecret = null;
+        updatePayButton();
     }
 
     private double promotionRadiusKm() {
-        String area = profile == null || profile.companyBusinessArea == null
-                ? "" : profile.companyBusinessArea;
-        String numeric = area.replaceAll("[^0-9.,]", "").replace(',', '.');
+        return savedServiceRadiusKm;
+    }
+
+    // Coverage areas are stored as localized labels (for example "10 000 km").
+    // Do not silently turn large configured areas into the 10 km default.
+    static double parsePromotionRadiusKm(String area) {
+        if (area == null || area.trim().isEmpty()) return 10.0;
+
+        String numeric = area.trim()
+                .replaceAll("(?i)km", "")
+                .replaceAll("\\s+", "");
+        int comma = numeric.lastIndexOf(',');
+        int dot = numeric.lastIndexOf('.');
+        if (comma >= 0 && dot >= 0) {
+            // The last separator is the decimal separator; earlier ones group thousands.
+            char decimal = comma > dot ? ',' : '.';
+            numeric = numeric.replace(decimal == ',' ? "." : ",", "");
+            if (decimal == ',') numeric = numeric.replace(',', '.');
+        } else if (comma >= 0) {
+            if (numeric.matches(".*,[0-9]{3}$") || numeric.matches(".*,[0-9]{3},[0-9]{3}$")) {
+                numeric = numeric.replace(",", "");
+            } else {
+                numeric = numeric.replace(',', '.');
+            }
+        } else if (dot >= 0 && numeric.matches(".*\\.[0-9]{3}$")) {
+            numeric = numeric.replace(".", "");
+        }
+
         try {
             double value = Double.parseDouble(numeric);
-            if (value > 0 && value <= 500) return value;
-        } catch (Exception ignored) { }
+            // Match the deployed API's supported range: 1 to 20,015.1 km.
+            if (Double.isFinite(value) && value > 0 && value <= 20015.1) return Math.max(1.0, value);
+        } catch (NumberFormatException ignored) { }
         return 10.0;
     }
 
     private void updatePayButton() {
+        boolean unresolvedPayment = paymentIntentId != null && !paymentIntentId.isEmpty();
+        if (unresolvedPayment) {
+            binding.payNowButton.setText("Sprawdź płatność");
+            binding.payNowButton.setEnabled(true);
+            return;
+        }
+        if (defaultPayButtonLabel != null) binding.payNowButton.setText(defaultPayButtonLabel);
         binding.payNowButton.setEnabled(quoteValid && audienceCount >= minimumRecipients
                 && selectedRecipients >= minimumRecipients && selectedRecipients <= audienceCount
                 && !services.isEmpty());
@@ -502,8 +604,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        Rx.safeUnsubscribe(profileSubscription, policySubscription, audienceSubscription,
-                quoteSubscription, checkoutSubscription, verifySubscription, cancelSubscription);
+        Rx.safeUnsubscribe(profileSubscription, distanceAreaSubscription, policySubscription, audienceSubscription,
+                quoteSubscription, checkoutSubscription, verifySubscription);
         verifyHandler.removeCallbacksAndMessages(null);
     }
 
