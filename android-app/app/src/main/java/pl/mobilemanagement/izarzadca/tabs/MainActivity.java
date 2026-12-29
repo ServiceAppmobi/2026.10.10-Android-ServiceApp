@@ -46,6 +46,7 @@ import javax.inject.Inject;
 
 import io.intercom.android.sdk.Intercom;
 import pl.mobilemanagement.izarzadca.App;
+import pl.mobilemanagement.izarzadca.BuildConfig;
 import pl.mobilemanagement.izarzadca.MyFirebaseMessagingService;
 import pl.mobilemanagement.izarzadca.R;
 import pl.mobilemanagement.izarzadca.common.BackHandlerInterface;
@@ -166,11 +167,13 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         if (accountIsInvalid() || isNeedToLogout()) {
             return;
         }
-        if (NotificationRegisterService.hasPendingLogoutForSession(this, tokenDataSource.getTokenInfo())) {
+        if (!isOfflineDemoSession() && NotificationRegisterService.hasPendingLogoutForSession(this, tokenDataSource.getTokenInfo())) {
             unregisterAndLogout();
             return;
         }
-        notificationRegisterService.registerAuthenticatedSession(tokenDataSource.getTokenInfo(), null);
+        if (!isOfflineDemoSession()) {
+            notificationRegisterService.registerAuthenticatedSession(tokenDataSource.getTokenInfo(), null);
+        }
         addNavigationItemClickLister();
         instance = this;
 
@@ -199,9 +202,12 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
         pendingNotificationIntent = hasNotificationPayload(getIntent()) ? getIntent() : null;
         observe(savedInstanceState);
-        ArrivalTrackingConsentActivity.maybePrompt(this, accountTypeDataSource.getAccountType() != null && accountTypeDataSource.getAccountType().isProvider());
-
-        viewModel.loginIntercom();
+        if (isOfflineDemoSession()) {
+            toolbar.setSubtitle(R.string.offline_demo_banner);
+        } else {
+            ArrivalTrackingConsentActivity.maybePrompt(this, accountTypeDataSource.getAccountType() != null && accountTypeDataSource.getAccountType().isProvider());
+            viewModel.loginIntercom();
+        }
         Intercom.client().setLauncherVisibility(Intercom.Visibility.GONE);
 
         drawerLayout.addDrawerListener(new DrawerLayout.DrawerListener() {
@@ -234,6 +240,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         }
     }
 
+    private boolean isOfflineDemoSession() {
+        String token = tokenDataSource.getTokenInfo();
+        return BuildConfig.DEBUG && token != null && token.startsWith("LOCAL_DEMO_ONLY:");
+    }
+
     private boolean accountIsInvalid() {
         if (!accountTypeDataSource.isValidType()) {
             logout();
@@ -260,7 +271,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     @Override
     protected void onResume() {
         super.onResume();
-        boolean authenticated = App.component != null && App.component.provideTokenDataSource().hasToken();
+        boolean demoSession = isOfflineDemoSession();
+        boolean authenticated = !demoSession && App.component != null && App.component.provideTokenDataSource().hasToken();
         WhatsAppInviteCampaign.onSessionStart(this, authenticated);
         initAdsBanner();
         if(
