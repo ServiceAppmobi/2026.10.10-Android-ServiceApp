@@ -283,7 +283,7 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
             fileName = json.str("fileName") ?: "Presupuesto.pdf",
             customerName = json.str("customerName") ?: "",
             serviceName = json.str("serviceName") ?: "",
-            amount = json.long("amount")?.toDouble() ?: 0.0,
+            amount = json.double("amount") ?: 0.0,
             currency = json.str("currency") ?: archiveCurrency,
             documents = archiveDocuments(json)
         )
@@ -300,7 +300,7 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
                 fileName = item.str("fileName") ?: "Presupuesto.pdf",
                 customerName = item.str("customerName") ?: "",
                 serviceName = item.str("serviceName") ?: "",
-                amount = item.long("amount")?.toDouble() ?: 0.0,
+                amount = item.double("amount") ?: 0.0,
                 currency = item.str("currency") ?: "",
                 documents = archiveDocuments(item)
             )
@@ -438,6 +438,11 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     private fun JsonObject.long(name: String): Long? =
         entry(name)?.takeIf { it.isJsonPrimitive }?.let {
             try { it.asLong } catch (_: Exception) { null }
+        }
+
+    private fun JsonObject.double(name: String): Double? =
+        entry(name)?.takeIf { it.isJsonPrimitive }?.let {
+            try { it.asDouble } catch (_: Exception) { null }
         }
 
     private fun JsonObject.bool(name: String): Boolean =
