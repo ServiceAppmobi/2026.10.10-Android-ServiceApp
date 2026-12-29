@@ -1038,24 +1038,12 @@ class PresupuestoFragment : Fragment() {
     }
 
     private fun share(channel: String) {
-        if (channel == "SMS") {
-            val textIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, message(channel, includePdf = false))
-            }
-            startActivity(Intent.createChooser(textIntent, PresupuestoStrings.tr("Enviar por $channel")))
-            toast("Elige la aplicación y confirma el envío.")
-            return
-        }
-
+        // Match iOS: all delivery channels share the paid document(s) from the
+        // authenticated cloud archive. Do not silently substitute a local-only
+        // PDF or send an SMS without the document attachment.
         val quote = archivedQuote
         if (quote == null) {
-            val local = ensurePdf()
-            if (local == null) {
-                toast("El documento todavía no está archivado. Reintenta el archivo antes de compartirlo.")
-                return
-            }
-            shareFiles(channel, listOf(local))
+            toast("El documento todavía no está en el archivo de tu cuenta. Reintenta el archivo antes de compartirlo.")
             return
         }
 
@@ -1068,9 +1056,7 @@ class PresupuestoFragment : Fragment() {
                 shareFiles(channel, files)
             } catch (e: Exception) {
                 Timber.w(e, "Could not download Presupuesto archive attachments")
-                val local = ensurePdf()
-                if (local != null) shareFiles(channel, listOf(local))
-                else toast(e.message ?: "No se pudieron descargar los documentos.")
+                toast(e.message ?: "No se pudieron descargar los documentos.")
             }
         }
     }
