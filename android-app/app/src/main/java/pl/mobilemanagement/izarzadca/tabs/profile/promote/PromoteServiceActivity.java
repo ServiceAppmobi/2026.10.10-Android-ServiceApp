@@ -10,6 +10,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.TextView;
+import android.widget.SeekBar;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
@@ -118,14 +119,23 @@ public class PromoteServiceActivity extends AppCompatActivity {
             updateWizardButtons();
             updatePaymentSummary();
         });
-        binding.sendToUsersSpinner.setOnItemClickListener((parent, view, position, id) -> {
-            String selected = String.valueOf(parent.getItemAtPosition(position));
-            try {
-                selectedRecipients = Integer.parseInt(selected);
-                refreshQuote();
+        binding.sendToUsersSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                selectedRecipients = effectiveMinimumRecipients() + progress;
+                binding.sendToUsersValue.setText(String.valueOf(selectedRecipients));
+                quoteValid = false;
+                updatePayButton();
                 updateWizardButtons();
-            } catch (NumberFormatException ignored) {
-                showMessage(getString(R.string.promotion_error_generic));
+                updatePaymentSummary();
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar seekBar) { }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                refreshQuote();
             }
         });
 
@@ -274,25 +284,26 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void refreshRecipientOptions() {
-        List<String> options = new ArrayList<>();
+        int minimum = effectiveMinimumRecipients();
         int upper = Math.min(audienceCount, maximumRecipients);
-        int start = effectiveMinimumRecipients();
-        if (upper >= start) {
-            options.add(String.valueOf(start));
-            for (int n = start + 10; n < upper; n += 10) options.add(String.valueOf(n));
-            if (upper > start && !options.contains(String.valueOf(upper))) options.add(String.valueOf(upper));
+        if (upper < minimum) {
+            selectedRecipients = Math.max(0, upper);
+            binding.sendToUsersSlider.setMax(0);
+            binding.sendToUsersSlider.setProgress(0);
+            binding.sendToUsersSlider.setEnabled(false);
+            binding.sendToUsersValue.setText(String.valueOf(selectedRecipients));
+            binding.recipientRangeText.setText("");
+        } else {
+            selectedRecipients = Math.max(minimum, Math.min(upper, selectedRecipients));
+            binding.sendToUsersSlider.setMax(upper - minimum);
+            binding.sendToUsersSlider.setProgress(selectedRecipients - minimum);
+            binding.sendToUsersSlider.setEnabled(true);
+            binding.sendToUsersValue.setText(String.valueOf(selectedRecipients));
+            binding.recipientRangeText.setText(minimum + " – " + upper);
         }
-        binding.sendToUsersSpinner.setAdapter(new ArrayAdapter<>(this,
-                android.R.layout.simple_list_item_1, options));
-        if (selectedRecipients > 0 && upper >= selectedRecipients) {
-            binding.sendToUsersSpinner.setText(String.valueOf(selectedRecipients), false);
-        } else if (!options.isEmpty()) {
-            selectedRecipients = Integer.parseInt(options.get(0));
-            binding.sendToUsersSpinner.setText(options.get(0), false);
-        }
-        if (effectiveMinimumRecipients() > 10) {
+        if (minimum > 10) {
             binding.minRecipientsInfo.setVisibility(View.VISIBLE);
-            binding.minRecipientsInfo.setText(getString(R.string.promotion_min_recipients_info, effectiveMinimumRecipients()));
+            binding.minRecipientsInfo.setText(getString(R.string.promotion_min_recipients_info, minimum));
         } else {
             binding.minRecipientsInfo.setVisibility(View.GONE);
         }
