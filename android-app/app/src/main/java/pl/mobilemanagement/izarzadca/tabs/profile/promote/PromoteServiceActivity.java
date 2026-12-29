@@ -191,7 +191,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     currencyDecimals = Math.max(0, Math.min(3,
                             intValue(policy, "currencyDecimals", "2")));
                     paymentRequired = boolValue(policy, "paymentRequired", true);
-                    paymentAvailable = boolValue(policy, "paymentAvailable", true);
+                    promotionEnabled = boolValue(policy, "enabled", true);
+                    paymentAvailable = promotionEnabled && boolValue(policy, "paymentAvailable", true);
                     refreshRecipientOptions();
                     refreshQuote();
                 }, error -> {
@@ -203,6 +204,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                     minimumTotalMinor = 0L;
                     unitAmountMinor = 0L;
                     paymentRequired = true;
+                    promotionEnabled = true;
                     paymentAvailable = true;
                     quoteCurrency = ""; // Do not assume Brazil/PIX when policy lookup fails.
                     refreshRecipientOptions();
@@ -287,7 +289,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         quoteSubscription = promotionApi.getPromotionQuote(request)
                 .compose(Rx.applySchedulers())
                 .subscribe(quote -> {
-                    paymentAvailable = boolValue(quote, "paymentAvailable", true);
+                    paymentAvailable = promotionEnabled && boolValue(quote, "paymentAvailable", true);
                     paymentRequired = boolValue(quote, "paymentRequired", true);
                     minimumRecipients = Math.max(10, intValue(quote, "minRecipients", "10"));
                     unitAmountMinor = longValue(quote, "unitAmountMinor", "unitAmountMinor", "0");
