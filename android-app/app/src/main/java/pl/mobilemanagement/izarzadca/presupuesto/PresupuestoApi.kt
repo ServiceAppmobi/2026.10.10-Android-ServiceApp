@@ -243,10 +243,14 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
         context: Context,
         paymentIntentId: String,
         packageName: String,
-        document: Map<String, Any?>
+        document: Map<String, Any?>,
+        paidCurrency: String? = null
     ): ArchiveItem = withContext(Dispatchers.IO) {
         val country = document["country"]?.toString().orEmpty()
         val code = countryCode(country)
+        // The archive endpoint validates the document currency against the
+        // server-created PaymentIntent, so use the actual paid price currency.
+        val archiveCurrency = paidCurrency?.takeIf { it.isNotBlank() } ?: currencyForCountry(code)
         val json = post(context, "Presupuesto/Archive", mapOf(
             "paymentIntentId" to paymentIntentId,
             "documentNumber" to document["docNumber"],
@@ -257,7 +261,7 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
             "providerName" to document["company"],
             "description" to "",
             "amount" to ((document["total"] as? Number)?.toDouble() ?: 0.0),
-            "currency" to currencyForCountry(code),
+            "currency" to archiveCurrency,
             "date" to document["date"],
             "country" to country,
             "countryCode" to code,
@@ -279,8 +283,8 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
             fileName = json.str("fileName") ?: "Presupuesto.pdf",
             customerName = json.str("customerName") ?: "",
             serviceName = json.str("serviceName") ?: "",
-            amount = json.long("amount")?.toDouble() ?: 0.0,
-            currency = json.str("currency") ?: currencyForCountry(code),
+            amount = json.double("amount") ?: 0.0,
+            currency = json.str("currency") ?: archiveCurrency,
             documents = archiveDocuments(json)
         )
     }
@@ -296,7 +300,7 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
                 fileName = item.str("fileName") ?: "Presupuesto.pdf",
                 customerName = item.str("customerName") ?: "",
                 serviceName = item.str("serviceName") ?: "",
-                amount = item.long("amount")?.toDouble() ?: 0.0,
+                amount = item.double("amount") ?: 0.0,
                 currency = item.str("currency") ?: "",
                 documents = archiveDocuments(item)
             )
@@ -390,7 +394,6 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
             .post(gson.toJson(body).toRequestBody(jsonMediaType))
             .header("Accept", "application/json")
             .header("Api-Key", APP_API_KEY)
-            .header("Api-Key", APP_API_KEY)
         loginToken(context)?.let { builder.header("Authorization", "Bearer $it") }
         httpClient.newCall(builder.build()).execute().use { response ->
             val text = response.body?.string().orEmpty()
@@ -435,6 +438,11 @@ private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     private fun JsonObject.long(name: String): Long? =
         entry(name)?.takeIf { it.isJsonPrimitive }?.let {
             try { it.asLong } catch (_: Exception) { null }
+        }
+
+    private fun JsonObject.double(name: String): Double? =
+        entry(name)?.takeIf { it.isJsonPrimitive }?.let {
+            try { it.asDouble } catch (_: Exception) { null }
         }
 
     private fun JsonObject.bool(name: String): Boolean =

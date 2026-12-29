@@ -325,13 +325,17 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 ProgressHelper.safeDismiss(earthlyDialog);
         });
         viewModel.getAiReceptionist().observe(this, enabled -> {
-            if (bottom.getMenu().size() > 4) {
-                bottom.getMenu().getItem(4).setVisible(Boolean.TRUE.equals(enabled));
-            }
+            boolean receptionistEnabled = Boolean.TRUE.equals(enabled);
+            // Use stable menu IDs rather than relying on bottom-menu item order.
+            bottom.getMenu().findItem(R.id.receptionist).setVisible(receptionistEnabled);
+            // Keep the drawer entry in sync with the same country/tenant feature gate.
+            navigationView.getMenu().findItem(R.id.receptionist_drawer).setVisible(receptionistEnabled);
         });
         viewModel.getAiReceptionistLoaded().observe(this, loaded -> tryRoutePendingNotification());
         viewModel.isProfessional().observe(this, isProfessional -> {
             navigationView.getMenu().findItem(R.id.files).setVisible(isProfessional);
+            // iOS drawer exposes Presupuesto to service providers only.
+            navigationView.getMenu().findItem(R.id.presupuesto).setVisible(isProfessional);
         });
     }
 
