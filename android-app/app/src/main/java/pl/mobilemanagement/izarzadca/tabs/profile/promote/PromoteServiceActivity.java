@@ -9,7 +9,6 @@ import android.os.Looper;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -673,9 +672,9 @@ public class PromoteServiceActivity extends AppCompatActivity {
         String areaName = binding.companyAreaSpinner.getText() == null
                 ? "" : binding.companyAreaSpinner.getText().toString();
         String summary = getString(R.string.summary_order) + ": " + serviceName
-                + "\\n" + getString(R.string.registration_company_data_range) + ": " + areaName
-                + "\\n" + getString(R.string.potential_customers_text) + ": " + audienceCount
-                + "\\n" + getString(R.string.send_to_users_text) + ": " + selectedRecipients;
+                + "\n" + getString(R.string.registration_company_data_range) + ": " + areaName
+                + "\n" + getString(R.string.potential_customers_text) + ": " + audienceCount
+                + "\n" + getString(R.string.send_to_users_text) + ": " + selectedRecipients;
         binding.paymentSummaryText.setText(summary);
     }
 
