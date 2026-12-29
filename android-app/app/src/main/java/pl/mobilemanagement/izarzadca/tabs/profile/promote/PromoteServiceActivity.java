@@ -57,6 +57,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private Subscription verifySubscription;
     private Subscription cancelSubscription;
     private final Handler verifyHandler = new Handler(Looper.getMainLooper());
+    private CharSequence defaultPayButtonLabel;
 
     private final List<ServiceModel> services = new ArrayList<>();
     private UserProfile profile;
@@ -90,8 +91,12 @@ public class PromoteServiceActivity extends AppCompatActivity {
         setSupportActionBar(toolbar);
         paymentSheet = new PaymentSheet(this, this::onPaymentSheetResult);
 
+        defaultPayButtonLabel = binding.payNowButton.getText();
         binding.payNowButton.setEnabled(false);
-        binding.payNowButton.setOnClickListener(v -> startCheckout());
+        binding.payNowButton.setOnClickListener(v -> {
+            if (paymentIntentId != null && !paymentIntentId.isEmpty()) verifyPromotionPayment(0);
+            else startCheckout();
+        });
         binding.serviceTypeSpinner.setOnItemClickListener((parent, view, position, id) -> refreshQuote());
         binding.sendToUsersSpinner.setOnItemClickListener((parent, view, position, id) -> {
             String selected = String.valueOf(parent.getItemAtPosition(position));
@@ -392,6 +397,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
+        binding.payNowButton.setEnabled(false);
         JsonObject request = new JsonObject();
         request.addProperty("promotionId", promotionId);
         request.addProperty("paymentIntentId", paymentIntentId);
@@ -413,14 +419,14 @@ public class PromoteServiceActivity extends AppCompatActivity {
                         showMessage("Płatność nie została jeszcze potwierdzona. Nie płać ponownie; spróbuj ponownie za chwilę.");
                         // Keep the PaymentIntent IDs so the provider cannot accidentally
                         // create a second charge while confirmation is unresolved.
-                        binding.payNowButton.setEnabled(false);
+                        updatePayButton();
                     }
                 }, error -> {
                     if (attempt < 5) {
                         verifyHandler.postDelayed(() -> verifyPromotionPayment(attempt + 1), 3000L);
                     } else {
                         showMessage("Płatność może być w toku. Nie płać ponownie; ponów weryfikację później.");
-                        binding.payNowButton.setEnabled(false);
+                        updatePayButton();
                     }
                 });
     }
@@ -464,15 +470,21 @@ public class PromoteServiceActivity extends AppCompatActivity {
 
         try {
             double value = Double.parseDouble(numeric);
-            // 20,015 km is approximately the greatest possible surface distance on Earth.
-            if (Double.isFinite(value) && value > 0 && value <= 20015.0) return value;
+            // Match the deployed API's maximum supported surface radius of 20,015.1 km.
+            if (Double.isFinite(value) && value > 0 && value <= 20015.1) return value;
         } catch (NumberFormatException ignored) { }
         return 10.0;
     }
 
     private void updatePayButton() {
-        boolean noUnresolvedPayment = paymentIntentId == null || paymentIntentId.isEmpty();
-        binding.payNowButton.setEnabled(noUnresolvedPayment && quoteValid && audienceCount >= minimumRecipients
+        boolean unresolvedPayment = paymentIntentId != null && !paymentIntentId.isEmpty();
+        if (unresolvedPayment) {
+            binding.payNowButton.setText("Sprawdź płatność");
+            binding.payNowButton.setEnabled(true);
+            return;
+        }
+        if (defaultPayButtonLabel != null) binding.payNowButton.setText(defaultPayButtonLabel);
+        binding.payNowButton.setEnabled(quoteValid && audienceCount >= minimumRecipients
                 && selectedRecipients >= minimumRecipients && selectedRecipients <= audienceCount
                 && !services.isEmpty());
     }
