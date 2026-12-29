@@ -43,7 +43,6 @@ import pl.mobilemanagement.izarzadca.common.user.profile.UserService;
 import pl.mobilemanagement.izarzadca.databinding.ActivityPromoteServiceBinding;
 import pl.mobilemanagement.izarzadca.tabs.orderservice.pages.service.model.ServiceModel;
 import pl.mobilemanagement.izarzadca.tabs.profile.api.ProfileApi;
-import pl.mobilemanagement.izarzadca.tabs.profile.ServiceAreaDialog;
 import pl.mobilemanagement.izarzadca.tabs.profile.promote.api.PromotionApi;
 import pl.mobilemanagement.izarzadca.tools.rx.Rx;
 import rx.Subscription;
@@ -110,7 +109,6 @@ public class PromoteServiceActivity extends AppCompatActivity {
         binding.payNowButton.setEnabled(false);
         binding.backButton.setOnClickListener(v -> goToPreviousStep());
         binding.nextButton.setOnClickListener(v -> goToNextStep());
-        binding.changeAreaButton.setOnClickListener(v -> ServiceAreaDialog.show(this, this::loadProfile));
         binding.payNowButton.setOnClickListener(v -> {
             if (paymentIntentId != null && !paymentIntentId.isEmpty()) verifyPromotionPayment(0);
             else startCheckout();
