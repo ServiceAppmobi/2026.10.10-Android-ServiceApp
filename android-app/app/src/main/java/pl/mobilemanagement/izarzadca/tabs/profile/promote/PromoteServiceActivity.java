@@ -362,7 +362,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         }
         com.stripe.android.PaymentConfiguration.init(getApplicationContext(), publishableKey);
         PaymentSheet.Configuration.Builder config = new PaymentSheet.Configuration.Builder("ServiceApp")
-                .allowsDelayedPaymentMethods(false);
+                .allowsDelayedPaymentMethods(true);
         JsonObject customer = json.has("customer") && json.get("customer").isJsonObject()
                 ? json.getAsJsonObject("customer") : new JsonObject();
         String customerId = stringValue(customer, "id");
