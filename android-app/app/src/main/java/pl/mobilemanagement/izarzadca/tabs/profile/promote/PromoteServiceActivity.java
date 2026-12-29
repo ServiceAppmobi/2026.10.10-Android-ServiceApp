@@ -123,6 +123,8 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 if (!fromUser) return;
                 selectedRecipients = effectiveMinimumRecipients() + progress;
                 binding.sendToUsersValue.setText(String.valueOf(selectedRecipients));
+                Rx.safeUnsubscribe(quoteSubscription);
+                quoteTotalMinor = 0L;
                 quoteValid = false;
                 binding.totalPriceText.setText(getString(R.string.promotion_quote_pending));
                 updatePayButton();
@@ -144,7 +146,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void loadProfile() {
-        Rx.safeUnsubscribe(profileSubscription, distanceAreaSubscription, audienceSubscription);
+        Rx.safeUnsubscribe(profileSubscription, distanceAreaSubscription, audienceSubscription, quoteSubscription);
         // Use the current server profile and resolve its saved service-area ID
         // against the same distance-area dictionary used by the Profile editor.
         profileSubscription = userService.getProfileFromApi()
@@ -253,7 +255,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void loadAudience() {
-        Rx.safeUnsubscribe(audienceSubscription);
+        Rx.safeUnsubscribe(audienceSubscription, quoteSubscription);
         audienceCount = 0;
         quoteValid = false;
         binding.countOfPotentialCustomers.setText("…");
