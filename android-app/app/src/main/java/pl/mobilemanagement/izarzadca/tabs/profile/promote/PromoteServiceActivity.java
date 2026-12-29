@@ -457,6 +457,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
             binding.totalPriceText.setText(formatAmount(amount, quoteCurrency));
         }
         paymentRequired = boolValue(root, "paymentRequired", true);
+        updatePayButton();
         if (!paymentRequired) {
             verifyPromotionPayment(0);
             return;
@@ -600,12 +601,14 @@ public class PromoteServiceActivity extends AppCompatActivity {
         if (unresolvedPayment) {
             binding.payNowButton.setText(getString(R.string.promotion_verify_payment));
             binding.payNowButton.setEnabled(true);
+            updateWizardButtons();
             return;
         }
         if (defaultPayButtonLabel != null) binding.payNowButton.setText(defaultPayButtonLabel);
         binding.payNowButton.setEnabled(quoteValid && audienceCount >= minimumRecipients
                 && selectedRecipients >= minimumRecipients && selectedRecipients <= audienceCount
                 && !services.isEmpty());
+        updateWizardButtons();
     }
 
     private void updateWizardStep() {
