@@ -71,6 +71,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private String quotePriceId = "";
     private boolean paymentRequired = true;
     private boolean paymentAvailable = true;
+    private boolean promotionEnabled = true;
     private int currencyDecimals = 2;
     private boolean quoteValid;
     private String checkoutKey = UUID.randomUUID().toString();
