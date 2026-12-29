@@ -1,6 +1,5 @@
 package pl.mobilemanagement.izarzadca.tabs.profile.promote;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
@@ -55,7 +54,6 @@ public class PromoteServiceActivity extends AppCompatActivity {
     private Subscription quoteSubscription;
     private Subscription checkoutSubscription;
     private Subscription verifySubscription;
-    private Subscription cancelSubscription;
     private final Handler verifyHandler = new Handler(Looper.getMainLooper());
     private CharSequence defaultPayButtonLabel;
 
