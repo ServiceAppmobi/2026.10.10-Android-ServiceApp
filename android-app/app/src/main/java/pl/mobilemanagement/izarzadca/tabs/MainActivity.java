@@ -333,7 +333,9 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         });
         viewModel.getAiReceptionistLoaded().observe(this, loaded -> tryRoutePendingNotification());
         viewModel.isProfessional().observe(this, isProfessional -> {
-            navigationView.getMenu().findItem(R.id.files).setVisible(isProfessional);
+            // Community documents are part of the resident experience, including Basic.
+            // Their visibility is controlled by showCommunity() after the CRM property
+            // relationship is loaded, not by the provider's Professional flag.
             // iOS drawer exposes Presupuesto to service providers only.
             navigationView.getMenu().findItem(R.id.presupuesto).setVisible(isProfessional);
         });
