@@ -536,5 +536,4 @@
     <string name="promotion_payment_dispatched">Payment confirmed. Promotion has been queued for delivery.</string>
     <string name="promotion_payment_pending">Payment is not confirmed yet. Do not pay again; try checking again shortly.</string>
     <string name="promotion_payment_verification_delayed">Payment may still be processing. Do not pay again; check again later.</string>
-    <string name="basic_communication_center">Communication Center</string>
 </resources>
