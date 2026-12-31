@@ -23,6 +23,12 @@
             android:title="@string/receptionist_tab_title" />
 
         <item
+            android:id="@+id/basic_communication_center"
+            android:alphabeticShortcut="i"
+            android:title="@string/basic_communication_center"
+            android:visible="false" />
+
+        <item
             android:id="@+id/documents_community"
             android:alphabeticShortcut="c"
             android:title="@string/menu_documents_community"
