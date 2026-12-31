@@ -415,6 +415,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     public void openItemInDrawer(char alphabeticShortcut, boolean addToBackStack) {
         Fragment fragment = null;
         switch (alphabeticShortcut) {
+            case 'i':
+                drawerLayout.closeDrawer(GravityCompat.END);
+                setTitle(R.string.basic_communication_center);
+                fragment = new pl.mobilemanagement.izarzadca.tabs.communication.BasicCommunicationCenterFragment();
+                break;
             case 'n':
                 drawerLayout.closeDrawer(GravityCompat.END);
                 setTitle(R.string.notifications_title);
@@ -570,6 +575,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
     public void showCommunity() {
         //navigationView.getMenu().findItem(R.id.documents_bills).setVisible(true);
+        navigationView.getMenu().findItem(R.id.basic_communication_center).setVisible(true);
         navigationView.getMenu().findItem(R.id.documents_community).setVisible(true);
         navigationView.getMenu().findItem(R.id.faults).setVisible(true);
         navigationView.getMenu().findItem(R.id.announcments).setVisible(true);
