@@ -33,7 +33,7 @@ jobs:
           path: android-app/app/build/outputs/apk/production/debug/*.apk
           if-no-files-found: error
   production-apk:
-    name: Build and verify signed Production APK (no Play upload)
+    name: Build and verify signed Production APK and Play AAB (no Play upload)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -57,9 +57,9 @@ jobs:
           [ -z "$ANDROID_SIGNING_KEY_PASSWORD" ] && missing="$missing ANDROID_SIGNING_KEY_PASSWORD"
           if [ -n "$missing" ]; then
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Signed APK build skipped; missing repository secrets:$missing"
+            echo "::notice::Signed APK/AAB build skipped; missing repository secrets:$missing"
             {
-              echo "### Signed Production APK"
+              echo "### Signed Production APK and AAB"
               echo "Skipped because existing signing material is not available as repository secrets:$missing"
               echo "No signing key was created, rotated, or replaced."
             } >> "$GITHUB_STEP_SUMMARY"
@@ -77,10 +77,10 @@ jobs:
           chmod 600 app/Sign.properties
           keytool -list -keystore app/release.keystore -storepass "$ANDROID_SIGNING_KEYSTORE_PASSWORD" -alias izarzadca.pl >/dev/null
           echo "Existing keystore and expected alias verified without printing secret material"
-      - name: Build Production Release APK
+      - name: Build Production Release APK and AAB
         if: steps.signing.outputs.available == 'true'
         working-directory: android-app
-        run: ./gradlew assembleProductionRelease --no-daemon -PSign.properties=Sign.properties
+        run: ./gradlew assembleProductionRelease bundleProductionRelease --no-daemon -PSign.properties=Sign.properties
       - name: Verify APK signature and package
         if: steps.signing.outputs.available == 'true'
         working-directory: android-app
@@ -100,3 +100,29 @@ jobs:
           path: android-app/app/build/outputs/apk/production/release/*.apk
           retention-days: 14
           if-no-files-found: error
+      - name: Verify AAB signature against existing upload key
+        if: steps.signing.outputs.available == 'true'
+        working-directory: android-app
+        shell: bash
+        run: |
+          aab=$(find app/build/outputs/bundle/productionRelease -maxdepth 1 -name '*.aab' -print -quit)
+          test -n "$aab"
+          export LC_ALL=C
+          jarsigner -verify "$aab" | tee /tmp/serviceapp-aab-verification.txt
+          grep -F 'jar verified.' /tmp/serviceapp-aab-verification.txt
+          expected=$(keytool -list -v -keystore app/release.keystore -storepass "$ANDROID_SIGNING_KEYSTORE_PASSWORD" -alias izarzadca.pl | awk '/SHA256:/{print $2; exit}')
+          actual=$(keytool -printcert -jarfile "$aab" | awk '/SHA256:/{print $2; exit}')
+          test -n "$expected" && test "$expected" = "$actual"
+          echo "AAB is signed with the existing upload key: $(basename "$aab")"
+      - name: Upload signed Production AAB (no Play upload)
+        if: steps.signing.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ServiceApp-Android-production-aab
+          path: android-app/app/build/outputs/bundle/productionRelease/*.aab
+          retention-days: 14
+          if-no-files-found: error
+      - name: Remove temporary signing files
+        if: always()
+        working-directory: android-app
+        run: rm -f app/release.keystore app/Sign.properties /tmp/serviceapp-aab-verification.txt
