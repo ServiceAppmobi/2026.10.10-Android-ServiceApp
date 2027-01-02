@@ -797,6 +797,14 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             case "servicepromotion":
             case "service_promotion":
             case "partner_promo":
+                String promotionId = intent.getStringExtra("notification_data_notificationId");
+                if (promotionId == null) promotionId = intent.getStringExtra("notificationId");
+                String promotionLink = intent.getStringExtra("notification_data_deepLink");
+                if (promotionLink == null) promotionLink = intent.getStringExtra("deepLink");
+                if (promotionId != null && promotionLink != null && promotionLink.startsWith("serviceapp://promotion/")) {
+                    NotificationInboxFragment.showPromotion(this, promotionId);
+                    break;
+                }
                 bottom.setSelectedItemId(bottom.getMenu().findItem(R.id.my_services).isVisible()
                         ? R.id.my_services : R.id.request);
                 break;
