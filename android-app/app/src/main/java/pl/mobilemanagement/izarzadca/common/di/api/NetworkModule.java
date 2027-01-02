@@ -1,7 +1,5 @@
 package pl.mobilemanagement.izarzadca.common.di.api;
 
-import android.os.Build;
-
 import androidx.annotation.NonNull;
 import dagger.Module;
 import dagger.Provides;
@@ -32,12 +30,6 @@ public class NetworkModule {
 
         for (Interceptor interceptor : interceptors) {
             okHttpBuilder.addInterceptor(interceptor);
-        }
-
-        if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            TrustManager trustManager = new TrustManager();
-            okHttpBuilder.sslSocketFactory(trustManager.getSocketFactory(), trustManager);
-            okHttpBuilder.hostnameVerifier((v1, v2) -> true);
         }
 
         return okHttpBuilder.build();
