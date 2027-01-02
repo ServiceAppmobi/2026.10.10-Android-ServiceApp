@@ -35,7 +35,7 @@ android {
             if (releaseKeystorePath && releaseKeystorePassword) {
                 storeFile file(releaseKeystorePath)
                 storePassword releaseKeystorePassword
-                keyAlias "izarzadca.pl"
+                keyAlias "upload"
                 keyPassword releaseKeyPassword
             }
         }
