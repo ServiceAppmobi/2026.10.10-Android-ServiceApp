@@ -26,4 +26,8 @@ public interface PromotionApi {
     @POST("Payment/verify-promotion-payment")
     Observable<JsonObject> verifyPromotionPayment(@Body JsonObject request);
 
+    @POST("Payment/cancel-promotion-payment")
+    Observable<JsonObject> cancelPromotionPayment(@Body JsonObject request);
+
 }
+

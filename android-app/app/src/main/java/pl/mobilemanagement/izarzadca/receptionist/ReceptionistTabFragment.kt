@@ -864,11 +864,12 @@ class ReceptionistTabFragment : TabFragment() {
         scope?.launch {
             try {
                 val subscription = ReceptionistApi.createNativeSubscription(ctx, plan)
+                require(subscription.planId.equals(plan.id, ignoreCase = true) && subscription.currency.equals(plan.currency, ignoreCase = true) && subscription.amountMinor != null && subscription.amountMinor == plan.amountMinor) { "Stripe plan, amount or currency did not match the selected subscription." }
                 val status = subscription.status.orEmpty()
                 if (status.equals("active", true) || status.equals("trialing", true)) {
                     val verified = ReceptionistApi.verifyReceptionistPayment(ctx, null, subscription.subscriptionId, plan)
                     nativeSubscriptionCheckoutInProgress = false
-                    if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
+                    if (verified.verified && verified.status.equals("active", true)) {
                         Toast.makeText(ctx, ReceptionistStrings.text("Subscription activated."), Toast.LENGTH_LONG).show()
                         loadRealData()
                     } else {
@@ -878,7 +879,9 @@ class ReceptionistTabFragment : TabFragment() {
                 }
                 val secret = subscription.paymentIntentClientSecret
                     ?: throw IllegalStateException("Stripe did not return a PaymentIntent client secret.")
-                PaymentConfiguration.init(ctx, BuildConfig.STRIPE_PUBLISHABLE_KEY)
+                val key = subscription.publishableKey?.trim().orEmpty()
+                require(key.startsWith("pk_live_") || key.startsWith("pk_test_")) { "Stripe account key is missing from the payment server." }
+                PaymentConfiguration.init(ctx, key)
                 pendingSubscriptionPlan = plan
                 pendingNativeSubscription = subscription
                 val configuration = PaymentSheet.Configuration.Builder("ServiceApp").apply {
@@ -904,7 +907,7 @@ class ReceptionistTabFragment : TabFragment() {
                 paymentScope.launch {
                     try {
                         val verified = ReceptionistApi.verifyReceptionistPayment(ctx, null, subscription.subscriptionId, plan)
-                        if (verified.status.equals("active", true) || verified.status.equals("paid", true) || verified.status.equals("succeeded", true)) {
+                        if (verified.verified && verified.status.equals("active", true)) {
                             Toast.makeText(ctx, ReceptionistStrings.text("Payment confirmed — plan activated."), Toast.LENGTH_LONG).show()
                             pendingSubscriptionPlan = null
                             pendingNativeSubscription = null
@@ -1277,3 +1280,4 @@ class ReceptionistTabFragment : TabFragment() {
             setOnClickListener { onClick() }
         }
 }
+

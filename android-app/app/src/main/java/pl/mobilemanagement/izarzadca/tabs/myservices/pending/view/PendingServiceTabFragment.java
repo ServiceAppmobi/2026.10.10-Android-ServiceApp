@@ -441,8 +441,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                     // Ignore any response already queued when another order was selected.
                     if (!requestedOrderId.equals(selectedOrderId)) return;
                     String status = checkout.status == null ? "" : checkout.status.toLowerCase(Locale.US);
-                    if (Boolean.FALSE.equals(checkout.paymentRequired) ||
-                            status.equals("accepted") || status.equals("paid") || status.equals("succeeded")) {
+                    if (Boolean.TRUE.equals(checkout.accepted) && status.equals("accepted")) {
                         completeAcceptance(requestedOrderId, null);
                         return;
                     }
@@ -485,9 +484,10 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
         }
         try {
             String key = checkout.publishableKey;
-            if (key != null && !key.trim().isEmpty()) {
-                PaymentConfiguration.init(requireContext(), key.trim());
+            if (key == null || !(key.trim().startsWith("pk_live_") || key.trim().startsWith("pk_test_"))) {
+                throw new IllegalStateException("Stripe account key is missing from the payment server.");
             }
+            PaymentConfiguration.init(requireContext(), key.trim());
             PaymentSheet.Configuration.Builder configuration = new PaymentSheet.Configuration.Builder("ServiceApp");
             if (customerId != null && !customerId.isEmpty() && ephemeralKey != null && !ephemeralKey.isEmpty()) {
                 configuration.customer(new PaymentSheet.CustomerConfiguration(customerId, ephemeralKey));
@@ -586,7 +586,9 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                     if (!requestOrderId.equals(selectedOrderId) || !requestAcceptanceId.equals(selectedAcceptanceId)) return;
                     creatingAcceptancePix = false;
                     String status = session.status == null ? "" : session.status.toLowerCase(Locale.US);
-                    if (status.equals("paid") || status.equals("succeeded")) {
+                    String pixIntentId = session.acceptanceId != null ? session.acceptanceId : session.paymentIntentId;
+                    if (pixIntentId != null && !pixIntentId.isEmpty()) selectedAcceptanceId = pixIntentId;
+                    if (Boolean.TRUE.equals(session.accepted) || status.equals("paid") || status.equals("succeeded")) {
                         verifyAcceptancePayment(true);
                     } else if (session.pixCode == null || session.pixCode.isEmpty()) {
                         Toast.makeText(requireContext(), "Serwer nie zwrócił kodu PIX.", Toast.LENGTH_LONG).show();
@@ -679,9 +681,7 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
                     verifyingAcceptanceId = null;
                     if (!orderId.equals(selectedOrderId) || !acceptanceId.equals(selectedAcceptanceId)) return;
                     String status = result.status == null ? "" : result.status.toLowerCase(Locale.US);
-                    if (Boolean.TRUE.equals(result.paid) || Boolean.TRUE.equals(result.accepted) ||
-                            status.equals("paid") || status.equals("succeeded") || status.equals("active") ||
-                            status.equals("accepted") || status.equals("completed")) {
+                    if (Boolean.TRUE.equals(result.accepted) && status.equals("accepted")) {
                         if (isAdded() && getView() != null) completeAcceptance(orderId, acceptanceId);
                     } else if (showPendingMessage && isAdded()) {
                         Toast.makeText(requireContext(), "Płatność PIX nie została jeszcze potwierdzona.", Toast.LENGTH_SHORT).show();
@@ -744,3 +744,4 @@ public class PendingServiceTabFragment extends ServiceFragment<PendingServiceOrd
             fetchPendingService();
     }
 }
+

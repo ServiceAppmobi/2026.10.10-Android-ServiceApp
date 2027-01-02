@@ -1205,12 +1205,17 @@ object ReceptionistApi {
         val ephemeralKeySecret: String? = null,
         val paymentIntentClientSecret: String? = null,
         val subscriptionId: String,
-        val status: String? = null
+        val status: String? = null,
+        val publishableKey: String? = null,
+        val planId: String? = null,
+        val currency: String? = null,
+        val amountMinor: Long? = null
     )
 
     data class VerifyPaymentResult(
         val status: String,
-        val plan: String? = null
+        val plan: String? = null,
+        val verified: Boolean = false
     )
 
     /** Native Stripe PaymentSheet subscription, matching iOS subscribeNative(). */
@@ -1220,7 +1225,7 @@ object ReceptionistApi {
         val body = mapOf(
             "plan" to plan.id,
             "email" to (email ?: ""),
-            "country" to deviceCountry()
+            "country" to (plan.country ?: deviceCountry())
         )
         authedExecute(context) { tid ->
             authedRequestBuilder(context, "api/tenants/$tid/billing/subscribe-native")
@@ -1462,3 +1467,4 @@ object ReceptionistApi {
     }
 
 }
+

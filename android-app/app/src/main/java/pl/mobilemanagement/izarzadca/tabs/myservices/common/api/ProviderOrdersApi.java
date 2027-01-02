@@ -82,6 +82,7 @@ public interface ProviderOrdersApi {
 
     class AcceptanceCheckoutResponse {
         public Boolean paymentRequired;
+        public Boolean accepted;
         public String status;
         public String acceptanceId;
         public String id;
@@ -156,6 +157,9 @@ public interface ProviderOrdersApi {
 
     class AcceptancePixResponse {
         public String status;
+        public String acceptanceId;
+        public String paymentIntentId;
+        public Boolean accepted;
         public String pixCode;
     }
 
@@ -165,3 +169,4 @@ public interface ProviderOrdersApi {
         public Boolean accepted;
     }
 }
+
