@@ -476,13 +476,12 @@ public class PromoteServiceActivity extends AppCompatActivity {
             return;
         }
         String publishableKey = stringValue(json, "publishableKey");
-        if (publishableKey == null || publishableKey.isEmpty()) publishableKey = BuildConfig.STRIPE_PUBLISHABLE_KEY;
-        if (publishableKey == null || publishableKey.isEmpty()) {
+        if (publishableKey == null || !(publishableKey.trim().startsWith("pk_live_") || publishableKey.trim().startsWith("pk_test_"))) {
             clearPendingPayment();
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
-        com.stripe.android.PaymentConfiguration.init(getApplicationContext(), publishableKey);
+        com.stripe.android.PaymentConfiguration.init(getApplicationContext(), publishableKey.trim());
         PaymentSheet.Configuration.Builder config = new PaymentSheet.Configuration.Builder("ServiceApp")
                 .allowsDelayedPaymentMethods(true);
         JsonObject customer = json.has("customer") && json.get("customer").isJsonObject()
@@ -526,7 +525,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 .subscribe(result -> {
                     boolean paid = boolValue(result, "paid", false);
                     String status = stringValue(result, "status");
-                    if (paid || "sent".equalsIgnoreCase(status)) {
+                    if (paid && "sent".equalsIgnoreCase(status)) {
                         int sent = intValue(result, "notificationsSent", "0");
                         showMessage(sent > 0
                                 ? getString(R.string.promotion_payment_sent, sent)
@@ -849,3 +848,4 @@ public class PromoteServiceActivity extends AppCompatActivity {
         return super.onOptionsItemSelected(item);
     }
 }
+
