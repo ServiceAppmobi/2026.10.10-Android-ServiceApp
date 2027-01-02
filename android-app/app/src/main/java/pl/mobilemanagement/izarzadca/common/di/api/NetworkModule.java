@@ -9,7 +9,6 @@ import java.util.concurrent.TimeUnit;
 import javax.inject.Singleton;
 import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
-import pl.mobilemanagement.izarzadca.BuildConfig;
 
 @Module
 public class NetworkModule {
