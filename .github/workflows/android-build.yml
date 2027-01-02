@@ -79,7 +79,8 @@ jobs:
           export LC_ALL=C
           expected="4A:14:2B:51:9C:29:9D:9A:E6:D5:23:1A:E2:C7:87:21:A6:0B:E4:E4:B1:08:D6:E0:3B:56:6E:CE:BB:35:BA:79"
           actual=$(keytool -list -v -keystore app/release.keystore -storepass:env ANDROID_SIGNING_KEYSTORE_PASSWORD -alias upload | awk '/SHA256:/{print $2; exit}')
-          test -n "$actual" && test "$expected" = "$actual"
+          test -n "$actual"
+          test "$expected" = "$actual"
           echo "Existing upload alias and supplied SHA-256 fingerprint verified"
       - name: Build Production Release APK and AAB
         if: steps.signing.outputs.available == 'true'
@@ -116,7 +117,9 @@ jobs:
           grep -F 'jar verified.' /tmp/serviceapp-aab-verification.txt
           expected=$(keytool -list -v -keystore app/release.keystore -storepass:env ANDROID_SIGNING_KEYSTORE_PASSWORD -alias upload | awk '/SHA256:/{print $2; exit}')
           actual=$(keytool -printcert -jarfile "$aab" | awk '/SHA256:/{print $2; exit}')
-          test -n "$expected" && test "$expected" = "$actual"
+          test -n "$expected"
+          test -n "$actual"
+          test "$expected" = "$actual"
           echo "AAB is signed with the existing upload key: $(basename "$aab")"
       - name: Upload signed Production AAB (no Play upload)
         if: steps.signing.outputs.available == 'true'
