@@ -193,7 +193,7 @@ public class NotificationRegisterService {
             Device device = new Device(
                     task.getResult(),
                     uuid,
-                    isActive,
+                    isActive && androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled(),
                     Build.VERSION.RELEASE,
                     BuildConfig.VERSION_NAME,
                     java.util.Locale.getDefault().getLanguage()

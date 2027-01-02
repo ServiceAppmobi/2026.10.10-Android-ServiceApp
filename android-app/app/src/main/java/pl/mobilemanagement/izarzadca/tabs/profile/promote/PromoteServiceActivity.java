@@ -526,11 +526,16 @@ public class PromoteServiceActivity extends AppCompatActivity {
                 .subscribe(result -> {
                     boolean paid = boolValue(result, "paid", false);
                     String status = stringValue(result, "status");
-                    if (paid || "sent".equalsIgnoreCase(status)) {
+                    if (paid) {
                         int sent = intValue(result, "notificationsSent", "0");
-                        showMessage(sent > 0
-                                ? getString(R.string.promotion_payment_sent, sent)
-                                : getString(R.string.promotion_payment_dispatched));
+                        if ("sent".equalsIgnoreCase(status) && sent > 0) {
+                            showMessage(getString(R.string.promotion_payment_sent, sent));
+                        } else if ("partial".equalsIgnoreCase(status)) {
+                            int targeted = intValue(result, "notificationsTargeted", String.valueOf(sent));
+                            showMessage("Payment confirmed. Push accepted for " + sent + " of " + targeted + " recipients. Do not pay again.");
+                        } else {
+                            showMessage("Payment confirmed, but notification dispatch was not confirmed. Do not pay again.");
+                        }
                         clearPendingPayment();
                         finish();
                     } else if (attempt < 5) {
