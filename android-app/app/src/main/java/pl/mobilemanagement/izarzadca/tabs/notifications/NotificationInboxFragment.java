@@ -1,6 +1,15 @@
 package pl.mobilemanagement.izarzadca.tabs.notifications;
 
 import android.content.Intent;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.widget.EditText;
+import com.google.gson.JsonObject;
+import java.text.SimpleDateFormat;
+import java.text.DateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -172,7 +181,7 @@ public final class NotificationInboxFragment extends Fragment {
 
         card.setOnClickListener(v -> {
             if (item.isRead || item.id == null || item.id.isEmpty()) {
-                openDeepLink(item.deepLink);
+                openDeepLink(item.deepLink, item.id);
                 return;
             }
             api.markRead(item.id)
@@ -182,7 +191,7 @@ public final class NotificationInboxFragment extends Fragment {
                             getString(pl.mobilemanagement.izarzadca.R.string.notifications_read_error),
                             Toast.LENGTH_SHORT).show(), () -> {
                         loadInbox();
-                        openDeepLink(item.deepLink);
+                        openDeepLink(item.deepLink, item.id);
                     });
         });
 
@@ -193,13 +202,52 @@ public final class NotificationInboxFragment extends Fragment {
         return card;
     }
 
-    private void openDeepLink(String value) {
+    private void openDeepLink(String value, String notificationId) {
+        if (value != null && value.startsWith("serviceapp://promotion/") && isAdded()) {
+            showPromotion(requireActivity(), notificationId);
+            return;
+        }
         if (value == null || value.trim().isEmpty() || !isAdded()) return;
         Uri uri = Uri.parse(value.trim());
         String scheme = uri.getScheme();
         if ("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme)) {
             startActivity(new Intent(Intent.ACTION_VIEW, uri));
         }
+    }
+
+    public static void showPromotion(Activity activity, String notificationId) {
+        if (notificationId == null || notificationId.isEmpty() || activity.isFinishing()) return;
+        NotificationApi api = App.component.provideNotificationApi();
+        api.getPromotion(notificationId).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread())
+            .subscribe(data -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                Date start = new Date(System.currentTimeMillis() + 15 * 60 * 1000L);
+                Date end = new Date(start.getTime() + 60 * 60 * 1000L);
+                DateFormat display = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
+                EditText description = new EditText(activity);
+                description.setHint("Description (optional)");
+                new AlertDialog.Builder(activity)
+                    .setTitle(string(data, "title"))
+                    .setMessage(string(data, "message") + "\n\n" + string(data, "address") + "\n" + display.format(start) + " – " + display.format(end))
+                    .setView(description)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton("Request Service", (dialog, which) -> {
+                        SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+                        iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+                        JsonObject body = new JsonObject();
+                        body.addProperty("notificationId", notificationId);
+                        body.addProperty("startDateTime", iso.format(start));
+                        body.addProperty("endDateTime", iso.format(end));
+                        body.addProperty("description", description.getText().toString());
+                        api.requestPromotion(body).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread())
+                            .subscribe(result -> Toast.makeText(activity, string(result, "orderId").isEmpty() ? "Unable to request service" : "Service requested", Toast.LENGTH_LONG).show(),
+                                error -> Toast.makeText(activity, "Unable to request service. Please try again.", Toast.LENGTH_LONG).show());
+                    }).show();
+            }, error -> Toast.makeText(activity, "Unable to open promotion. Check your saved address or promotion expiry.", Toast.LENGTH_LONG).show());
+    }
+
+    private static String string(JsonObject object, String key) {
+        return object.has(key) && !object.get(key).isJsonNull() ? object.get(key).getAsString() : "";
     }
 
     private int dp(int value) {
