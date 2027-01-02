@@ -33,6 +33,7 @@ jobs:
           path: android-app/app/build/outputs/apk/production/debug/*.apk
           if-no-files-found: error
   production-apk:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     name: Build and verify signed Production APK and Play AAB (no Play upload)
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -75,8 +76,11 @@ jobs:
           chmod 600 app/release.keystore
           printf 'keystore=release.keystore\nkeystore.password=%s\nkey.password=%s\n' "$ANDROID_SIGNING_KEYSTORE_PASSWORD" "$ANDROID_SIGNING_KEY_PASSWORD" > app/Sign.properties
           chmod 600 app/Sign.properties
-          keytool -list -keystore app/release.keystore -storepass "$ANDROID_SIGNING_KEYSTORE_PASSWORD" -alias izarzadca.pl >/dev/null
-          echo "Existing keystore and expected alias verified without printing secret material"
+          export LC_ALL=C
+          expected="4A:14:2B:51:9C:29:9D:9A:E6:D5:23:1A:E2:C7:87:21:A6:0B:E4:E4:B1:08:D6:E0:3B:56:6E:CE:BB:35:BA:79"
+          actual=$(keytool -list -v -keystore app/release.keystore -storepass:env ANDROID_SIGNING_KEYSTORE_PASSWORD -alias upload | awk '/SHA256:/{print $2; exit}')
+          test -n "$actual" && test "$expected" = "$actual"
+          echo "Existing upload alias and supplied SHA-256 fingerprint verified"
       - name: Build Production Release APK and AAB
         if: steps.signing.outputs.available == 'true'
         working-directory: android-app
@@ -110,7 +114,7 @@ jobs:
           export LC_ALL=C
           jarsigner -verify "$aab" | tee /tmp/serviceapp-aab-verification.txt
           grep -F 'jar verified.' /tmp/serviceapp-aab-verification.txt
-          expected=$(keytool -list -v -keystore app/release.keystore -storepass "$ANDROID_SIGNING_KEYSTORE_PASSWORD" -alias izarzadca.pl | awk '/SHA256:/{print $2; exit}')
+          expected=$(keytool -list -v -keystore app/release.keystore -storepass:env ANDROID_SIGNING_KEYSTORE_PASSWORD -alias upload | awk '/SHA256:/{print $2; exit}')
           actual=$(keytool -printcert -jarfile "$aab" | awk '/SHA256:/{print $2; exit}')
           test -n "$expected" && test "$expected" = "$actual"
           echo "AAB is signed with the existing upload key: $(basename "$aab")"
