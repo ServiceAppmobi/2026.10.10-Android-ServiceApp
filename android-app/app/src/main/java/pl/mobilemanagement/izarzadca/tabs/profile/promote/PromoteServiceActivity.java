@@ -96,6 +96,11 @@ public class PromoteServiceActivity extends AppCompatActivity {
         binding = ActivityPromoteServiceBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
         binding.promotionMap.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            promotionId = savedInstanceState.getString("promotion_id");
+            paymentIntentId = savedInstanceState.getString("promotion_payment_intent");
+            checkoutKey = savedInstanceState.getString("promotion_checkout_key", checkoutKey);
+        }
         binding.promotionMap.getMapAsync(map -> {
             promotionMap = map;
             updatePromotionMap();
@@ -371,6 +376,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
                         return;
                     }
 
+                    quotePriceId = stringValue(quote, "priceId");
                     quoteTotalMinor = longValue(quote, "totalAmountMinor", "totalAmountMinor", "0");
                     quoteValid = paymentAvailable && !services.isEmpty()
                             && audienceCount >= required
@@ -426,6 +432,10 @@ public class PromoteServiceActivity extends AppCompatActivity {
         request.addProperty("radiusKm", promotionRadiusKm());
         request.addProperty("maxRecipients", selectedRecipients);
         request.addProperty("message", message);
+        request.addProperty("idempotencyKey", checkoutKey);
+        request.addProperty("expectedTotalAmountMinor", quoteTotalMinor);
+        request.addProperty("expectedCurrency", quoteCurrency);
+        if (quotePriceId != null && !quotePriceId.isEmpty()) request.addProperty("expectedPriceId", quotePriceId);
 
         binding.payNowButton.setEnabled(false);
         checkoutSubscription = promotionApi.createPromotionPaymentIntent(request)
@@ -477,7 +487,6 @@ public class PromoteServiceActivity extends AppCompatActivity {
         }
         String publishableKey = stringValue(json, "publishableKey");
         if (publishableKey == null || !(publishableKey.trim().startsWith("pk_live_") || publishableKey.trim().startsWith("pk_test_"))) {
-            clearPendingPayment();
             showMessage(getString(R.string.promotion_error_generic));
             return;
         }
@@ -497,17 +506,21 @@ public class PromoteServiceActivity extends AppCompatActivity {
     }
 
     private void onPaymentSheetResult(PaymentSheetResult result) {
-        if (result instanceof PaymentSheetResult.Completed) {
-            verifyPromotionPayment(0);
-        } else if (result instanceof PaymentSheetResult.Failed) {
-            showMessage(getString(R.string.promotion_error_generic));
-            clearPendingPayment();
-        } else {
-            // The current server contract has no PaymentIntent-cancel route.
-            // A user cancellation is therefore local only; it must not call a
-            // guessed campaign-cancel endpoint or claim that Stripe was cancelled.
-            clearPendingPayment();
-        }
+        if (result instanceof PaymentSheetResult.Completed) verifyPromotionPayment(0);
+        else cancelPendingPayment();
+    }
+
+    private void cancelPendingPayment() {
+        if (promotionId == null || paymentIntentId == null) return;
+        JsonObject request = new JsonObject();
+        request.addProperty("promotionId", promotionId);
+        request.addProperty("paymentIntentId", paymentIntentId);
+        binding.payNowButton.setEnabled(false);
+        verifySubscription = promotionApi.cancelPromotionPayment(request).compose(Rx.applySchedulers())
+                .subscribe(result -> {
+                    if (boolValue(result, "canceled", false)) clearPendingPayment();
+                    else verifyPromotionPayment(0);
+                }, error -> verifyPromotionPayment(0));
     }
 
     private void verifyPromotionPayment(int attempt) {
@@ -555,6 +568,7 @@ public class PromoteServiceActivity extends AppCompatActivity {
         promotionId = null;
         paymentIntentId = null;
         paymentIntentClientSecret = null;
+        checkoutKey = UUID.randomUUID().toString();
         updatePayButton();
     }
 
@@ -819,6 +833,9 @@ public class PromoteServiceActivity extends AppCompatActivity {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         binding.promotionMap.onSaveInstanceState(outState);
+        outState.putString("promotion_id", promotionId);
+        outState.putString("promotion_payment_intent", paymentIntentId);
+        outState.putString("promotion_checkout_key", checkoutKey);
     }
 
     @Override
